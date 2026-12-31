@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import AppLogo from "../AppLogo.vue";
+import FoldArt from "../FoldArt.vue";
 import { useAction } from "../lib/action";
 import { api } from "../lib/api";
 import { signedIn } from "../lib/session";
@@ -44,28 +44,30 @@ const submit = () =>
 </script>
 
 <template>
-  <main class="card narrow">
-    <AppLogo class="logo" />
-    <h1>{{ text.title }}</h1>
-    <p v-if="text.intro">{{ text.intro }}</p>
-    <form @submit.prevent="submit">
-      <label>
-        Name
-        <input v-model="name" autocomplete="username" required maxlength="40" autofocus />
-      </label>
-      <label>
-        Passwort
-        <input
-          v-model="password"
-          type="password"
-          :autocomplete="isNew ? 'new-password' : 'current-password'"
-          :minlength="isNew ? 10 : undefined"
-          required
-        />
-        <small v-if="isNew">Mindestens 10 Zeichen</small>
-      </label>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <button :disabled="busy">{{ text.button }}</button>
-    </form>
+  <main class="entry">
+    <FoldArt />
+    <div class="entry-form">
+      <h1>{{ text.title }}</h1>
+      <p v-if="text.intro">{{ text.intro }}</p>
+      <form @submit.prevent="submit">
+        <label>
+          Name
+          <input v-model="name" autocomplete="username" required maxlength="40" autofocus />
+        </label>
+        <label>
+          Passwort
+          <input
+            v-model="password"
+            type="password"
+            :autocomplete="isNew ? 'new-password' : 'current-password'"
+            :minlength="isNew ? 10 : undefined"
+            required
+          />
+          <small v-if="isNew">Mindestens 10 Zeichen</small>
+        </label>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <button :disabled="busy">{{ text.button }}</button>
+      </form>
+    </div>
   </main>
 </template>

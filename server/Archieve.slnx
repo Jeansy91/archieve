@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Archieve.Server.Tests/Archieve.Server.Tests.csproj" />
+  <Project Path="Archieve.Server/Archieve.Server.csproj" />
+</Solution>

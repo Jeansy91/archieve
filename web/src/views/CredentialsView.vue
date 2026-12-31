@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import FoldArt from "../FoldArt.vue";
+import { useAction } from "../lib/action";
+import { api } from "../lib/api";
+import { signedIn } from "../lib/session";
+
+const props = defineProps<{ mode: "setup" | "login" | "register" }>();
+
+const texts = {
+  setup: {
+    title: "Willkommen bei Archieve",
+    intro: "Lege zuerst dein Admin-Konto an. Andere lädst du danach per Link ein.",
+    button: "Konto anlegen",
+  },
+  login: { title: "Anmelden", intro: "", button: "Anmelden" },
+  register: {
+    title: "Du bist eingeladen",
+    intro: "Wähle einen Namen und ein Passwort für dein Konto.",
+    button: "Konto anlegen",
+  },
+};
+const text = computed(() => texts[props.mode]);
+const isNew = computed(() => props.mode !== "login");
+
+const router = useRouter();
+const route = useRoute();
+const { busy, error, run } = useAction();
+const name = ref("");
+const password = ref("");
+
+const submit = () =>
+  run(async () => {
+    const user =
+      props.mode === "setup"
+        ? await api.setup(name.value, password.value)
+        : props.mode === "register"
+          ? await api.register(route.hash.slice(1), name.value, password.value)
+          : await api.login(name.value, password.value);
+    signedIn(user);
+    await router.push("/");
+  });
+</script>
+
+<template>
+  <main class="entry">
+    <FoldArt />
+    <div class="entry-form">
+      <h1>{{ text.title }}</h1>
+      <p v-if="text.intro">{{ text.intro }}</p>
+      <form @submit.prevent="submit">
+        <label>
+          Name
+          <input v-model="name" autocomplete="username" required maxlength="40" autofocus />
+        </label>
+        <label>
+          Passwort
+          <input
+            v-model="password"
+            type="password"
+            :autocomplete="isNew ? 'new-password' : 'current-password'"
+            :minlength="isNew ? 10 : undefined"
+            required
+          />
+          <small v-if="isNew">Mindestens 10 Zeichen</small>
+        </label>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <button :disabled="busy">{{ text.button }}</button>
+      </form>
+    </div>
+  </main>
+</template>

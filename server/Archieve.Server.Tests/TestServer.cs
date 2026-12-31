@@ -15,11 +15,14 @@ public sealed class TestServer(int attemptsPerMinute = 1000) : WebApplicationFac
 
     private readonly string _data = Directory.CreateTempSubdirectory("archieve-test-").FullName;
 
+    public string Games { get; } = Directory.CreateTempSubdirectory("archieve-games-").FullName;
+
     public TestClock Clock { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ARCHIEVE_DATA", _data);
+        builder.UseSetting("ARCHIEVE_GAMES", Games);
         builder.UseSetting("ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE", attemptsPerMinute.ToString());
         builder.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(Clock));
     }
@@ -52,6 +55,8 @@ public sealed class TestServer(int attemptsPerMinute = 1000) : WebApplicationFac
         await base.DisposeAsync();
         SqliteConnection.ClearAllPools();
         Directory.Delete(_data, recursive: true);
+        if (Directory.Exists(Games))
+            Directory.Delete(Games, recursive: true);
     }
 }
 

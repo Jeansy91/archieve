@@ -22,6 +22,20 @@ export interface NewInvite {
   expiresAt: string;
 }
 
+export interface Game {
+  id: string;
+  title: string;
+  /** In bytes. */
+  size: number;
+  addedAt: string;
+}
+
+export interface ScanResult {
+  added: number;
+  missing: number;
+  total: number;
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -64,6 +78,8 @@ export const api = {
   logout: () => request<void>("POST", "/logout"),
   changePassword: (current: string, next: string) =>
     request<void>("PUT", "/account/password", { current, new: next }),
+  games: () => request<Game[]>("GET", "/games"),
+  scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),
   deleteUser: (id: string) => request<void>("DELETE", `/users/${id}`),

@@ -6,6 +6,8 @@ services:
       - "8080:8080"
     volumes:
       - archieve-data:/data
+      # Your games, one subfolder per game. Archieve only reads them.
+      - ${ARCHIEVE_GAMES_PATH:-./games}:/games:ro
     environment:
       # Only needed behind a reverse proxy: its address or network, comma-separated.
       # ARCHIEVE_TRUSTED_PROXIES: 172.16.0.0/12

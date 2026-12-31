@@ -19,7 +19,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
 WORKDIR /app
 COPY --from=server /app .
 COPY --from=web /src/dist wwwroot
-ENV ARCHIEVE_DATA=/data
+ENV ARCHIEVE_DATA=/data ARCHIEVE_GAMES=/games
 RUN mkdir /data && chown $APP_UID:$APP_UID /data
 VOLUME /data
 EXPOSE 8080

@@ -2,6 +2,7 @@ using System.Threading.RateLimiting;
 using Archieve.Server.Api;
 using Archieve.Server.Auth;
 using Archieve.Server.Data;
+using Archieve.Server.Library;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -36,6 +37,8 @@ var connection = new SqliteConnectionStringBuilder
 
 services.AddDbContext<ArchieveDb>(o => o.UseSqlite(connection));
 services.AddSingleton(TimeProvider.System);
+services.AddSingleton(new GamesFolder(Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games")));
+services.AddSingleton<LibraryScanner>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
@@ -101,6 +104,7 @@ var api = app.MapGroup("/api");
 api.MapGet("/health", () => Results.Ok());
 AccountEndpoints.Map(api);
 AdminEndpoints.Map(api);
+LibraryEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.

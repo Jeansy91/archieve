@@ -2,7 +2,7 @@
 
 Selbstgehostete Spielebibliothek für dich, Familie und Freunde. Der Name verbindet *Archive* und *Achieve*.
 
-**Stand:** Etappe 1 von 7. Es gibt Konten, Einladungen und eine leere Bibliothek. Der Import von Spielen kommt als Nächstes.
+**Stand:** Etappe 2 von 7. Es gibt Konten, Einladungen und eine Bibliothek, die deinen Spieleordner einliest. Cover und Spielseiten kommen als Nächstes.
 
 ## Starten
 
@@ -15,6 +15,20 @@ docker compose up -d --build
 ```
 
 Öffne dann `http://<dein-server>:8080` und lege dein Admin-Konto an. Mach das gleich nach dem Start: Wer die Seite zuerst öffnet, wird Admin.
+
+## Spiele hinzufügen
+
+Lege deine Spiele in den Ordner `games` neben der `compose.yaml`, jedes Spiel in einen eigenen Unterordner. Der Name des Unterordners wird zum Titel. Klicke dann in der Bibliothek auf **Ordner einlesen**.
+
+Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `compose.yaml` und starte mit `docker compose up -d` neu:
+
+```
+ARCHIEVE_GAMES_PATH=/mnt/user/spiele
+```
+
+Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Ordner beim nächsten Einlesen, verschwindet das Spiel aus der Bibliothek. Ist er wieder da, taucht es wieder auf.
+
+## Nutzer einladen
 
 Unter **Nutzer** erstellst du Einladungslinks für andere.
 
@@ -39,7 +53,7 @@ Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
 | `web/` | Oberfläche in Vue und TypeScript |
 
 ```bash
-cd server && ARCHIEVE_DATA=../data dotnet run --project Archieve.Server --urls http://localhost:8080
+cd server && ARCHIEVE_DATA=../data ARCHIEVE_GAMES=../games dotnet run --project Archieve.Server --urls http://localhost:8080
 cd web && npm install && npm run dev
 ```
 

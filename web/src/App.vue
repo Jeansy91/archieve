@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { useRouter } from "vue-router";
+import AppLogo from "./AppLogo.vue";
 import { useAction } from "./lib/action";
 import { session, signOut } from "./lib/session";
 
@@ -28,7 +29,7 @@ const reload = () => location.reload();
   </main>
   <template v-else>
     <header v-if="session.user" class="topbar">
-      <RouterLink to="/" class="brand"><img src="/logo.svg" alt="" />Archieve</RouterLink>
+      <RouterLink to="/" class="brand"><AppLogo />Archieve</RouterLink>
       <nav>
         <RouterLink to="/">Bibliothek</RouterLink>
         <RouterLink v-if="session.user.isAdmin" to="/nutzer">Nutzer</RouterLink>

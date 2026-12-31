@@ -18,6 +18,8 @@ docker compose up -d --build
 
 Unter **Nutzer** erstellst du Einladungslinks für andere.
 
+Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
+
 ## Einstellungen
 
 | Variable | Bedeutung | Standard |

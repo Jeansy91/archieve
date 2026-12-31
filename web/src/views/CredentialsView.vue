@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import AppLogo from "../AppLogo.vue";
 import { useAction } from "../lib/action";
 import { api } from "../lib/api";
 import { signedIn } from "../lib/session";
@@ -44,7 +45,7 @@ const submit = () =>
 
 <template>
   <main class="card narrow">
-    <img class="logo" src="/logo.svg" alt="" />
+    <AppLogo class="logo" />
     <h1>{{ text.title }}</h1>
     <p v-if="text.intro">{{ text.intro }}</p>
     <form @submit.prevent="submit">

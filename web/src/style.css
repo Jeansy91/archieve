@@ -1,29 +1,40 @@
+/* "Falz": flat planes that lean like the folded A in the logo. */
 :root {
-  --bg: #14161c;
-  --surface: #1d2029;
-  --line: #333846;
-  --text: #eceef3;
-  --muted: #a3aabb;
-  --accent: #ff8a5c;
-  --on-accent: #2a0f05;
-  --danger: #ff8fa3;
-  --ok: #8fd6a0;
-  font-family: system-ui, "Segoe UI", sans-serif;
+  --bg: #131a33;
+  --surface: #1c2547;
+  --line: #515d8c;
+  --text: #fff3e2;
+  --muted: #b3bad8;
+  --fold: #ff8a5c;
+  --on-fold: #131a33;
+  --deep: #ff4f64;
+  --on-deep: #131a33;
+  --star: #fff3e2;
+  --focus: #ff8a5c;
+  --danger: #ff9aa6;
+  --ok: #8fe0b0;
+  --lean: -8deg;
+  --gutter: clamp(1rem, 3vw, 2.5rem);
+  font-family: "Archivo Variable", system-ui, "Segoe UI", sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f5f6f9;
-    --surface: #ffffff;
-    --line: #d3d7e0;
-    --text: #1b1e27;
-    --muted: #5a6172;
-    --accent: #c2431f;
-    --on-accent: #ffffff;
-    --danger: #a3123a;
-    --ok: #1f7a3a;
+    --bg: #f7ead0;
+    --surface: #fff8ea;
+    --line: #a48c5e;
+    --text: #1f3a5f;
+    --muted: #56607a;
+    --fold: #e8633f;
+    --on-fold: #101c33;
+    --deep: #b8332a;
+    --on-deep: #fff6e6;
+    --star: #1f3a5f;
+    --focus: #1f3a5f;
+    --danger: #a3122f;
+    --ok: #1c6b38;
   }
 }
 * {
@@ -31,17 +42,22 @@
 }
 body {
   margin: 0;
+  overflow-x: clip;
 }
 h1,
 h2 {
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.05;
+  font-weight: 800;
+  font-stretch: 120%;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 h1 {
-  font-size: 1.75rem;
+  font-size: clamp(1.9rem, 1.4rem + 2.2vw, 2.75rem);
 }
 h2 {
-  font-size: 1.15rem;
+  font-size: 1.35rem;
 }
 p {
   margin: 0;
@@ -50,11 +66,12 @@ a {
   color: inherit;
 }
 small {
+  font-size: 0.9rem;
   color: var(--muted);
 }
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
 }
 
 .topbar {
@@ -62,33 +79,30 @@ small {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-  padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid var(--line);
+  gap: 0.25rem 2rem;
+  padding: 0.9rem var(--gutter);
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 1.15rem;
-  font-weight: 650;
+  font-size: 1.35rem;
+  font-weight: 700;
   text-decoration: none;
 }
-.logo img,
 .brand img {
   display: block;
-  width: 100%;
-}
-.brand picture {
-  width: 1.9rem;
+  width: 2.5rem;
 }
 nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 1.25rem;
+  gap: 0.25rem 1.5rem;
 }
 nav a {
+  padding: 0.5rem 0;
+  font-weight: 600;
   color: var(--muted);
   text-decoration: none;
 }
@@ -99,85 +113,184 @@ nav a.router-link-exact-active {
 
 .page {
   display: grid;
-  gap: 1.5rem;
-  max-width: 60rem;
+  gap: 2rem;
+  max-width: 68rem;
   margin: 0 auto;
-  padding: 2rem 1.5rem;
+  padding: 1.5rem var(--gutter) 4rem;
 }
 .card {
   display: grid;
-  gap: 1rem;
+  gap: 1.1rem;
   justify-items: start;
-  padding: 1.5rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
 }
 .card > p,
-.empty p {
+.entry-form > p {
   color: var(--muted);
 }
 .narrow {
-  width: min(24rem, calc(100% - 2rem));
+  width: min(28rem, calc(100% - 2rem));
   margin: 12vh auto 0;
 }
-.logo {
-  width: 3rem;
-}
-.empty {
+
+/* Sign-in: the logo, large enough to be the picture. */
+.entry {
   display: grid;
-  gap: 0.5rem;
-  padding: 4rem 1.5rem;
-  text-align: center;
-  border: 1px dashed var(--line);
-  border-radius: 0.75rem;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.fold-art {
+  width: 100%;
+  height: 100dvh;
+}
+.entry-form {
+  display: grid;
+  gap: 1.1rem;
+  align-content: center;
+  width: min(31rem, 100%);
+  padding: 2rem var(--gutter);
+}
+@media (max-width: 48rem) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .fold-art {
+    height: 34vh;
+  }
+}
+
+/* Empty library: the strips that will hold the games. */
+.library > h1 {
+  padding: 1rem var(--gutter) 1.5rem;
+}
+.strips {
+  display: flex;
+  gap: 6px;
+  --height: max(22rem, 100dvh - 10.5rem);
+  /* How far a strip leans over its height: tan(8deg). */
+  --reach: calc(var(--height) * 0.1405);
+  height: var(--height);
+  overflow: hidden;
+}
+.strips > * {
+  flex: 1 0 4.5rem;
+  background: var(--surface);
+  transform: skewX(var(--lean));
+  transform-origin: bottom;
+}
+.strips > :first-child {
+  flex: 0 0 calc(min(42rem, 100%) + var(--reach));
+  display: flex;
+  align-items: flex-end;
+  margin-left: calc(-1 * var(--reach));
+}
+.fold {
+  width: 100%;
+  padding: 1.75rem 2rem 2rem calc(var(--reach) + var(--gutter));
+  color: var(--on-fold);
+  background: var(--fold);
+}
+@media (max-width: 48rem) {
+  .strips {
+    --height: 60dvh;
+  }
+}
+.fold > * {
+  transform: skewX(calc(-1 * var(--lean)));
+  transform-origin: bottom left;
+}
+.fold h2 {
+  margin-bottom: 0.6rem;
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
 }
 
 form {
   display: grid;
-  gap: 1rem;
+  gap: 1.1rem;
   width: 100%;
-  max-width: 24rem;
+  max-width: 26rem;
 }
 label {
   display: grid;
   gap: 0.35rem;
   width: 100%;
+  font-weight: 600;
+}
+label small {
+  font-weight: 400;
 }
 input {
   width: 100%;
-  padding: 0.6rem 0.75rem;
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
   font: inherit;
+  font-weight: 500;
   color: var(--text);
+  background: var(--surface);
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  border-radius: 0;
+}
+.card input {
   background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+}
+
+/* The plane leans, the label stays upright. */
+button,
+.tag {
+  position: relative;
+  z-index: 0;
+}
+button::before,
+.tag::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.2rem;
+  z-index: -1;
+  background: var(--deep);
+  transform: skewX(var(--lean));
 }
 button {
-  padding: 0.6rem 1.1rem;
+  min-height: 3rem;
+  padding: 0.6rem 1.75rem;
   font: inherit;
-  font-weight: 600;
-  color: var(--on-accent);
-  background: var(--accent);
-  border: 1px solid transparent;
-  border-radius: 0.5rem;
+  font-weight: 750;
+  font-stretch: 108%;
+  color: var(--on-deep);
+  background: none;
+  border: 0;
   cursor: pointer;
+}
+button:hover:not(:disabled)::before {
+  filter: brightness(1.1);
 }
 button:disabled {
   opacity: 0.6;
   cursor: default;
 }
-button.quiet {
-  padding: 0.35rem 0.75rem;
-  font-weight: 500;
+form > button {
+  justify-self: start;
+}
+button.quiet,
+button.danger {
+  min-height: 2.75rem;
+  padding: 0.35rem 1.1rem;
+  font-weight: 600;
+  font-stretch: 100%;
   color: var(--text);
-  background: none;
-  border-color: var(--line);
 }
 button.danger {
-  padding: 0.35rem 0.75rem;
   color: var(--danger);
+}
+button.quiet::before,
+button.danger::before {
   background: none;
+  border: 2px solid var(--line);
+}
+button.quiet:hover:not(:disabled)::before,
+button.danger::before {
   border-color: currentColor;
 }
 
@@ -185,18 +298,21 @@ button.danger {
   color: var(--danger) !important;
 }
 .topbar + .error {
-  padding: 1rem 1.5rem 0;
+  padding: 0.5rem var(--gutter) 0;
 }
 .success {
   color: var(--ok) !important;
 }
 .tag {
+  display: inline-block;
   margin-left: 0.5rem;
-  padding: 0.05rem 0.5rem;
-  font-size: 0.8rem;
-  color: var(--accent);
-  border: 1px solid currentColor;
-  border-radius: 1rem;
+  padding: 0.05rem 0.8rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--on-fold);
+}
+.tag::before {
+  background: var(--fold);
 }
 .rows {
   width: 100%;
@@ -209,11 +325,17 @@ button.danger {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.75rem 0;
+  gap: 0.6rem 1rem;
+  padding: 0.9rem 0;
 }
-.rows li + li {
-  border-top: 1px solid var(--line);
+.rows li:first-child {
+  padding-top: 0;
+}
+.rows li:last-child {
+  padding-bottom: 0;
+}
+.rows strong {
+  font-size: 1.1rem;
 }
 .rows small {
   display: block;
@@ -227,12 +349,9 @@ button.danger {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.5rem;
+  gap: 0.75rem;
   width: 100%;
 }
 .link label {
-  flex: 1 1 20rem;
-}
-.link button {
-  padding-block: 0.6rem;
+  flex: 1 1 18rem;
 }

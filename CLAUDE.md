@@ -5,5 +5,6 @@ Selbstgehostete Spielebibliothek: Server im Docker-Container, Web-Oberfläche, s
 - Texte in der Oberfläche und Fehlermeldungen der API sind deutsch (Du-Form). Code, Bezeichner und Kommentare sind englisch.
 - Fehler, die Nutzer sehen sollen, kommen über `Api/Problems.cs`. Die Oberfläche zeigt deren Text unverändert.
 - Der Code von Drop und RomM steht unter AGPL-3.0: nichts daraus übernehmen. Aus LANCommander (MIT) darf übernommen werden, mit Lizenzhinweis.
+- Stil „Falz“: flache Flächen in den Logofarben, um 8 Grad geneigt, Text darauf aufrecht. Schrift Archivo, Überschriften breit. Keine Verläufe, Schatten oder runden Ecken. Farben nur über die Variablen in `web/src/style.css`, immer hell und dunkel.
 - Neue Endpunkte brauchen einen Test in `server/Archieve.Server.Tests` (echter Server, eigene leere Datenbank).
 - Befehle zum Bauen und Testen stehen in der `README.md`.

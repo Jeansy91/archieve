@@ -1,0 +1,36 @@
+namespace Archieve.Server.Data;
+
+public class User
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public required string Name { get; set; }
+
+    /// <summary>Lower-case name, so "Jens" and "jens" cannot both exist.</summary>
+    public required string NameKey { get; set; }
+
+    public required string PasswordHash { get; set; }
+    public bool IsAdmin { get; set; }
+    public DateTime CreatedAt { get; init; }
+
+    public static string KeyFor(string name) => name.Trim().ToLowerInvariant();
+}
+
+/// <summary>A signed-in browser or client. Only the hash of its token is stored.</summary>
+public class Session
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public required string TokenHash { get; init; }
+    public Guid UserId { get; init; }
+    public User User { get; init; } = null!;
+    public DateTime CreatedAt { get; init; }
+    public DateTime ExpiresAt { get; set; }
+}
+
+/// <summary>A single-use link that lets someone create an account.</summary>
+public class Invite
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public required string TokenHash { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime ExpiresAt { get; init; }
+}

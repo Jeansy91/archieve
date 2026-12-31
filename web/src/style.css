@@ -1,0 +1,218 @@
+:root {
+  --bg: #14161c;
+  --surface: #1d2029;
+  --line: #333846;
+  --text: #eceef3;
+  --muted: #a3aabb;
+  --accent: #e8b84a;
+  --danger: #ff8f85;
+  --ok: #8fd6a0;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.2;
+}
+h1 {
+  font-size: 1.75rem;
+}
+h2 {
+  font-size: 1.15rem;
+}
+p {
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+small {
+  color: var(--muted);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand img {
+  width: 1.9rem;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+}
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+}
+nav a:hover,
+nav a.router-link-exact-active {
+  color: var(--text);
+}
+
+.page {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+.card {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+.card > p,
+.empty p {
+  color: var(--muted);
+}
+.narrow {
+  width: min(24rem, calc(100% - 2rem));
+  margin: 12vh auto 0;
+}
+.logo {
+  width: 3rem;
+}
+.empty {
+  display: grid;
+  gap: 0.5rem;
+  padding: 4rem 1.5rem;
+  text-align: center;
+  border: 1px dashed var(--line);
+  border-radius: 0.75rem;
+}
+
+form {
+  display: grid;
+  gap: 1rem;
+  width: 100%;
+  max-width: 24rem;
+}
+label {
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+}
+input {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+button {
+  padding: 0.6rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  color: #1b1503;
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+button.quiet {
+  padding: 0.35rem 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+  background: none;
+  border-color: var(--line);
+}
+button.danger {
+  padding: 0.35rem 0.75rem;
+  color: #2b0805;
+  background: var(--danger);
+}
+
+.error {
+  color: var(--danger) !important;
+}
+.topbar + .error {
+  padding: 1rem 1.5rem 0;
+}
+.success {
+  color: var(--ok) !important;
+}
+.tag {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--accent);
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+}
+.rows {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0;
+}
+.rows li + li {
+  border-top: 1px solid var(--line);
+}
+.rows small {
+  display: block;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  width: 100%;
+}
+.link label {
+  flex: 1 1 20rem;
+}
+.link button {
+  padding-block: 0.6rem;
+}

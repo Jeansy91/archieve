@@ -1,0 +1,16 @@
+services:
+  archieve:
+    build: .
+    image: archieve
+    ports:
+      - "8080:8080"
+    volumes:
+      - archieve-data:/data
+    environment:
+      # Only needed behind a reverse proxy: its address or network, comma-separated.
+      # ARCHIEVE_TRUSTED_PROXIES: 172.16.0.0/12
+      TZ: Europe/Berlin
+    restart: unless-stopped
+
+volumes:
+  archieve-data:

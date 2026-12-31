@@ -1,0 +1,42 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import { useRouter } from "vue-router";
+import { useAction } from "./lib/action";
+import { session, signOut } from "./lib/session";
+
+const router = useRouter();
+const { busy, error, run } = useAction();
+const offline = ref(false);
+
+router.onError(() => (offline.value = true));
+
+watch(
+  () => session.user,
+  (user) => {
+    if (!user && session.loaded) router.push({ name: "login" });
+  },
+);
+
+const reload = () => location.reload();
+</script>
+
+<template>
+  <main v-if="offline" class="card narrow">
+    <h1>Der Server ist nicht erreichbar</h1>
+    <p>Prüfe, ob Archieve läuft, und versuche es dann noch einmal.</p>
+    <button @click="reload">Noch einmal versuchen</button>
+  </main>
+  <template v-else>
+    <header v-if="session.user" class="topbar">
+      <RouterLink to="/" class="brand"><img src="/logo.svg" alt="" />Archieve</RouterLink>
+      <nav>
+        <RouterLink to="/">Bibliothek</RouterLink>
+        <RouterLink v-if="session.user.isAdmin" to="/nutzer">Nutzer</RouterLink>
+        <RouterLink to="/konto">{{ session.user.name }}</RouterLink>
+        <button class="quiet" :disabled="busy" @click="run(signOut)">Abmelden</button>
+      </nav>
+    </header>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <RouterView />
+  </template>
+</template>

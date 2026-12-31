@@ -1,0 +1,73 @@
+export interface User {
+  id: string;
+  name: string;
+  isAdmin: boolean;
+  createdAt: string;
+}
+
+export interface Status {
+  setupRequired: boolean;
+  user: User | null;
+}
+
+export interface Invite {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface NewInvite {
+  id: string;
+  token: string;
+  expiresAt: string;
+}
+
+/** An error whose message can be shown to the user. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? null : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Der Server ist nicht erreichbar.", 0);
+  }
+
+  const text = await response.text();
+  const isJson = response.headers.get("Content-Type")?.includes("json");
+  const data = isJson && text ? JSON.parse(text) : undefined;
+  if (!response.ok) {
+    // Only 4xx texts come from us. Server errors carry technical English text.
+    const known = response.status < 500 ? data?.detail : undefined;
+    throw new ApiError(known ?? "Das hat nicht geklappt. Bitte versuche es noch einmal.", response.status);
+  }
+  return data as T;
+}
+
+export const api = {
+  status: () => request<Status>("GET", "/status"),
+  setup: (name: string, password: string) => request<User>("POST", "/setup", { name, password }),
+  login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),
+  register: (token: string, name: string, password: string) =>
+    request<User>("POST", "/register", { token, name, password }),
+  logout: () => request<void>("POST", "/logout"),
+  changePassword: (current: string, next: string) =>
+    request<void>("PUT", "/account/password", { current, new: next }),
+  users: () => request<User[]>("GET", "/users"),
+  setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),
+  deleteUser: (id: string) => request<void>("DELETE", `/users/${id}`),
+  invites: () => request<Invite[]>("GET", "/invites"),
+  createInvite: () => request<NewInvite>("POST", "/invites"),
+  deleteInvite: (id: string) => request<void>("DELETE", `/invites/${id}`),
+};

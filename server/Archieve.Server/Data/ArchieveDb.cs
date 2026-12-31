@@ -1,0 +1,25 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Archieve.Server.Data;
+
+public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(options)
+{
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<Invite> Invites => Set<Invite>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<User>().HasIndex(u => u.NameKey).IsUnique();
+        model.Entity<Session>().HasIndex(s => s.TokenHash).IsUnique();
+        model.Entity<Invite>().HasIndex(i => i.TokenHash).IsUnique();
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder conventions) =>
+        conventions.Properties<DateTime>().HaveConversion<UtcConverter>();
+
+    // SQLite drops the kind of a DateTime. Without this, the API would send times without a zone.
+    private sealed class UtcConverter()
+        : ValueConverter<DateTime, DateTime>(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+}

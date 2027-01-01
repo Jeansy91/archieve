@@ -241,6 +241,13 @@ export interface ScanResult {
   total: number;
 }
 
+/** Of the Windows client, as the server offers it. */
+export interface ClientInstaller {
+  name: string;
+  /** In bytes. */
+  size: number;
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -315,6 +322,7 @@ async function matches(): Promise<Matches> {
 
 export const api = {
   status: () => request<Status>("GET", "/status"),
+  clientInstaller: () => request<{ installer: ClientInstaller | null }>("GET", "/client"),
   setup: (name: string, password: string) => request<User>("POST", "/setup", { name, password }),
   login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),
   register: (token: string, name: string, password: string) =>

@@ -61,6 +61,8 @@ Apply it with `docker compose up -d`. User 1654 must be able to read this folder
 
 `edge` is built from every change on `main` that passes the tests, before it is part of a release. Write `ARCHIEVE_VERSION=edge` into `.env` and run `docker compose pull` and `docker compose up -d`, also for every later update.
 
+The [Windows client](../user/windows-client.md) that it offers can be older for a while, because that takes longer to build. Once it is ready, `edge` is published again with it.
+
 The way back to `latest` may be blocked until the next release, because an older version cannot read a newer database. So [save a copy](backup-and-updates.md#update) before you switch.
 
 ## Another port

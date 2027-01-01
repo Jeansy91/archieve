@@ -61,6 +61,8 @@ Mit `docker compose up -d` gilt die Änderung. Der Nutzer 1654 muss den Ordner l
 
 `edge` entsteht aus jeder Änderung auf `main`, die die Tests besteht, noch vor der nächsten Version. Schreibe `ARCHIEVE_VERSION=edge` in die `.env` und führe `docker compose pull` und `docker compose up -d` aus, auch für jedes spätere Update.
 
+Der [Windows-Client](../user/windows-client.md) darin kann eine Weile älter sein, weil sein Bau länger dauert. Ist er fertig, erscheint `edge` noch einmal mit ihm.
+
 Zurück zu `latest` geht es unter Umständen erst mit der nächsten Version, weil eine ältere Version eine neuere Datenbank nicht lesen kann. [Sichere deshalb eine Kopie](backup-and-updates.md#aktualisieren), bevor du wechselst.
 
 ## Anderer Port

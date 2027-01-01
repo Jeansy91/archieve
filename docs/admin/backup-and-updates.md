@@ -69,4 +69,4 @@ docker compose cp archieve:/data/backups ./archieve-backups
 
 If you build the image yourself, use `docker compose up -d --build` instead of `pull` and `up`.
 
-Update the client by installing the new version over the old one. Installed games stay.
+Update the client by [downloading it again](../user/windows-client.md#install-it) from your server and installing it over the old one. Installed games stay.

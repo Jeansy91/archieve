@@ -426,22 +426,64 @@ form.toolbar {
   align-items: center;
   padding: 0 var(--gutter) 1rem;
 }
-/* Room for the leaning edges and the focus outline, which the scroller would cut off. */
-.filters > [role="group"] {
+/*
+ * Room for the leaning edges and the focus outline, which the scroller would cut off.
+ * Where there is more to scroll to, the row is cut with the lean of the buttons: tan(8deg) of its height.
+ */
+.filters > .genres {
+  --slant: calc((2.75rem + 12px) * 0.1405);
+  clip-path: polygon(var(--slant-left, 0px) 0, 100% 0, calc(100% - var(--slant-right, 0px)) 100%, 0 100%);
   display: flex;
   flex: 1;
   gap: 0.25rem;
   min-width: 0;
-  margin: -6px;
+  margin: -6px -6px -6px 3px;
   padding: 6px;
-  scroll-padding-inline: 6px;
+  scroll-padding-inline: 14px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
+.filters > .genres.before {
+  --slant-left: var(--slant);
+}
+.filters > .genres.after {
+  --slant-right: var(--slant);
+}
+/* A genre at the cut is squeezed: GenreRow.vue says by how much. Its border stays whole. */
+.filters .genres button {
+  padding-block: 0;
+}
+.filters .genres button::before {
+  left: calc(0.2rem + var(--cut-left, 0px));
+  right: calc(0.2rem + var(--cut-right, 0px));
+}
+/* As large as the button, so that its label can be cut along the border. */
+.filters .genres button > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  margin-inline: -1.1rem;
+  padding-inline: 1.1rem;
+}
+.filters .genres button[data-cut] > span {
+  --half: calc(2.75rem * 0.07025);
+  clip-path: polygon(
+    calc(var(--label-left) + var(--half)) 0,
+    calc(100% - var(--label-right) + var(--half)) 0,
+    calc(100% - var(--label-right) - var(--half)) 100%,
+    calc(var(--label-left) - var(--half)) 100%
+  );
+}
+/* Not hidden from screen readers and the keyboard. */
+.filters .genres button[data-gone]::before,
+.filters .genres button[data-narrow] > span {
+  opacity: 0;
+}
 .filters .turn {
   flex: none;
-  padding: 0 0 0 0.75rem;
+  padding: 0 0 0 0.55rem;
 }
 /* Narrow, so that a phone keeps room for the genres. */
 .filters .turn button {
@@ -449,6 +491,15 @@ form.toolbar {
 }
 .filters button {
   flex: none;
+}
+/* All genres: not one of them, so it looks like the heading of the row. */
+.filters > button.quiet {
+  font-weight: 800;
+  font-stretch: 120%;
+}
+.filters > button.quiet::before {
+  background: var(--surface);
+  border-color: var(--fold);
 }
 .filters button[aria-pressed="true"],
 .choice button[aria-pressed="true"] {
@@ -1663,7 +1714,7 @@ button.icon:hover:not(:disabled) {
 }
 @media (prefers-reduced-motion: no-preference) {
   .pictures ul,
-  .filters > [role="group"] {
+  .filters > .genres {
     scroll-behavior: smooth;
   }
 }

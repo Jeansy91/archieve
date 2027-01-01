@@ -188,9 +188,14 @@ public partial class GogCatalog(HttpClient http) : ICoverSource
     public async Task<List<GogProduct>> ProductsAsync(string title, CancellationToken ct)
     {
         var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
-        var answer = await http.GetFromJsonAsync<Answer>(
+        using var response = await http.GetAsync(
             $"https://catalog.gog.com/v1/catalog?limit=20&query=like:{term}&order=desc:score&productType=in:game,pack"
             + "&countryCode=DE&locale=de-DE&currencyCode=EUR", ct);
+        // The catalogue refuses a few harmless search terms, while others work. That says nothing about the next one.
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+            return [];
+        response.EnsureSuccessStatusCode();
+        var answer = await response.Content.ReadFromJsonAsync<Answer>(ct);
         return [.. (answer?.Products ?? []).Select(p => new GogProduct(
             p.Id, p.Title, p.Slug, p.CoverVertical, p.Genres?.FirstOrDefault()?.Name, p.Developers?.FirstOrDefault(), p.ReleaseDate,
             StorePrice.OfGog(p.Price)))];

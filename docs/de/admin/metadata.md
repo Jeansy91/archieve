@@ -6,6 +6,8 @@ Archieve sucht zu jedem Spiel ein Cover, Banner, Logo, Screenshots, Genre, Entwi
 
 Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Alles, was aus dem Netz kommt, folgt diesem Eintrag.
 
+Bei einer großen Bibliothek kann die erste Zuordnung eine Stunde oder länger dauern, weil Steam und Wikidata die Zahl der Anfragen begrenzen. Sie läuft von selbst im Hintergrund weiter.
+
 - **Sicher:** Name und Jahr passen.
 - **Unsicher:** alles andere. Archieve zeigt dann vorläufig die beste Vermutung.
 

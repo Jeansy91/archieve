@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 
@@ -15,21 +16,17 @@ public record Entry(string Title, string? Source, string? Name)
     public static Entry Of(Data.Game game) => new(game.Title, game.DetailsSource, game.MatchName);
 }
 
-/// <summary>Steam allows about 200 requests to its shop in five minutes. Whoever comes after waits.</summary>
+/// <summary>Holds back requests to a website that only allows so many in a while. Whoever comes after waits.</summary>
 /// <remarks>
 /// The background keeps a reserve free, so that a page or a choice of an admin does not have to wait. It asks before
-/// each game, which may take a few requests more than are left above the reserve.
+/// each game, which may take more requests than are left above the reserve. Those then wait like any other.
 /// </remarks>
-public sealed class SteamLimit(int permits, TimeSpan window, int reserve) : IDisposable
+public abstract class RequestLimit(int permits, TimeSpan window, int reserve) : IDisposable
 {
     private readonly SlidingWindowRateLimiter _limiter = new(new SlidingWindowRateLimiterOptions
     {
         PermitLimit = permits, Window = window, SegmentsPerWindow = 10, QueueLimit = int.MaxValue,
     });
-
-    public SteamLimit() : this(180, TimeSpan.FromMinutes(5), 50)
-    {
-    }
 
     /// <summary>For every request, right before it.</summary>
     public async Task WaitAsync(CancellationToken ct) => (await _limiter.AcquireAsync(1, ct)).Dispose();
@@ -45,10 +42,46 @@ public sealed class SteamLimit(int permits, TimeSpan window, int reserve) : IDis
     public void Dispose() => _limiter.Dispose();
 }
 
+/// <summary>Steam allows about 200 requests to its shop in five minutes.</summary>
+public sealed class SteamLimit(int permits, TimeSpan window, int reserve) : RequestLimit(permits, window, reserve)
+{
+    public SteamLimit() : this(180, TimeSpan.FromMinutes(5), 50)
+    {
+    }
+}
+
+/// <summary>Wikidata and Wikipedia refuse programs that ask too often. One limit for both.</summary>
+public sealed class WikimediaLimit(int permits, TimeSpan window, int reserve) : RequestLimit(permits, window, reserve)
+{
+    // Measured: with a contact address in the User-Agent, 90 requests in two minutes were fine. Without one, Wikidata
+    // refused after about 10 in a minute. A game usually takes several, hence the large reserve.
+    private const int Permits = 30;
+    private const int Reserve = 12;
+    private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+
+    public WikimediaLimit() : this(Permits, Window, Reserve)
+    {
+    }
+}
+
+/// <summary>A website refused a request and said when to ask again.</summary>
+public sealed class RetryLaterException(HttpStatusCode status, TimeSpan retryAfter)
+    : HttpRequestException($"Response status code does not indicate success: {(int)status}.", null, status)
+{
+    public TimeSpan RetryAfter => retryAfter;
+}
+
 /// <summary>Leaves a website alone for a while after a failure.</summary>
+/// <remarks>
+/// If the website says how long to wait, the first failure in a row pauses only that long. Further ones pause at
+/// least <see cref="Length"/>.
+/// </remarks>
 public class SourcePauses(TimeProvider time, ILogger<SourcePauses> logger)
 {
     public static readonly TimeSpan Length = TimeSpan.FromMinutes(5);
+    // Bounds for what a website asks for.
+    private static readonly TimeSpan Shortest = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan Longest = TimeSpan.FromHours(1);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _until = [];
     private readonly ConcurrentDictionary<string, int> _failures = [];
@@ -76,9 +109,17 @@ public class SourcePauses(TimeProvider time, ILogger<SourcePauses> logger)
         catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException or TimeoutException && !ct.IsCancellationRequested)
         {
             logger.LogWarning(e, "{Source} did not answer properly.", name);
-            _until[name] = time.GetUtcNow() + Length;
-            _failures.AddOrUpdate(name, 1, (_, count) => count + 1);
+            var failures = _failures.AddOrUpdate(name, 1, (_, count) => count + 1);
+            _until[name] = time.GetUtcNow() + PauseAfter(e, failures);
             return (null, false);
         }
+    }
+
+    private static TimeSpan PauseAfter(Exception failure, int inARow)
+    {
+        if (failure is not RetryLaterException { RetryAfter: var asked })
+            return Length;
+        var pause = TimeSpan.FromTicks(Math.Clamp(asked.Ticks, Shortest.Ticks, Longest.Ticks));
+        return inARow > 1 && pause < Length ? Length : pause;
     }
 }

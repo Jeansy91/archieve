@@ -6,6 +6,8 @@ Archieve looks up each game and loads a cover, banner, logo, screenshots, genre,
 
 Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry.
 
+With a large library, the first matching can take an hour or more, because Steam and Wikidata limit the number of requests. It continues by itself in the background.
+
 - **Certain:** the name and the year fit.
 - **Uncertain:** everything else. Archieve shows its best guess for now.
 

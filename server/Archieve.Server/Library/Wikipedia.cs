@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -17,7 +18,7 @@ public record WikiGame(
 /// What Wikidata knows about a game, and its German and English Wikipedia articles. Only their introductions are
 /// shown, the writer gets what else says something about the game.
 /// </summary>
-public partial class Wikipedia(HttpClient http)
+public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvider time)
 {
     private record SearchAnswer(SearchQuery? Query);
     private record SearchQuery(List<Hit>? Search);
@@ -60,7 +61,7 @@ public partial class Wikipedia(HttpClient http)
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
     public async Task<WikiGame?> BySitelinkAsync(string language, string title, CancellationToken ct)
     {
-        var answer = await http.GetFromJsonAsync<EntityAnswer>(
+        var answer = await GetAsync<EntityAnswer>(
             $"https://www.wikidata.org/w/api.php?action=wbgetentities&props=info&sites={language}wiki"
             + $"&titles={Uri.EscapeDataString(title)}&format=json", ct);
         var id = answer?.Entities?.Keys.FirstOrDefault(k => k.StartsWith('Q'));
@@ -75,7 +76,7 @@ public partial class Wikipedia(HttpClient http)
         {
             if (game.Articles.GetValueOrDefault(language) is not { } title)
                 continue;
-            var answer = await http.GetFromJsonAsync<PageAnswer>(
+            var answer = await GetAsync<PageAnswer>(
                 $"https://{language}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1"
                 + $"&format=json&formatversion=2&titles={Uri.EscapeDataString(title)}", ct);
             if (answer?.Query?.Pages?.FirstOrDefault()?.Extract is { } extract && !string.IsNullOrWhiteSpace(extract))
@@ -85,6 +86,19 @@ public partial class Wikipedia(HttpClient http)
             }
         }
         return texts;
+    }
+
+    // All requests go through here.
+    private async Task<T?> GetAsync<T>(string address, CancellationToken ct)
+    {
+        // Before the request, so that the wait does not count towards the timeout of the client.
+        await limit.WaitAsync(ct);
+        using var response = await http.GetAsync(address, ct);
+        if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable
+            && response.Headers.RetryAfter is { } retry && (retry.Delta ?? retry.Date - time.GetUtcNow()) is { } wait)
+            throw new RetryLaterException(response.StatusCode, wait);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<T>(ct);
     }
 
     // Plain text with "== Heading ==" lines as HTML, like the texts of the shops. Sections about the reception,
@@ -129,7 +143,7 @@ public partial class Wikipedia(HttpClient http)
 
     private async Task<List<string>> SearchAsync(string search, CancellationToken ct)
     {
-        var answer = await http.GetFromJsonAsync<SearchAnswer>(
+        var answer = await GetAsync<SearchAnswer>(
             "https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srlimit=5"
             + $"&srsearch={Uri.EscapeDataString(search)}", ct);
         return answer?.Query?.Search?.Select(h => h.Title).ToList() ?? [];
@@ -137,7 +151,7 @@ public partial class Wikipedia(HttpClient http)
 
     private async Task<List<WikiGame>> EntitiesAsync(List<string> ids, CancellationToken ct)
     {
-        var answer = await http.GetFromJsonAsync<EntityAnswer>(
+        var answer = await GetAsync<EntityAnswer>(
             "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks%7Clabels%7Caliases%7Cclaims"
             + "&sitefilter=dewiki%7Cenwiki"
             + $"&languages=de%7Cen&format=json&ids={Uri.EscapeDataString(string.Join('|', ids))}", ct);

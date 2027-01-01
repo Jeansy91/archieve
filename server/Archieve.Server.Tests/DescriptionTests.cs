@@ -123,7 +123,7 @@ public class DescriptionTests
         Assert.Equal((German, "de", null), (page.Description, page.DescriptionLanguage, page.DescriptionBy));
         Assert.Equal("steam:400 gog:9 wikipedia:de:Portal_(Computerspiel) wikipedia:en:Portal_(video_game)", page.DescriptionSources);
         Assert.All(web.Log.Where(r => r.Address.Host.Contains("wiki")),
-            r => Assert.Equal("Archieve/1.0 (self-hosted game library)", r.Agent));
+            r => Assert.Equal("Archieve/1.0 (self-hosted game library; +https://github.com/Jeansy91/archieve)", r.Agent));
 
         Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var (title, sources) = Assert.Single(writer.Calls);

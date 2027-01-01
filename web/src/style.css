@@ -2167,24 +2167,26 @@ button.danger::before {
 }
 .candidates {
   display: grid;
+  /* An unfolded preview takes a whole row. Later entries close the gap it leaves. */
+  grid-auto-flow: row dense;
   grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
   gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.candidates li {
+.candidates > li {
   display: flex;
   flex-direction: column;
   background: var(--surface);
 }
-.candidates li > :is(img, svg) {
+.candidates > li > :is(img, svg) {
   display: block;
   width: 100%;
   aspect-ratio: 460 / 215;
   object-fit: contain;
 }
-.candidates li > div {
+.candidates > li > div {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -2192,13 +2194,78 @@ button.danger::before {
   gap: 0.6rem;
   padding: 0.9rem 1rem 1rem;
 }
-.candidates li > div > .actions {
+.candidates > li > div > .actions {
   align-items: center;
   gap: 0.5rem 1rem;
   margin-top: auto;
 }
 .candidates .choice {
   gap: 0.25rem;
+}
+/* What an entry would bring. */
+.preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  align-self: stretch;
+}
+.preview .markdown {
+  gap: 0.6rem;
+  font-size: 0.95rem;
+}
+.preview .markdown :is(h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 1rem;
+}
+/* Three lines. Line clamping cannot count through a grid. Loading takes the same room. */
+.preview .markdown.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.preview .waiting {
+  min-height: 4.5em;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.preview .pictures {
+  --height: 5.5rem;
+  min-width: 0;
+}
+/* Logos and covers are shown as a whole. */
+.preview .pictures li > button:first-child {
+  background: var(--line);
+}
+.preview .pictures img {
+  width: 86%;
+  margin: 0 auto;
+  object-fit: contain;
+}
+.candidates > li:has(.preview.open) {
+  grid-column: 1 / -1;
+}
+/* The entry's own picture moves beside the text. */
+@media (min-width: 48rem) {
+  .candidates > li:has(.preview.open) {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .candidates > li:has(.preview.open) > :is(img, svg) {
+    flex: none;
+    width: 14rem;
+    margin: 0.9rem 0 0 1rem;
+  }
+  .candidates > li:has(.preview.open) > div {
+    min-width: 0;
+  }
+}
+/* The list of entries has no markers, the text keeps its own. */
+.preview .markdown ul {
+  list-style: disc;
+}
+.preview .markdown ol {
+  list-style: decimal;
 }
 .apply {
   display: grid;
@@ -2240,6 +2307,140 @@ button.danger::before {
   border: solid var(--on-fold);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
+}
+
+/* Admin: choosing the pictures of a game by hand. */
+.picture-picker,
+.picture-picker fieldset,
+.picture-picker fieldset > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.picture-picker fieldset {
+  gap: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.picture-picker h2:focus:not(:focus-visible) {
+  outline: none;
+}
+.picture-picker h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-stretch: 115%;
+}
+.picture-picker .cover-kind {
+  --shape: 2 / 3;
+  --tile: 6.5rem;
+}
+.picture-picker .banner-kind {
+  --shape: 31 / 10;
+  --tile: 15rem;
+}
+.picture-picker .logo-kind {
+  --shape: 2 / 1;
+  --tile: 9rem;
+}
+.picture-picker .screenshots-kind {
+  --shape: 16 / 9;
+  --tile: 9rem;
+}
+.picture-picker .now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.picture-picker .now img {
+  display: block;
+  max-width: 100%;
+  height: 4rem;
+  object-fit: contain;
+}
+/* White and dark lettering must both show on the flat surface. */
+.picture-picker .logo-kind :is(.now img, .offers img) {
+  padding: 0.4rem;
+  background: var(--line);
+}
+.offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));
+  gap: 0.75rem 0.5rem;
+  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.offers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 0.25rem;
+}
+.offers .tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 3px solid var(--line);
+}
+.offers .tile::before {
+  content: none;
+}
+.offers .tile:hover:not(:disabled) {
+  border-color: currentColor;
+}
+.offers .tile[aria-pressed="true"] {
+  border-color: var(--fold);
+}
+.offers .tile > :is(img, .auto) {
+  width: 100%;
+  aspect-ratio: var(--shape);
+}
+.offers .tile > img {
+  display: block;
+  object-fit: contain;
+}
+.offers .auto {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 0.9rem;
+}
+.offers .caption {
+  padding: 0.15rem 0.25rem;
+  overflow: hidden;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.offers .auto + .caption {
+  white-space: normal;
+}
+.offers .tile[aria-pressed="true"] .caption {
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.offers .tile {
+  position: relative;
+}
+.offers .number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 2rem;
+  padding: 0.1rem 0.5rem;
+  font-weight: 800;
+  color: var(--on-fold);
+  background: var(--fold);
 }
 
 .error {

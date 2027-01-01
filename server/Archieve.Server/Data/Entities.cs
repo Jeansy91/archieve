@@ -54,6 +54,11 @@ public record StartEntry(string System, string Path, string? Name = null, string
 /// <param name="Name">What the entry is called, if known.</param>
 public record GameLink(string Source, string? Name, string? Address);
 
+/// <summary>A picture that an admin chose by hand.</summary>
+/// <param name="Kind">See <see cref="Library.GameMedia.Kinds"/>.</param>
+/// <param name="Id">See <see cref="Library.PictureOffer"/>.</param>
+public record PicturePick(string Kind, string Id);
+
 /// <summary>A game in one of the games folders. Each subfolder is one game.</summary>
 public class Game
 {
@@ -181,6 +186,14 @@ public class Game
 
     /// <summary>The entries of the pictures, best first.</summary>
     public List<GameLink> PictureLinks() => PictureEntries.Count > 0 ? PictureEntries : TextLinks();
+
+    /// <summary>
+    /// What an admin chose picture by picture, screenshots in their order. Archieve never swaps these by itself.
+    /// Always replaced as a whole.
+    /// </summary>
+    public List<PicturePick> Picks { get; set; } = [];
+
+    public bool IsPicked(string kind) => Picks.Any(p => p.Kind == kind);
 
     /// <summary>What was found online, to recognise what somebody changed since.</summary>
     public string? FoundGenre { get; set; }

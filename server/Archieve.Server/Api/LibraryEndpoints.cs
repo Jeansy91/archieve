@@ -229,7 +229,7 @@ public static class LibraryEndpoints
             g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), shown.Text,
             shown.IsOwn, g.Genre, g.Developer, g.Year,
             [.. PictureAddresses(g)],
-            g.LogoSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Logo}?v={Version(g.LogoSource)}",
+            AddressesOf(g, PictureStore.Logo).FirstOrDefault(),
             g.IsGog,
             g.DetailsCheckedAt is null,
             new StartFiles(DefaultStart(g, "windows"), DefaultStart(g, "linux"), DefaultStart(g, "mac")),
@@ -245,12 +245,28 @@ public static class LibraryEndpoints
     private static string? DefaultStart(Game g, string system) => g.StartEntries.FirstOrDefault(e => e.System == system)?.Path;
 
     private static IEnumerable<string> PictureAddresses(Game g) =>
-        Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.PicturesSource!)}")
-            .Prepend(g.BannerSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Banner}?v={Version(g.BannerSource)}")
-            .OfType<string>();
+        AddressesOf(g, PictureStore.Banner).Concat(AddressesOf(g, GameMedia.ScreenshotKind));
 
-    internal static string? CoverAddress(Game game) =>
-        game.CoverSource is null ? null : $"/api/games/{game.Id}/cover?v={Version(game.CoverSource)}";
+    internal static string? CoverAddress(Game game) => AddressesOf(game, GameMedia.CoverKind).FirstOrDefault();
+
+    /// <summary>The pictures a game has of a kind, see <see cref="GameMedia.Kinds"/>.</summary>
+    internal static List<string> AddressesOf(Game g, string kind)
+    {
+        var (path, source) = kind switch
+        {
+            GameMedia.CoverKind => ("cover", g.CoverSource),
+            PictureStore.Banner => (kind, g.BannerSource),
+            PictureStore.Logo => (kind, g.LogoSource),
+            _ => ("pictures", g.PicturesSource),
+        };
+        if (source is null)
+            return [];
+        var address = $"/api/games/{g.Id}/{path}";
+        var version = $"?v={Version(source)}";
+        return kind == GameMedia.ScreenshotKind
+            ? [.. Enumerable.Range(0, g.PictureCount).Select(n => $"{address}/{n}{version}")]
+            : [address + version];
+    }
 
     private static string Version(string source) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..12];

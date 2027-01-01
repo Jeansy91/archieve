@@ -38,8 +38,7 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
 
     private record Answer<T>(List<T>? Data);
     private record Game(long Id, string Name);
-    private record Grid(long Id, string Thumb);
-    private record Art(long Id, string Url);
+    public record Image(long Id, string? Thumb, string? Url);
 
     // Banner and logo of a game are asked for one after the other.
     private (Entry Entry, Game? Game)? _last;
@@ -47,27 +46,35 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
     public string Name => "SteamGridDB";
     public bool IsConfigured => !string.IsNullOrEmpty(_key);
 
-    public async Task<Cover?> FindAsync(Entry entry, CancellationToken ct)
+    public Task<Cover?> FindAsync(Entry entry, CancellationToken ct) => FirstAsync(GameMedia.CoverKind, entry, ct);
+
+    public Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct) => FirstAsync(PictureStore.Banner, entry, ct);
+
+    public Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct) => FirstAsync(PictureStore.Logo, entry, ct);
+
+    /// <summary>The covers, banners or logos there are for an entry, best first.</summary>
+    public Task<List<Image>> ImagesAsync(string kind, Entry entry, CancellationToken ct)
     {
-        // The thumbnail is large enough for a tile and a fraction of the full picture's size.
-        var grids = await ForGameAsync<Grid>("grids", "dimensions=600x900,342x482,660x930&types=static&nsfw=false&humor=false", entry, ct);
-        return grids.Count > 0 && await http.GetPictureAsync(grids[0].Thumb, "steamgriddb.com", ct) is { } picture
-            ? new Cover($"steamgriddb:{grids[0].Id}", picture)
-            : null;
+        var (list, options) = kind switch
+        {
+            GameMedia.CoverKind => ("grids", "dimensions=600x900,342x482,660x930&types=static"),
+            // The full picture of a banner can have more than 10 MB, its thumbnail is too small for the page.
+            PictureStore.Banner => ("heroes", "dimensions=1920x620,3840x1240&mimes=image/jpeg,image/webp&types=static"),
+            _ => ("logos", "mimes=image/png,image/webp&types=static"),
+        };
+        return ForGameAsync<Image>(list, options + "&nsfw=false&humor=false", entry, ct);
     }
 
-    public Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct) =>
-        // The full picture of a banner can have more than 10 MB, its thumbnail is too small for the page.
-        FindArtAsync("heroes", "dimensions=1920x620,3840x1240&mimes=image/jpeg,image/webp&types=static", entry, ct);
+    /// <summary>What is downloaded. For covers the thumbnail is large enough for a tile and a fraction of the size.</summary>
+    public static string? FullOf(string kind, Image image) => kind == GameMedia.CoverKind ? image.Thumb : image.Url;
 
-    public Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct) =>
-        FindArtAsync("logos", "mimes=image/png,image/webp&types=static", entry, ct);
+    public Task<byte[]?> PictureAsync(string address, CancellationToken ct) => http.GetPictureAsync(address, "steamgriddb.com", ct);
 
-    private async Task<Cover?> FindArtAsync(string kind, string options, Entry entry, CancellationToken ct)
+    private async Task<Cover?> FirstAsync(string kind, Entry entry, CancellationToken ct)
     {
-        var art = await ForGameAsync<Art>(kind, options + "&nsfw=false&humor=false", entry, ct);
-        return art.Count > 0 && await http.GetPictureAsync(art[0].Url, "steamgriddb.com", ct) is { } picture
-            ? new Cover($"steamgriddb:{art[0].Id}", picture)
+        var images = await ImagesAsync(kind, entry, ct);
+        return images.Count > 0 && await PictureAsync(FullOf(kind, images[0]) ?? "", ct) is { } picture
+            ? new Cover($"steamgriddb:{images[0].Id}", picture)
             : null;
     }
 
@@ -179,10 +186,13 @@ public partial class GogCatalog(HttpClient http) : ICoverSource
 
     // Only for entries of this shop. The catalogue cannot be asked by id.
     public async Task<Cover?> FindAsync(Entry entry, CancellationToken ct) =>
+        await CoverAddressAsync(entry, ct) is { } address && await PictureAsync(address, ct) is { } picture
+            ? new Cover($"gog:{entry.GogId}", picture)
+            : null;
+
+    public async Task<string?> CoverAddressAsync(Entry entry, CancellationToken ct) =>
         entry.GogId is { } id
-        && (await ProductsAsync(entry.Name ?? entry.Title, ct)).FirstOrDefault(p => p.Id == id) is { Cover: { } address }
-        && await http.GetPictureAsync(address, "gog-statics.com", ct) is { } picture
-            ? new Cover($"gog:{id}", picture)
+            ? (await ProductsAsync(entry.Name ?? entry.Title, ct)).FirstOrDefault(p => p.Id == id)?.Cover
             : null;
 
     public async Task<List<GogProduct>> ProductsAsync(string title, CancellationToken ct)
@@ -220,18 +230,22 @@ public partial class SteamStore(HttpClient http, SteamLimit limit) : ICoverSourc
         return picture is null ? null : new Cover($"steam:{app}", picture);
     }
 
-    public static string CoverAddress(long app) =>
-        $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app}/library_600x900.jpg";
+    public static string CoverAddress(long app) => ArtAddress(app, "library_600x900.jpg");
 
-    public Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct) => FindArtAsync(entry, "library_hero.jpg", ct);
+    public static string BannerAddress(long app) => ArtAddress(app, "library_hero.jpg");
 
-    public Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct) => FindArtAsync(entry, "logo.png", ct);
+    public static string LogoAddress(long app) => ArtAddress(app, "logo.png");
+
+    private static string ArtAddress(long app, string file) =>
+        $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app}/{file}";
+
+    public Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct) => FindArtAsync(entry, BannerAddress, ct);
+
+    public Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct) => FindArtAsync(entry, LogoAddress, ct);
 
     // Newer games keep these at addresses nobody can guess. Then the next source has to help.
-    private async Task<Cover?> FindArtAsync(Entry entry, string file, CancellationToken ct) =>
-        entry.SteamId is { } app
-        && await http.GetPictureAsync(
-            $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app}/{file}", "steamstatic.com", ct) is { } picture
+    private async Task<Cover?> FindArtAsync(Entry entry, Func<long, string> address, CancellationToken ct) =>
+        entry.SteamId is { } app && await PictureAsync(address(app), ct) is { } picture
             ? new Cover(entry.Source!, picture)
             : null;
 

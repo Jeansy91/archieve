@@ -40,6 +40,14 @@ public class PictureStore(string folder)
             File.Delete(file);
     }
 
+    /// <summary>Removes one picture of a game, if it is there.</summary>
+    /// <param name="name">Null for the cover.</param>
+    public void Delete(Guid game, string? name)
+    {
+        if (Directory.Exists(folder))
+            File.Delete(PathFor(game, name));
+    }
+
     public (Stream Content, string Type)? Open(Guid game, string? name = null)
     {
         FileStream file;

@@ -1,0 +1,178 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using Archieve.Server.Data;
+
+namespace Archieve.Server.Library;
+
+/// <summary>One picture online that an admin can choose.</summary>
+/// <param name="Kind">One of <see cref="GameMedia.Kinds"/>.</param>
+/// <param name="Shop">"Steam", "GOG" or "SteamGridDB".</param>
+/// <param name="Title">What the entry is called.</param>
+/// <param name="Preview">The address of a small version, or of the picture itself.</param>
+/// <param name="Full">The address of what is saved.</param>
+public record PictureOffer(string Id, string Kind, string Shop, string Title, string Preview, string Full);
+
+/// <summary>
+/// The pictures that the entries of a game offer. Callers only name ids: which addresses are loaded is decided here.
+/// </summary>
+public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matcher, SourcePauses pauses)
+{
+    private const int MaxPerGrid = 20;
+    private const int MaxRemembered = 5000;
+
+    // Of each offer that was listed, whether it may be chosen: not if only the preview of another entry showed it.
+    private readonly ConcurrentDictionary<(Guid Game, string Id), (PictureOffer Offer, bool CanPick)> _listed = new();
+
+    public static bool IsId(string id) => IdPattern().IsMatch(id);
+
+    public PictureOffer? Find(Guid game, string id) => _listed.GetValueOrDefault((game, id)).Offer;
+
+    public PictureOffer? FindChoosable(Guid game, string id) =>
+        _listed.TryGetValue((game, id), out var listed) && listed.CanPick ? listed.Offer : null;
+
+    /// <summary>Everything on offer for the entries of a game, those of its pictures first.</summary>
+    /// <returns>Failed names the websites that did not answer.</returns>
+    public async Task<(List<PictureOffer> Offers, List<string> Failed)> OfGameAsync(Game game, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var grid = scope.ServiceProvider.GetRequiredService<SteamGridDb>();
+        var offers = new List<PictureOffer>();
+        var failed = new List<string>();
+        var asked = new List<(Entry Entry, string Title)>();
+        foreach (var link in game.PictureEntries.Concat(game.TextLinks()).DistinctBy(l => l.Source))
+        {
+            var (entry, answered) = await matcher.EntryAsync(game, link.Source, link.Name, ct);
+            var name = entry.Names.FirstOrDefault() ?? link.Name;
+            asked.Add((new(game.Title, link.Source, name), name ?? game.Title));
+            if (answered)
+                offers.AddRange(await OfShopAsync(scope, game, entry, failed, ct));
+            else
+                failed.Add(entry.Shop);
+        }
+
+        if (grid.IsConfigured)
+        {
+            if (asked.Count == 0)
+                asked.Add((new(game.Title, null, null), game.Title));
+            foreach (var (entry, title) in asked)
+            {
+                offers.AddRange(await AskAsync(grid.Name, async () =>
+                {
+                    var found = new List<PictureOffer>();
+                    foreach (var kind in GameMedia.Kinds.Where(k => k != GameMedia.ScreenshotKind))
+                        foreach (var image in (await grid.ImagesAsync(kind, entry, ct)).Take(MaxPerGrid))
+                            if (SteamGridDb.FullOf(kind, image) is { } full)
+                                found.Add(Offer($"steamgriddb-{image.Id}", kind, grid.Name, title, image.Thumb ?? full, full));
+                    return found;
+                }, failed, ct));
+            }
+        }
+
+        // Screenshots can serve as banner too, behind the real ones.
+        offers.AddRange(offers.Where(o => o.Kind == GameMedia.ScreenshotKind).ToList().Select(o =>
+            Offer(o.Id[..o.Id.LastIndexOf('-')], PictureStore.Banner, o.Shop, o.Title, o.Preview, o.Full)));
+        offers = [.. offers.DistinctBy(o => (o.Kind, o.Full))];
+        Remember(game.Id, offers, canPick: true);
+        return (offers, [.. failed.Distinct()]);
+    }
+
+    /// <summary>The pictures of one entry alone, which need not belong to the game.</summary>
+    public async Task<(List<PictureOffer> Offers, List<string> Failed)> OfEntryAsync(Game game, Candidate entry, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var failed = new List<string>();
+        var offers = await OfShopAsync(scope, game, entry, failed, ct);
+        Remember(game.Id, offers, canPick: false);
+        return (offers, failed);
+    }
+
+    /// <summary>Loads an address of an offer. Null if that is no picture Archieve can use, or the website does not answer.</summary>
+    public async Task<byte[]?> LoadAsync(PictureOffer offer, string address, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        try
+        {
+            var picture = await (offer.Shop switch
+            {
+                "Steam" => services.GetRequiredService<SteamStore>().PictureAsync(address, ct),
+                "GOG" => services.GetRequiredService<GogCatalog>().PictureAsync(address, ct),
+                _ => services.GetRequiredService<SteamGridDb>().PictureAsync(address, ct),
+            });
+            return picture is { Length: <= (int)PictureStore.MaxBytes } && PictureStore.TypeOf(picture) is not null ? picture : null;
+        }
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    private async Task<List<PictureOffer>> OfShopAsync(
+        AsyncServiceScope scope, Game game, Candidate entry, List<string> failed, CancellationToken ct)
+    {
+        var title = entry.Names.FirstOrDefault() ?? game.Title;
+        var asked = new Entry(game.Title, entry.Source, entry.Names.FirstOrDefault());
+        if (asked.SteamId is { } app)
+        {
+            var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
+            entry.Page ??= matcher.PageOf(entry.Source);
+            if (entry.Page is null)
+            {
+                var (page, answered) = await pauses.AskAsync(
+                    steam.Name + DetailsFetcher.ArtOnly, () => steam.PageAsync(app, "german", ct), ct);
+                entry.Page = page;
+                if (!answered)
+                    failed.Add(steam.Name);
+            }
+            var offers = new List<PictureOffer> { Steam(GameMedia.CoverKind, SteamStore.CoverAddress(app)) };
+            if (entry.Page?.HeaderImage is { } header)
+                offers.Add(Steam(GameMedia.CoverKind, header));
+            offers.Add(Steam(PictureStore.Banner, SteamStore.BannerAddress(app)));
+            offers.Add(Steam(PictureStore.Logo, SteamStore.LogoAddress(app)));
+            offers.AddRange((entry.Page?.Screenshots ?? []).Select(s => Steam(GameMedia.ScreenshotKind, s.Full, s.Thumbnail)));
+            return offers;
+
+            PictureOffer Steam(string kind, string full, string? preview = null) =>
+                Offer($"steam-{app}", kind, steam.Name, title, preview ?? full, full);
+        }
+        if (asked.GogId is not { } id)
+            return [];
+        var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
+        return await AskAsync(gog.Name, async () =>
+        {
+            var offers = new List<PictureOffer>();
+            if (await gog.CoverAddressAsync(asked, ct) is { } cover)
+                offers.Add(Gog(GameMedia.CoverKind, cover, cover));
+            offers.AddRange((await gog.ScreenshotAddressesAsync(id, ct)).Select(s => Gog(GameMedia.ScreenshotKind, s.Large, s.Small)));
+            return offers;
+        }, failed, ct);
+
+        PictureOffer Gog(string kind, string full, string preview) => Offer($"gog-{id}", kind, gog.Name, title, preview, full);
+    }
+
+    private async Task<List<PictureOffer>> AskAsync(
+        string name, Func<Task<List<PictureOffer>?>> ask, List<string> failed, CancellationToken ct)
+    {
+        var (found, answered) = await pauses.AskAsync(name + DetailsFetcher.ArtOnly, ask, ct);
+        if (!answered)
+            failed.Add(name);
+        return found ?? [];
+    }
+
+    private static PictureOffer Offer(string origin, string kind, string shop, string title, string preview, string full) =>
+        new($"{origin}-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(kind + full)))[..12]}",
+            kind, shop, title, preview, full);
+
+    private void Remember(Guid game, List<PictureOffer> offers, bool canPick)
+    {
+        if (_listed.Count + offers.Count > MaxRemembered)
+            _listed.Clear();
+        foreach (var offer in offers)
+            _listed.AddOrUpdate((game, offer.Id), (offer, canPick), (_, known) => (offer, canPick || known.CanPick));
+    }
+
+    [GeneratedRegex(@"^(steam|gog|steamgriddb)-[0-9]{1,19}-[0-9a-f]{12}\z")]
+    private static partial Regex IdPattern();
+}

@@ -71,11 +71,13 @@ public partial class DetailsFetcher
                 return Choosing.NoGame;
             await media.UpdateAsync(db, game, ct: ct);
 
+            // Another game also ends what was chosen picture by picture.
+            var dropPicks = mode is "auto" or "none" || mode == "entry" && texts[0] != game.DetailsSource;
             if (pictures.SequenceEqual(texts))
                 pictures = [];
             var isChosen = texts.Count > 0;
             var newTexts = !isChosen || game.ReloadRequested || !texts.SequenceEqual(game.TextLinks().Select(l => l.Source));
-            var newPictures = !isChosen || replacePictures || game.PicturesReloadRequested
+            var newPictures = !isChosen || replacePictures || game.PicturesReloadRequested || dropPicks && game.Picks.Count > 0
                 || game.ReloadRequested && game.PictureEntries.Count == 0
                 || !(pictures.Count > 0 ? pictures : texts).SequenceEqual(game.PictureLinks().Select(l => l.Source));
 
@@ -98,7 +100,7 @@ public partial class DetailsFetcher
             if (newTexts)
                 await ForgetTextsAsync(db, game, ct);
             if (newPictures)
-                await ForgetPicturesAsync(db, game, ct);
+                await ForgetPicturesAsync(db, game, dropPicks, ct);
             await media.UpdateAsync(db, game, () =>
             {
                 var first = isChosen ? links[texts[0]] : null;
@@ -164,17 +166,18 @@ public partial class DetailsFetcher
     }
 
     /// <summary>
-    /// Takes away the pictures that Archieve wrote itself and that nobody changed. What the user made stays.
+    /// Takes away the pictures that Archieve wrote itself and that nobody changed. What the user made stays, and so
+    /// does what an admin chose, unless <paramref name="dropPicks"/>.
     /// </summary>
-    private async Task ForgetPicturesAsync(ArchieveDb db, Game game, CancellationToken ct)
+    private async Task ForgetPicturesAsync(ArchieveDb db, Game game, bool dropPicks, CancellationToken ct)
     {
         _triedInBackground.Remove(game.Id);
         await media.UpdateAsync(db, game, () =>
         {
-            media.RemovePictures(game, kind: null);
-            store.Delete(game.Id);
-            (game.CoverSource, game.BannerSource, game.LogoSource, game.PicturesSource) = (null, null, null, null);
-            game.PictureCount = 0;
+            if (dropPicks)
+                game.Picks = [];
+            foreach (var kind in GameMedia.Kinds.Where(k => !game.IsPicked(k)))
+                Forget(game, kind);
             (game.ArtCheckedAt, game.CoverCheckedAt) = (null, null);
             return Task.CompletedTask;
         }, ct);
@@ -198,7 +201,7 @@ public partial class DetailsFetcher
             if (game.ReloadRequested)
                 await ForgetTextsAsync(db, game, ct);
             if (pictures)
-                await ForgetPicturesAsync(db, game, ct);
+                await ForgetPicturesAsync(db, game, dropPicks: false, ct);
             await media.UpdateAsync(db, game, () =>
             {
                 (game.ReloadRequested, game.PicturesReloadRequested) = (false, false);
@@ -241,7 +244,7 @@ public partial class DetailsFetcher
             }
             await ForgetTextsAsync(db, game, ct);
             if (follows)
-                await ForgetPicturesAsync(db, game, ct);
+                await ForgetPicturesAsync(db, game, dropPicks: false, ct);
         }
         await SetAsync(db, game, state, choice?.Source, choice, ct, checkAgain: current is null && choice is not null);
         return [];
@@ -269,7 +272,7 @@ public partial class DetailsFetcher
 
     private async Task FindCoverAsync(AsyncServiceScope scope, ArchieveDb db, Game game, CoverRun run, CancellationToken ct)
     {
-        if (game.CoverCheckedAt is not null || !Wants(game, game.CoverSource))
+        if (game.CoverCheckedAt is not null || !Wants(game, GameMedia.CoverKind, game.CoverSource))
             return;
         Cover? cover = null;
         foreach (var link in game.PictureLinks().DefaultIfEmpty())
@@ -305,7 +308,8 @@ public partial class DetailsFetcher
         {
             if (game.ReloadRequested || game.PicturesReloadRequested)
                 return;
-            if (cover is not null && MakeRoom(game, GameMedia.CoverKind, game.CoverSource)
+            if (cover is not null && !game.IsPicked(GameMedia.CoverKind)
+                && MakeRoom(game, GameMedia.CoverKind, game.CoverSource)
                 && await store.SaveAsync(game.Id, cover.Content))
                 game.CoverSource = cover.Source;
             // A game that not every source was asked about stays open for the next run.

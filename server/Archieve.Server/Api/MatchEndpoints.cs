@@ -40,6 +40,12 @@ public record CandidateInfo(string Source, string Shop, string Title, int? Year,
 public record MatchChange(
     string? Source, string? Mode, bool ReplacePictures = false, List<string>? Texts = null, List<string>? Pictures = null);
 
+/// <summary>What an entry would bring, for a look before choosing it.</summary>
+/// <param name="De">Markdown, null if the entry has no German text.</param>
+public record EntryPreview(string? De, string? En, List<PreviewPicture> Pictures, string? Problem);
+
+public record PreviewPicture(string Id, string Kind, string Preview);
+
 /// <summary>Which game online a game is, for admins only. The pictures of entries are for everyone signed in.</summary>
 public static class MatchEndpoints
 {
@@ -53,6 +59,7 @@ public static class MatchEndpoints
         admin.MapGet("/games/{id:guid}/match", Get);
         admin.MapGet("/games/{id:guid}/match/search", Search);
         admin.MapPut("/games/{id:guid}/match", Put);
+        admin.MapGet("/games/{id:guid}/match/preview/{source}", Preview);
         // The search of the wish list shows them too.
         api.MapGet("/match/picture/{source}", Picture).RequireAuthorization();
     }
@@ -116,6 +123,29 @@ public static class MatchEndpoints
         var result = await matcher.FindAsync(game, term, ct);
         return Results.Ok(new CandidateSearch(
             [.. GameMatcher.WithWikipedia(game, result.Candidates).Select(c => Info(c, matcher))], ProblemOf(result.Failed)));
+    }
+
+    private static async Task<IResult> Preview(
+        Guid id, string source, ArchieveDb db, GameMatcher matcher, DetailsFetcher fetcher, PictureOffers offers,
+        CancellationToken ct)
+    {
+        if (!GameMatcher.IsSource(source))
+            return NoEntry();
+        if (await FindAsync(id, db, ct) is not { } game)
+            return NoGame();
+        var (entry, failed) = await matcher.ByIdAsync(game, source, ct);
+        if (entry is null)
+        {
+            return failed.Count == 0
+                ? Problems.NotFound("Diesen Eintrag gibt es nicht.")
+                : Results.Ok(new EntryPreview(null, null, [], ProblemOf(failed)));
+        }
+        var (texts, silent) = await fetcher.TextsOfAsync(game, entry, ct);
+        var (pictures, missing) = await offers.OfEntryAsync(game, entry, ct);
+        return Results.Ok(new EntryPreview(
+            StoreText.Fallback(texts, "de"), StoreText.Fallback(texts, "en"),
+            [.. pictures.Select(p => new PreviewPicture(p.Id, p.Kind, PictureEndpoints.PreviewAddress(id, p.Id)))],
+            ProblemOf([.. failed.Union(silent).Union(missing)])));
     }
 
     private static async Task<IResult> Put(

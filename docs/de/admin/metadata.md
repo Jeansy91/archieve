@@ -18,6 +18,8 @@ Admins finden unsichere Spiele in der oberen Leiste unter **Zuordnung**. Auf der
 - die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata
 - **kein Eintrag**: Dann sucht Archieve für dieses Spiel nichts
 
+Jeder Vorschlag zeigt, was er mitbringt: den Anfang des Textes und mit **Vorschau** den ganzen Text und die Bilder. Bei zugeordneten und passenden Einträgen lädt das von selbst, bei den anderen, wenn du auf **Vorschau** drückst.
+
 Deine Wahl ändert Archieve nie von selbst. Wählst du einen anderen Eintrag, entfernt es, was es für den alten geladen hat. Deine eigenen Texte und Bilder bleiben.
 
 ### Texte und Bilder getrennt
@@ -32,6 +34,14 @@ Deine Wahl ändert Archieve nie von selbst. Wählst du einen anderen Eintrag, en
 Änderst du nur die Bilder, bleiben die Texte, auch ein Text der KI. Änderst du nur die Texte, bleiben die Bilder, außer sie folgen den Texten.
 
 ![Unsichere Spiele mit ihren Vorschlägen](../../screenshots/matching-light.webp)
+
+## Bilder von Hand auswählen
+
+**Bilder auswählen** auf der Seite des Spiels zeigt, was es für Cover, Banner, Logo und Gameplay-Bilder gibt, aus allen Einträgen des Spiels und von SteamGridDB. Du wählst je ein Cover, Banner und Logo und bis zu zwölf Gameplay-Bilder in der Reihenfolge, in der du sie anklickst. **Automatisch** überlässt die Wahl wieder Archieve.
+
+- Deine Wahl bleibt, wenn sich die Einträge für die Bilder ändern.
+- Sie endet, wenn du für alles einen anderen Eintrag wählst oder die gewählte Datei aus dem Ordner löschst.
+- [Eigene Bilder](#eigene-bilder) bleiben. Weiß Archieve nicht, ob ein Bild von dir ist, fragt es, bevor es das Bild ersetzt.
 
 ## Cover
 
@@ -83,6 +93,7 @@ Eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler und Beschreibungen. D
 | `description`, `description_en` | deutscher und englischer Text in Markdown. Änderst du ihn, gilt er als dein eigener und wird nie überschrieben. |
 | `source` | der Eintrag, zum Beispiel `<source match="manual">steam:400</source>`. Mehrere sind möglich: Der erste geht vor und gibt Genre, Entwickler und Jahr vor, die anderen ergänzen Texte. |
 | `picturesource` | freiwillig, Einträge für die Bilder, zum Beispiel `<picturesource>gog:9</picturesource>`, auch mehrere. Fehlt es oder ist es leer, folgen die Bilder den Texten. |
+| `picked` | schreibt Archieve: [von Hand gewählte](#bilder-von-hand-auswählen) Arten von Bildern, zum Beispiel `<picked kind="cover">…</picked>` |
 | `startfiles` | welche Dateien das Spiel starten, siehe unten |
 
 Ein leeres Element heißt „gibt es nicht“. Fehlt ein Element, behält Archieve, was es weiß. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` eines anderen Programms, rührt Archieve sie nicht an.

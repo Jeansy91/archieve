@@ -19,7 +19,7 @@ RUN dotnet publish Archieve.Server --no-restore -c Release -o /app -p:UseAppHost
 # built on Windows. The CI fills it with "--build-context installer=<folder>".
 FROM scratch AS installer
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine
 WORKDIR /app
 COPY --from=server /app .
 COPY --from=web /src/dist wwwroot

@@ -300,15 +300,14 @@ public static class PictureDownload
         return await response.Content.ReadAsByteArrayAsync(ct);
     }
 
-    /// <summary>The first few pictures that can be loaded.</summary>
+    /// <summary>The first few pictures, empty where one cannot be loaded, so that each keeps its place.</summary>
     public static async Task<List<byte[]>> GetPicturesAsync(
         this HttpClient http, IEnumerable<string> addresses, string site, CancellationToken ct)
     {
         const int max = 4;
         var pictures = new List<byte[]>();
         foreach (var address in addresses.Take(max))
-            if (await http.GetPictureAsync(address, site, ct) is { } picture)
-                pictures.Add(picture);
+            pictures.Add(await http.GetPictureAsync(address, site, ct) ?? []);
         return pictures;
     }
 }

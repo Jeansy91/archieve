@@ -135,6 +135,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("SmallPictures")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("StartEntries")
                         .IsRequired()
                         .HasColumnType("TEXT");

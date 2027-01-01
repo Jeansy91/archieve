@@ -26,9 +26,12 @@ public interface IDetailsSource
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
     Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, CancellationToken ct);
 
-    /// <summary>The pictures for the game's page, if the entry is one of this shop. The first one is the large one.</summary>
+    /// <summary>
+    /// The pictures for the game's page in full size, if the entry is one of this shop. Empty ones could not be loaded.
+    /// </summary>
+    /// <param name="former">As early versions loaded them, only the first in full size. To recognise their files.</param>
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
-    Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, CancellationToken ct);
+    Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, bool former, CancellationToken ct);
 }
 
 /// <param name="Former">The German description as Archieve made it before, to recognise texts that nobody edited.</param>
@@ -82,12 +85,12 @@ public partial class SteamStore : IDetailsSource
         return null;
     }
 
-    public async Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, CancellationToken ct)
+    public async Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, bool former, CancellationToken ct)
     {
         if (StoreText.IdIn(entry.Source, "steam") is not { } app)
             return [];
         var shots = (entry.Page ??= await PageAsync(app, "german", ct))?.Screenshots ?? [];
-        return await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Full : s.Thumbnail), "steamstatic.com", ct);
+        return await http.GetPicturesAsync(shots.Select((s, i) => former && i > 0 ? s.Thumbnail : s.Full), "steamstatic.com", ct);
     }
 
     public async Task<SteamPage?> PageAsync(long id, string language, CancellationToken ct)
@@ -181,12 +184,12 @@ public partial class GogCatalog : IDetailsSource
             (null, string.IsNullOrWhiteSpace(page?.Description?.Full) ? page?.Description?.Lead : page.Description.Full);
     }
 
-    public async Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, CancellationToken ct)
+    public async Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, bool former, CancellationToken ct)
     {
         if (StoreText.IdIn(entry.Source, "gog") is not { } id)
             return [];
         var shots = await ScreenshotAddressesAsync($"{id}", ct);
-        return await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Large : s.Small), "gog-statics.com", ct);
+        return await http.GetPicturesAsync(shots.Select((s, i) => former && i > 0 ? s.Small : s.Large), "gog-statics.com", ct);
     }
 
     /// <summary>The small and the large address of each screenshot.</summary>

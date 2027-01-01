@@ -215,6 +215,7 @@ public partial class DetailsFetcher(
                 game.DetailsCheckedAt ??= now;
                 game.TextsCheckedAt ??= now;
                 game.ArtCheckedAt ??= now;
+                game.SmallPictures = false;
                 game.CoverCheckedAt ??= now;
                 game.WriterCheckedAt ??= now;
                 return Task.CompletedTask;
@@ -266,7 +267,7 @@ public partial class DetailsFetcher(
             if (art.Found?.Screenshots is { } shots)
                 await SaveScreenshotsAsync(game, shots);
             if (art.IsComplete)
-                game.ArtCheckedAt = now;
+                (game.ArtCheckedAt, game.SmallPictures) = (now, false);
         }, ct);
         if (picturesKnown)
             await FindCoverAsync(scope, db, game, new CoverRun(CoverSourcesOf(scope)), ct);
@@ -454,7 +455,8 @@ public partial class DetailsFetcher(
 
     /// <param name="IsComplete">False if a source that could know more did not answer.</param>
     private record Answer<T>(T? Found, bool IsComplete);
-    private record Shots(string Source, List<byte[]> Pictures);
+    /// <param name="Former">See <see cref="IDetailsSource.FindScreenshotsAsync"/>, only if files have to be recognised.</param>
+    private record Shots(string Source, List<byte[]> Pictures, List<byte[]>? Former = null);
     private record Art(Cover? Banner, Cover? Logo, Shots? Screenshots);
     private record WriteJob(Guid Id, string Title, string? Edition, List<SourceText> Texts, string Sources, int Revision);
 
@@ -586,18 +588,23 @@ public partial class DetailsFetcher(
         // Screenshots are those of the first entry that has any.
         Shots? shots = null;
         var shops = scope.ServiceProvider.GetServices<IDetailsSource>().ToList();
+        var recognise = game.SmallPictures && media.StateOf(game, GameMedia.ScreenshotKind) == PictureState.Unknown;
         foreach (var (entry, _) in Wants(game, GameMedia.ScreenshotKind, game.PicturesSource) ? pictures : [])
         {
             if (shops.Find(s => s.Name == entry.Shop) is not { } shop)
                 continue;
-            var (found, answered) = await pauses.AskAsync<List<byte[]>>(
-                shop.Name + ArtOnly, async () => await shop.FindScreenshotsAsync(entry, ct), ct);
+            var (found, answered) = await pauses.AskAsync<Shots>(
+                shop.Name + ArtOnly,
+                async () => new Shots(
+                    entry.Source, await shop.FindScreenshotsAsync(entry, former: false, ct),
+                    recognise ? await shop.FindScreenshotsAsync(entry, former: true, ct) : null),
+                ct);
             if (!answered)
                 complete = false;
-            else if (found is not { Count: > 0 })
+            else if (found is null || found.Pictures.All(p => p.Length == 0))
                 continue;
             else
-                shots = new(entry.Source, found);
+                shots = found;
             break;
         }
         return new(new Art(banner, logo, shots), complete);
@@ -623,8 +630,14 @@ public partial class DetailsFetcher(
     private async Task SaveScreenshotsAsync(Game game, Shots shots)
     {
         // Pictures in the game's folder are there on purpose.
-        if (!Wants(game, GameMedia.ScreenshotKind, game.PicturesSource)
-            || !MakeRoom(game, GameMedia.ScreenshotKind, game.PicturesSource))
+        if (!Wants(game, GameMedia.ScreenshotKind, game.PicturesSource))
+            return;
+        if (game.SmallPictures)
+        {
+            await ReplaceSmallPicturesAsync(game, shots);
+            return;
+        }
+        if (!MakeRoom(game, GameMedia.ScreenshotKind, game.PicturesSource))
             return;
         var count = 0;
         foreach (var picture in shots.Pictures)
@@ -633,10 +646,57 @@ public partial class DetailsFetcher(
         (game.PictureCount, game.PicturesSource) = (count, count > 0 ? shots.Source : null);
     }
 
+    // Puts large pictures in place of the small ones of early versions, but only where nothing of the user's can be lost.
+    private async Task ReplaceSmallPicturesAsync(Game game, Shots shots)
+    {
+        const string kind = GameMedia.ScreenshotKind;
+        // Whatever comes of it, this is decided once.
+        game.SmallPictures = false;
+        // All of them were deleted, so they stay away.
+        if (game.PicturesSource is null)
+            return;
+        var state = media.StateOf(game, kind);
+        if (state == PictureState.Own
+            || state == PictureState.Unknown && (shots.Former is null || !media.UnknownAreAmong(game, kind, shots.Former))
+            || media.ScreenshotNumbers(game) is not { } numbers)
+            return;
+
+        List<byte[]> large;
+        if (numbers.Count == 0)
+        {
+            // Only in the data folder.
+            large = [.. shots.Pictures.Where(PictureStore.IsUsable)];
+            if (large.Count < game.PictureCount)
+                return;
+        }
+        else
+        {
+            // Only those that are still there, single ones may have been deleted.
+            if (numbers.Any(n => n > shots.Pictures.Count || !PictureStore.IsUsable(shots.Pictures[n - 1])))
+                return;
+            large = [.. numbers.Select(n => shots.Pictures[n - 1])];
+        }
+
+        if (state == PictureState.Unknown)
+            media.AdoptPictures(game, kind);
+        media.RemovePictures(game, kind);
+        for (var i = 0; i < GameMedia.MaxScreenshots; i++)
+        {
+            if (i < large.Count)
+                await store.SaveAsync(game.Id, large[i], $"{i}");
+            else
+                store.Delete(game.Id, $"{i}");
+        }
+        // Browsers keep the pictures for a year, so their addresses must change.
+        (game.PictureCount, game.PicturesSource) =
+            (large.Count, game.PicturesSource == shots.Source ? shots.Source + " large" : shots.Source);
+    }
+
     // Whether a picture from online is wanted in place of what the game has. Never in place of one chosen by hand.
-    private static bool Wants(Game game, string kind, string? have) =>
+    private bool Wants(Game game, string kind, string? have) =>
         !game.IsPicked(kind)
-        && (have is null || game.ReplacePictures && have.StartsWith(GameMedia.FromFolder, StringComparison.Ordinal));
+        && (have is null || game.ReplacePictures && have.StartsWith(GameMedia.FromFolder, StringComparison.Ordinal)
+            || kind == GameMedia.ScreenshotKind && game.SmallPictures && media.StateOf(game, kind) != PictureState.Own);
 
     // Removes the files that the new picture replaces, which is only allowed for some.
     private bool MakeRoom(Game game, string kind, string? have)

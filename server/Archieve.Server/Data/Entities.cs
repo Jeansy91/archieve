@@ -145,6 +145,12 @@ public class Game
     /// <summary>Where they came from, or null if there are none. Changes with the pictures.</summary>
     public string? PicturesSource { get; set; }
 
+    /// <summary>
+    /// The pictures are still from the time when only the first was loaded in full size. Cleared once they are replaced
+    /// or found not replaceable.
+    /// </summary>
+    public bool SmallPictures { get; set; }
+
     /// <summary>Which state of "game.nfo" the database knows, see <see cref="Library.GameMedia"/>.</summary>
     public string? NfoVersion { get; set; }
 

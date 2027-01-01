@@ -171,6 +171,8 @@ Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie de
 - **Starten:** Welche Datei das Spiel startet, steht in der `game.nfo` oder Archieve findet sie am Namen. Ist das nicht eindeutig, fragt der Client dich einmal.
 - **Deinstallieren** löscht den ganzen Ordner des Spiels, auch Spielstände, die darin liegen. Archieve löscht nur Ordner, die es selbst angelegt hat. Das erkennt es an der Datei `.archieve.json` darin.
 
+Die Leiste links zeigt alle Spiele auf diesem Computer, auch laufende Downloads. Daraus startest du sie direkt, auch wenn der Server nicht erreichbar ist.
+
 Installierte Spiele aktualisieren und Installer von GOG ausführen kann der Client noch nicht.
 
 Den Installer baut GitHub: Öffne unter **Actions** den neuesten Lauf von **Client** und lade **Archieve-Windows** herunter. Er ist noch nicht signiert, deshalb warnt Windows beim ersten Start. Klicke dann auf **Weitere Informationen** und **Trotzdem ausführen**.

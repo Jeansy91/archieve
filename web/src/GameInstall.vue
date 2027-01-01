@@ -4,7 +4,7 @@ import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client } from "./lib/client";
 import { formatSize } from "./lib/games";
-import { installed, refresh, system } from "./lib/installed";
+import { installed, percentOf, progressOf, refresh, system } from "./lib/installed";
 
 const props = defineProps<{
   id: string;
@@ -26,16 +26,12 @@ const version = computed({
   set: (value) => (picked.value = value),
 });
 
-const percent = computed(() =>
-  game.value?.total ? Math.min(100, Math.floor((game.value.done / game.value.total) * 100)) : undefined,
-);
+const percent = computed(() => game.value && percentOf(game.value));
 const othersFirst = computed(() => installed.games.some((g) => g.status === "loading" || g.status === "unpacking"));
 const progress = computed(() => {
   const { status, done, total } = game.value!;
-  const name = status === "loading" ? "Lädt" : "Wird entpackt";
-  if (percent.value === undefined) return `${name} …`;
-  const size = status === "loading" ? `, ${formatSize(done)} von ${formatSize(total)}` : "";
-  return `${name}, ${percent.value} %${size}`;
+  const size = status === "loading" && percent.value !== undefined ? `, ${formatSize(done)} von ${formatSize(total)}` : "";
+  return progressOf(game.value!) + size;
 });
 
 /** Every action changes the overview, so it is read before the buttons work again. */

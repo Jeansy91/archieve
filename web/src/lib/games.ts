@@ -65,6 +65,12 @@ export function countGenres(games: Game[]): Map<string, number> {
 
 const wordsOf = (query: string) => plain(query).split(/\s+/).filter(Boolean);
 
+/** Whether the text contains every word of the query, without regard to case and accents. */
+export function hasWords(text: string, query: string) {
+  const simple = plain(text);
+  return wordsOf(query).every((word) => simple.includes(word));
+}
+
 /**
  * The games whose title and edition contain every word of the query. The best match comes first: the
  * title itself, then titles that start with the query, then those with a word that starts with it.

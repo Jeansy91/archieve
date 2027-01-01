@@ -31,8 +31,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use super::{
-    Games, Job, MARKER, Marker, Saved, Status, WORKSHOP, Wanted, blocking, load::Loaded,
-    not_written, owner, programs, relative, remove, startable,
+    Games, Installed as Game, Job, MARKER, Marker, Saved, StartEntry, Status, WORKSHOP, Wanted,
+    blocking, default_program, load::Loaded, not_written, owner, remove, usable,
 };
 use crate::{
     connection::{Connection, file_name, write_json},
@@ -44,7 +44,7 @@ const DELETION_LIST: &str = ".archieve-deleted.txt";
 /// In the workshop, says how the files get exchanged.
 const APPLY: &str = "apply.json";
 /// In a game's folder, where files of the user go that an update replaces.
-const ASIDE: &str = "Gesicherte Dateien";
+pub(super) const ASIDE: &str = "Gesicherte Dateien";
 const RUNNING: &str = "Das Spiel läuft gerade. Beende es und setze das Update dann fort.";
 const CHANGED_MEANWHILE: &str =
     "Eine Datei des Spiels hat sich während des Updates geändert. Setze das Update fort.";
@@ -342,7 +342,9 @@ fn read_manifest(folder: &Path) -> Vec<Noted> {
 #[derive(Serialize, Deserialize)]
 struct Apply {
     version: Option<String>,
-    start_file: Option<String>,
+    /// None if the server did not tell.
+    #[serde(default)]
+    entries: Option<Vec<StartEntry>>,
     delete: Vec<String>,
     /// What is in the way of a file or folder of the new version.
     blockers: Vec<Blocker>,
@@ -570,7 +572,7 @@ fn plan(old: &Old, loaded: &Loaded, staged: &Path) -> Result<Apply, String> {
 
     Ok(Apply {
         version: loaded.version.clone(),
-        start_file: loaded.start_file.clone(),
+        entries: loaded.entries.clone(),
         delete,
         blockers,
         place,
@@ -584,7 +586,7 @@ fn plan(old: &Old, loaded: &Loaded, staged: &Path) -> Result<Apply, String> {
 
 /// Fails if Windows has one of the files open, which would stop the exchange halfway.
 #[cfg(windows)]
-fn check_unused(apply: &Apply, folder: &Path, program: Option<&str>) -> Result<(), String> {
+fn check_unused(apply: &Apply, folder: &Path, game: &Game) -> Result<(), String> {
     // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
     const IN_USE: [i32; 2] = [32, 33];
     let replaced = apply.place.iter().filter(|p| p.replaces.is_some());
@@ -597,7 +599,8 @@ fn check_unused(apply: &Apply, folder: &Path, program: Option<&str>) -> Result<(
         .map(|p| p.path.as_str())
         .chain(apply.delete.iter().map(String::as_str))
         .chain(programs)
-        .chain(program);
+        .chain(game.program.as_deref())
+        .chain(game.entries.iter().map(|e| e.path.as_str()));
     let used = paths.any(|path| {
         found(folder, path).is_some_and(|f| f.is_file())
             && inside(folder, path).is_some_and(|path| {
@@ -612,7 +615,7 @@ fn check_unused(apply: &Apply, folder: &Path, program: Option<&str>) -> Result<(
 }
 
 #[cfg(not(windows))]
-fn check_unused(_: &Apply, _: &Path, _: Option<&str>) -> Result<(), String> {
+fn check_unused(_: &Apply, _: &Path, _: &Game) -> Result<(), String> {
     Ok(())
 }
 
@@ -982,7 +985,7 @@ impl Games {
                 .ok_or("Das letzte Update lässt sich nicht fortsetzen, weil die Notizen dazu fehlen. Es wurde nichts gelöscht.")?;
             let _changing = self.begin_applying(id)?;
             // Better to wait than to take back what is done because a file is open.
-            check_unused(&apply, &game.folder, game.program.as_deref())?;
+            check_unused(&apply, &game.folder, &game)?;
             return self.exchange(id, &game.folder, &workshop, apply).await;
         }
 
@@ -1014,7 +1017,7 @@ impl Games {
 
         let _changing = self.begin_applying(id)?;
         check_folder(&old.folder, id)?;
-        let program = self.game(id)?.program;
+        let installed = self.game(id)?;
         let (folder, workshop_) = (old.folder.clone(), workshop.clone());
         let apply = tokio::task::spawn_blocking(move || {
             let places = Places::new(&old.folder, &workshop_);
@@ -1025,7 +1028,7 @@ impl Games {
                 }
             }
             let apply = plan(&old, &loaded, &places.staged)?;
-            check_unused(&apply, &old.folder, program.as_deref())?;
+            check_unused(&apply, &old.folder, &installed)?;
             let file = workshop_.join(APPLY);
             write_json(&file, &apply).map_err(|e| not_written(&e))?;
             sync(&file);
@@ -1119,7 +1122,7 @@ impl Games {
         })
         .await
         .unwrap_or_else(|e| Err(Failure::Begun(e.to_string())));
-        let (apply, folder) = match done {
+        let (mut apply, folder) = match done {
             Ok(done) => done,
             Err(Failure::Begun(error)) => return Err(error),
             Err(Failure::TakenBack(error)) => {
@@ -1130,18 +1133,14 @@ impl Games {
         };
 
         let game = self.game(id)?;
-        let (chosen, title, root) = (game.program, game.title, folder.clone());
-        let start_file = apply.start_file;
-        let program = blocking(move || {
-            Ok(chosen
-                .filter(|p| startable(&root, p).is_some())
-                .or_else(|| start_file.and_then(|p| relative(&root, &p)))
-                .or_else(|| {
-                    let mut found = programs::candidates(&root, &title);
-                    // Old programs of the user are not the game.
-                    found.retain(|p| !p.starts_with(ASIDE));
-                    programs::obvious(&found, &title)
-                }))
+        let root = folder.clone();
+        let named = apply.entries.take();
+        let (entries, program, by_hand) = blocking(move || {
+            // What is known stays if the server did not tell.
+            let entries = usable(&root, named.unwrap_or(game.entries));
+            let (program, by_hand) =
+                default_program(&root, &game.title, game.program, game.by_hand, &entries);
+            Ok((entries, program, by_hand))
         })
         .await
         .map_err(|e| not_written(&e))?;
@@ -1157,6 +1156,8 @@ impl Games {
             for game in saved.games.iter_mut().filter(|g| g.id == id) {
                 game.version = apply.version.clone();
                 game.program = program.clone();
+                game.entries = entries.clone();
+                game.by_hand = by_hand;
                 game.aside = aside.clone();
                 game.unfinished = false;
             }

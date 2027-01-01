@@ -41,6 +41,22 @@ const SYSTEM: &str = if cfg!(windows) {
     "linux"
 };
 
+/// One way to start a game, as the server names it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+struct StartEntry {
+    name: Option<String>,
+    /// Relative to the game's folder.
+    path: String,
+    arguments: Option<String>,
+}
+
+/// The entry the window wants to start. It only counts if it is one that was saved.
+#[derive(Deserialize)]
+pub struct Choice {
+    path: String,
+    arguments: Option<String>,
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
@@ -59,6 +75,12 @@ struct Installed {
     folder: PathBuf,
     /// What starts the game, relative to its folder. None if the user has to choose.
     program: Option<String>,
+    /// The ways to start it that the server names and that are there, the default first.
+    #[serde(default)]
+    entries: Vec<StartEntry>,
+    /// The user chose `program` on this computer.
+    #[serde(default)]
+    by_hand: bool,
     /// An update is exchanging files of the game, so it cannot be started.
     #[serde(default)]
     unfinished: bool,
@@ -95,7 +117,9 @@ impl Wanted {
 struct Ready {
     wanted: Option<String>,
     version: Option<String>,
-    start_file: Option<String>,
+    /// None if the server did not tell.
+    #[serde(default)]
+    entries: Option<Vec<StartEntry>>,
     /// Where the game is about to move to, or has moved.
     #[serde(default)]
     target: Option<PathBuf>,
@@ -139,6 +163,7 @@ pub struct Shown {
     total: u64,
     error: Option<String>,
     program: Option<String>,
+    entries: Vec<StartEntry>,
     /// Changes with the picture. None if there is none.
     picture: Option<u64>,
     update: Option<Updating>,
@@ -255,6 +280,7 @@ impl Games {
             total: 0,
             error: None,
             program: game.program.clone(),
+            entries: game.entries.clone(),
             picture: self.picture_version(&game.id),
             update: (saved.pending.iter())
                 .find(|w| w.update && w.id == game.id)
@@ -283,6 +309,7 @@ impl Games {
                 total: job.total,
                 error: job.error.clone(),
                 program: None,
+                entries: Vec::new(),
                 picture: self.picture_version(&wanted.id),
                 update: None,
                 aside: None,
@@ -503,7 +530,7 @@ impl Games {
                     .load_game(connection, &wanted, &workshop, &game, stop.clone(), None)
                     .await?
                     .ok_or(INTERRUPTED)?;
-                let (version, start_file) = (loaded.version, loaded.start_file);
+                let (version, entries) = (loaded.version, loaded.entries);
                 let (folder, files) = (game.clone(), loaded.files);
                 blocking(move || update::note_installed(&folder, &files))
                     .await
@@ -511,7 +538,7 @@ impl Games {
                 let ready = Ready {
                     wanted: wanted.version.clone(),
                     version,
-                    start_file,
+                    entries,
                     target: None,
                 };
                 write_json(&workshop.join(READY), &ready).map_err(|e| not_written(&e))?;
@@ -524,17 +551,15 @@ impl Games {
 
         let (title, game_id) = (wanted.title.clone(), id.to_owned());
         let version = ready.version.clone();
-        let (folder, program) = blocking(move || {
+        let (folder, entries, program) = blocking(move || {
             let mut ready = ready;
             let folder = match settled {
                 Some(folder) => folder,
                 None => settle(&games, &title, &game_id, &mut ready)?,
             };
-            let program = ready
-                .start_file
-                .and_then(|p| relative(&folder, &p))
-                .or_else(|| programs::obvious(&programs::candidates(&folder, &title), &title));
-            Ok((folder, program))
+            let entries = usable(&folder, ready.entries.unwrap_or_default());
+            let (program, _) = default_program(&folder, &title, None, false, &entries);
+            Ok((folder, entries, program))
         })
         .await
         .map_err(|e| not_written(&e))?;
@@ -547,6 +572,8 @@ impl Games {
                 version,
                 folder: folder.clone(),
                 program: program.clone(),
+                entries,
+                by_hand: false,
                 unfinished: false,
                 aside: None,
             });
@@ -583,13 +610,17 @@ impl Games {
     pub fn programs(&self, id: &str) -> Result<Vec<String>, String> {
         let game = self.game(id)?;
         let mut found = programs::candidates(&game.folder, &game.title);
-        // The server may have named a file that would not be found here.
-        if let Some(program) = game.program
-            && !found.contains(&program)
-            && startable(&game.folder, &program).is_some()
-        {
-            found.insert(0, program);
+        // The server may have named files that would not be found here.
+        let mut named = Vec::new();
+        for path in game.entries.into_iter().map(|e| e.path).chain(game.program) {
+            if !found.contains(&path)
+                && !named.contains(&path)
+                && startable(&game.folder, &path).is_some()
+            {
+                named.push(path);
+            }
         }
+        found.splice(0..0, named);
         Ok(found)
     }
 
@@ -601,6 +632,8 @@ impl Games {
         self.change(|saved| {
             for game in saved.games.iter_mut().filter(|g| g.id == id) {
                 game.program = Some(program.into());
+                // Choosing the default of the server means following it again.
+                game.by_hand = game.entries.first().is_none_or(|e| e.path != program);
             }
         })?;
         self.take_icon(id, &game.folder, Some(program));
@@ -608,14 +641,92 @@ impl Games {
         Ok(())
     }
 
-    pub fn start(self: &Arc<Self>, id: &str) -> Result<(), String> {
+    /// Asks the server again what starts the game. Without an answer, nothing changes.
+    pub async fn refresh_starts(&self, connection: &Connection, id: &str) -> Result<(), String> {
+        // Taken before asking, so that nothing is overwritten that changes meanwhile.
+        let old = self.game(id)?;
+        let address = format!("/api/games/{id}");
+        let Some(named) = self.load_page(connection, id, &address, false).await else {
+            return Ok(());
+        };
+        let mut new = old.clone();
+        let new = blocking(move || {
+            // Without the folder, nothing could be told about its files.
+            if !new.folder.is_dir() {
+                return Ok(None);
+            }
+            new.entries = usable(&new.folder, named);
+            (new.program, new.by_hand) = default_program(
+                &new.folder,
+                &new.title,
+                new.program.take(),
+                new.by_hand,
+                &new.entries,
+            );
+            Ok(Some(new))
+        })
+        .await
+        .map_err(|e| not_written(&e))?;
+        let Some(new) = new.filter(|new| !new.starts_like(&old)) else {
+            return Ok(());
+        };
+        if self.keep_starts(&old, &new)? {
+            if new.program != old.program {
+                self.take_icon(id, &new.folder, new.program.as_deref());
+            }
+            (self.changed)();
+        }
+        Ok(())
+    }
+
+    /// Saves how `new` starts, unless the game is no longer what `old` was.
+    fn keep_starts(&self, old: &Installed, new: &Installed) -> Result<bool, String> {
+        // Held while saving, so that no update begins in between.
+        let busy = self.busy.lock().unwrap();
+        if busy.changing.contains(&old.id) {
+            return Ok(false);
+        }
+        let mut kept = false;
+        self.change(|saved| {
+            let same = saved.games.iter_mut().find(|g| {
+                g.id == old.id
+                    && !g.unfinished
+                    && g.folder == old.folder
+                    && g.version == old.version
+                    && g.starts_like(old)
+            });
+            if let Some(game) = same {
+                game.entries = new.entries.clone();
+                game.program = new.program.clone();
+                game.by_hand = new.by_hand;
+                kept = true;
+            }
+        })?;
+        Ok(kept)
+    }
+
+    /// Without an entry, the default program starts.
+    pub fn start(self: &Arc<Self>, id: &str, entry: Option<Choice>) -> Result<(), String> {
         let game = self.game(id)?;
         if game.unfinished {
             return Err("Das letzte Update ist noch nicht fertig. Setze es zuerst fort.".into());
         }
-        let chosen = game
-            .program
-            .ok_or("Wähle zuerst, welche Datei das Spiel startet.")?;
+        // Arguments only ever come from what is saved, never from the window.
+        let (chosen, arguments) = match entry {
+            Some(wanted) => game
+                .entries
+                .into_iter()
+                .find(|e| e.path == wanted.path && e.arguments == wanted.arguments)
+                .map(|e| (e.path, e.arguments))
+                .ok_or("Diesen Eintrag gibt es nicht mehr.")?,
+            None => {
+                let program = game
+                    .program
+                    .ok_or("Wähle zuerst, welche Datei das Spiel startet.")?;
+                let entry = game.entries.into_iter().find(|e| e.path == program);
+                (program, entry.and_then(|e| e.arguments))
+            }
+        };
         let program = startable(&game.folder, &chosen).ok_or_else(|| {
             let missing = game.folder.join(&chosen);
             format!(
@@ -639,7 +750,7 @@ impl Games {
             }
             busy.running.push(id.into());
         }
-        let started = programs::start(&program);
+        let started = programs::start(&program, arguments.as_deref());
         let (games, id) = (self.clone(), id.to_owned());
         let ended = move || {
             games.busy.lock().unwrap().running.retain(|r| *r != id);
@@ -681,15 +792,15 @@ impl Games {
         Some(age.as_millis() as u64)
     }
 
-    /// Keeps the cover if asked to, and returns the file that starts the game, if the server
-    /// knows it.
+    /// Keeps the cover if asked to, and returns how the server says the game starts on this
+    /// system. None if the page could not be read.
     async fn load_page(
         &self,
         connection: &Connection,
         id: &str,
         address: &str,
         keep_cover: bool,
-    ) -> Option<String> {
+    ) -> Option<Vec<StartEntry>> {
         let page = connection.read::<serde_json::Value>(address).await.ok()?;
         if keep_cover
             && let Some(cover) = page["cover"].as_str()
@@ -697,7 +808,21 @@ impl Games {
         {
             self.keep_picture(id, &media.bytes);
         }
-        Some(page["startFiles"][SYSTEM].as_str()?.to_owned())
+        Some(match page["startEntries"].as_array() {
+            Some(all) => (all.iter())
+                .filter(|e| e["system"] == SYSTEM)
+                .filter_map(|e| StartEntry::deserialize(e).ok())
+                .collect(),
+            // An older server only names one file.
+            None => (page["startFiles"][SYSTEM].as_str())
+                .map(|path| StartEntry {
+                    name: None,
+                    path: path.into(),
+                    arguments: None,
+                })
+                .into_iter()
+                .collect(),
+        })
     }
 
     fn take_icon(&self, id: &str, folder: &Path, program: Option<&str>) {
@@ -743,6 +868,14 @@ impl Games {
         let mut saved = self.saved.lock().unwrap();
         change(&mut saved);
         write_json(&self.file, &*saved).map_err(|_| NOT_SAVED.into())
+    }
+}
+
+impl Installed {
+    fn starts_like(&self, other: &Self) -> bool {
+        self.program == other.program
+            && self.by_hand == other.by_hand
+            && self.entries == other.entries
     }
 }
 
@@ -957,6 +1090,40 @@ fn startable(folder: &Path, program: &str) -> Option<PathBuf> {
     })
 }
 
+/// The entries that can be used, with their paths in the same form as the ones found here.
+fn usable(folder: &Path, entries: Vec<StartEntry>) -> Vec<StartEntry> {
+    (entries.into_iter())
+        .filter_map(|mut entry| {
+            entry.path = relative(folder, &entry.path)?;
+            Some(entry)
+        })
+        .collect()
+}
+
+/// What starts by default, and whether that is still the user's choice. `known` is what
+/// started the game before.
+fn default_program(
+    folder: &Path,
+    title: &str,
+    known: Option<String>,
+    by_hand: bool,
+    entries: &[StartEntry],
+) -> (Option<String>, bool) {
+    let there = |path: &str| startable(folder, path).is_some();
+    let known = known.filter(|path| there(path));
+    if by_hand && known.is_some() {
+        return (known, true);
+    }
+    let first = entries.iter().find(|e| there(&e.path));
+    let program = first.map(|e| e.path.clone()).or(known).or_else(|| {
+        let mut found = programs::candidates(folder, title);
+        // Old programs of the user are not the game.
+        found.retain(|p| !p.starts_with(update::ASIDE));
+        programs::obvious(&found, title)
+    });
+    (program, false)
+}
+
 /// The server's start file in the same form as the ones found here, if it can be used.
 fn relative(folder: &Path, program: &str) -> Option<String> {
     let path = startable(folder, program)?;
@@ -1007,6 +1174,10 @@ mod tests {
     pub(super) struct Remote {
         pub(super) packages: Vec<Served>,
         start_file: Option<String>,
+        /// The "startEntries" of the game's page. Without, it is an older server.
+        pub(super) start_entries: Option<serde_json::Value>,
+        /// The game's page cannot be read.
+        pub(super) no_page: bool,
         /// The next file is only sent up to here, then the connection closes.
         pub(super) break_at: Option<usize>,
         /// The first answer that starts behind the beginning and reaches over this position
@@ -1125,6 +1296,16 @@ mod tests {
             return json(serde_json::json!({ "files": files }));
         }
         if !path.ends_with("/file") {
+            if remote.no_page {
+                return answer("500 Internal Server Error", "", b"", 0);
+            }
+            if let Some(entries) = &remote.start_entries {
+                // The old field is still sent, and does not count then.
+                return json(serde_json::json!({
+                    "startFiles": { SYSTEM: "alt.sh" },
+                    "startEntries": entries,
+                }));
+            }
             return match &remote.start_file {
                 Some(file) => json(serde_json::json!({ "startFiles": { SYSTEM: file } })),
                 // An older server.
@@ -1294,6 +1475,19 @@ mod tests {
         pub(super) fn restart(&mut self) {
             self.games = Arc::new(Games::load(&self.root.join("data"), || {}));
         }
+    }
+
+    /// The "startEntries" of a page, with one for another system in front.
+    pub(super) fn entries(list: &[(&str, Option<&str>)]) -> Option<serde_json::Value> {
+        let other = serde_json::json!({ "system": "amiga", "name": null, "path": "Start.sh", "arguments": "-amiga" });
+        let list = list.iter().map(|(path, arguments)| {
+            serde_json::json!({ "system": SYSTEM, "name": null, "path": path, "arguments": arguments })
+        });
+        Some(std::iter::once(other).chain(list).collect())
+    }
+
+    pub(super) fn paths(shown: &Shown) -> Vec<&str> {
+        shown.entries.iter().map(|e| e.path.as_str()).collect()
     }
 
     /// Long enough to be cut in the middle.
@@ -1520,7 +1714,7 @@ mod tests {
         let ready = Ready {
             wanted: None,
             version: Some("0.9".into()),
-            start_file: None,
+            entries: None,
             target: None,
         };
         write_json(&setup.workshop().join(READY), &ready).unwrap();
@@ -1652,6 +1846,8 @@ mod tests {
             version: None,
             folder: inner.join("Innen"),
             program: None,
+            entries: Vec::new(),
+            by_hand: false,
             unfinished: false,
             aside: None,
         };
@@ -1787,6 +1983,160 @@ mod tests {
         }
     }
 
+    /// Starts the entry, waits for its end, and returns what the script was given.
+    #[cfg(unix)]
+    async fn run(setup: &Setup, entry: Option<(&str, Option<&str>)>) -> String {
+        let entry = entry.map(|(path, arguments)| Choice {
+            path: path.into(),
+            arguments: arguments.map(Into::into),
+        });
+        setup.games.start(ID, entry).unwrap();
+        for _ in 0..500 {
+            if setup.shown(ID).unwrap().status == Status::Ready {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        setup.assert_ready(ID);
+        setup.read("Start/args")
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn entries_start_with_their_arguments() {
+        let setup = Setup::new().await;
+        fs::create_dir_all(&setup.folder).unwrap();
+        fs::write(setup.folder.join("x.sh"), "").unwrap();
+        let script = b"#!/bin/sh\nprintf '%s;' \"${0##*/}\" \"$@\" > args\n";
+        setup.package("v1", false, &[("game.sh", script), ("editor.sh", script)]);
+        setup.remote.lock().unwrap().start_entries = entries(&[
+            ("../x.sh", None),
+            ("/bin/sh", None),
+            ("fehlt.sh", None),
+            ("./game.sh", Some("-w 'two words' $HOME")),
+            ("editor.sh", None),
+            ("game.sh", Some("-addon")),
+        ]);
+        setup.install(ID, "Start").await;
+        setup.assert_ready(ID);
+        let shown = setup.shown(ID).unwrap();
+        assert_eq!(paths(&shown), ["game.sh", "editor.sh", "game.sh"]);
+        assert_eq!(shown.program.as_deref(), Some("game.sh"));
+        let main = "game.sh;-w;two words;$HOME;";
+        assert_eq!(run(&setup, None).await, main);
+        assert_eq!(run(&setup, Some(("editor.sh", None))).await, "editor.sh;");
+        let addon = Some(("game.sh", Some("-addon")));
+        assert_eq!(run(&setup, addon).await, "game.sh;-addon;");
+
+        for (path, arguments) in [
+            ("game.sh", Some("-cheat")),
+            ("game.sh", None),
+            ("editor.sh", Some("-addon")),
+            ("/bin/sh", None),
+        ] {
+            let entry = Choice {
+                path: path.into(),
+                arguments: arguments.map(Into::into),
+            };
+            let error = setup.games.start(ID, Some(entry)).unwrap_err();
+            assert_eq!(error, "Diesen Eintrag gibt es nicht mehr.");
+        }
+
+        // Chosen by hand, it takes the arguments of its entry.
+        setup.games.choose_program(ID, "editor.sh").unwrap();
+        assert_eq!(run(&setup, None).await, "editor.sh;");
+        assert!(setup.games.game(ID).unwrap().by_hand);
+        setup.games.choose_program(ID, "game.sh").unwrap();
+        assert_eq!(run(&setup, None).await, main);
+        assert!(!setup.games.game(ID).unwrap().by_hand);
+    }
+
+    #[tokio::test]
+    async fn refreshing_follows_the_server_but_not_over_the_user() {
+        let mut setup = Setup::new().await;
+        let files: &[(&str, &[u8])] = &[("a.sh", b""), ("b.sh", b""), ("c.sh", b"")];
+        setup.package("v1", false, files);
+        setup.remote.lock().unwrap().start_entries = entries(&[("a.sh", None)]);
+        setup.install(ID, "Start").await;
+        setup.assert_ready(ID);
+        let count = Arc::new(AtomicU32::new(0));
+        let counted = count.clone();
+        Arc::get_mut(&mut setup.games).unwrap().changed = Box::new(move || {
+            counted.fetch_add(1, Ordering::Relaxed);
+        });
+        let refresh = async |setup: &Setup| {
+            let refreshed = setup.games.refresh_starts(&setup.connection, ID).await;
+            refreshed.unwrap();
+            setup.shown(ID).unwrap()
+        };
+
+        refresh(&setup).await;
+        assert_eq!(count.load(Ordering::Relaxed), 0);
+        setup.remote.lock().unwrap().start_entries =
+            entries(&[("b.sh", Some("-x")), ("a.sh", None)]);
+        let shown = refresh(&setup).await;
+        assert_eq!(paths(&shown), ["b.sh", "a.sh"]);
+        assert_eq!(shown.program.as_deref(), Some("b.sh"));
+        assert_eq!(count.load(Ordering::Relaxed), 1);
+
+        // Without an answer, nothing is lost.
+        setup.remote.lock().unwrap().no_page = true;
+        let shown = refresh(&setup).await;
+        assert_eq!(paths(&shown), ["b.sh", "a.sh"]);
+        let nowhere = Connection::load(setup.root.join("nowhere.json"));
+        setup.games.refresh_starts(&nowhere, ID).await.unwrap();
+        assert_eq!(setup.shown(ID).unwrap().entries, shown.entries);
+        assert_eq!(count.load(Ordering::Relaxed), 1);
+        setup.remote.lock().unwrap().no_page = false;
+
+        // Nor while the game is being changed.
+        setup.games.busy.lock().unwrap().changing.insert(ID.into());
+        setup.remote.lock().unwrap().start_entries = entries(&[("c.sh", None)]);
+        assert_eq!(refresh(&setup).await.program.as_deref(), Some("b.sh"));
+        setup.games.busy.lock().unwrap().changing.clear();
+
+        setup.games.choose_program(ID, "a.sh").unwrap();
+        let shown = refresh(&setup).await;
+        assert_eq!(paths(&shown), ["c.sh"]);
+        assert_eq!(shown.program.as_deref(), Some("a.sh"));
+
+        // Until the chosen file is gone.
+        fs::remove_file(setup.folder.join("Start/a.sh")).unwrap();
+        assert_eq!(refresh(&setup).await.program.as_deref(), Some("c.sh"));
+        assert!(!setup.games.game(ID).unwrap().by_hand);
+
+        // An older server names one file.
+        {
+            let mut remote = setup.remote.lock().unwrap();
+            remote.start_entries = None;
+            remote.start_file = Some("b.sh".into());
+        }
+        let shown = refresh(&setup).await;
+        assert_eq!(paths(&shown), ["b.sh"]);
+        assert_eq!(shown.program.as_deref(), Some("b.sh"));
+    }
+
+    #[tokio::test]
+    async fn games_of_an_older_client_have_no_entries() {
+        let mut setup = Setup::new().await;
+        setup.package("v1", false, &[("a.sh", b""), ("b.sh", b"")]);
+        setup.install(ID, "Alt").await;
+        let file = setup.games.file.clone();
+        let mut saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        let game = saved["games"][0].as_object_mut().unwrap();
+        game.remove("entries");
+        game.remove("by_hand");
+        game["program"] = "b.sh".into();
+        fs::write(&file, saved.to_string()).unwrap();
+        setup.restart();
+        setup.assert_ready(ID);
+        let shown = setup.shown(ID).unwrap();
+        assert_eq!(shown.program.as_deref(), Some("b.sh"));
+        assert!(shown.entries.is_empty());
+        assert!(!setup.folder.join(".archieve/games.json.damaged").exists());
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn a_started_game_is_running_until_it_ends() {
@@ -1794,9 +2144,9 @@ mod tests {
         let script = b"#!/bin/sh\nwhile [ ! -e stop ]; do sleep 0.05; done\n";
         setup.package("v1", false, &[("run.sh", script)]);
         setup.install(ID, "Lauf").await;
-        setup.games.start(ID).unwrap();
+        setup.games.start(ID, None).unwrap();
         assert_eq!(setup.shown(ID).unwrap().status, Status::Running);
-        assert!(setup.games.start(ID).is_err());
+        assert!(setup.games.start(ID, None).is_err());
         assert!(setup.games.uninstall(ID).await.is_err());
         fs::write(setup.folder.join("Lauf/stop"), "").unwrap();
         for _ in 0..500 {
@@ -1811,6 +2161,6 @@ mod tests {
         let program = setup.folder.join("Lauf/run.sh");
         fs::remove_file(&program).unwrap();
         std::os::unix::fs::symlink("/bin/true", &program).unwrap();
-        assert!(setup.games.start(ID).is_err());
+        assert!(setup.games.start(ID, None).is_err());
     }
 }

@@ -24,7 +24,7 @@ public record GameContent(List<GameVersion> Versions, List<GamePackage> Packages
 /// </summary>
 public partial class GamePackages(GamesFolder folder)
 {
-    private static readonly string[] Systems = ["windows", "linux", "mac"];
+    public static readonly string[] Systems = ["windows", "linux", "mac"];
 
     private static readonly EnumerationOptions OwnEntries = new()
     {

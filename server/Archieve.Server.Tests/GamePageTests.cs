@@ -200,7 +200,7 @@ public class GamePageTests
     }
 
     private static Task<HttpResponseMessage> PutStartFileAsync(HttpClient client, Guid id, string system, string? path) =>
-        client.PutAsJsonAsync($"/api/games/{id}/start-files/{system}", new StartFileChange(path), Ct);
+        client.PutAsJsonAsync($"/api/games/{id}/start-files/{system}", new StartEntriesChange(path is null ? [] : [new(path)]), Ct);
 
     private static async Task<StartFiles> StartFilesAsync(HttpClient client, Guid id) =>
         (await client.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!.StartFiles;
@@ -219,9 +219,8 @@ public class GamePageTests
         await PutStartFileAsync(admin, id, "linux", "start.sh");
         Assert.Equal(new StartFiles("Bin/Game.exe", "start.sh", "Game.app/Contents/MacOS/Game"), await StartFilesAsync(admin, id));
 
-        await PutStartFileAsync(admin, id, "windows", null);
-        await PutStartFileAsync(admin, id, "linux", "");
-        await PutStartFileAsync(admin, id, "mac", "   ");
+        foreach (var system in new[] { "windows", "linux", "mac" })
+            (await PutStartFileAsync(admin, id, system, null)).EnsureSuccessStatusCode();
         Assert.Equal(new StartFiles(null, null, null), await StartFilesAsync(admin, id));
     }
 
@@ -238,6 +237,8 @@ public class GamePageTests
     [InlineData("a/ b.exe")]
     [InlineData("a.exe:x")]
     [InlineData("a\u0001.exe")]
+    [InlineData("")]
+    [InlineData("   ")]
     [InlineData(null)]
     public async Task Paths_that_could_leave_the_game_are_rejected(string? path)
     {
@@ -248,6 +249,9 @@ public class GamePageTests
         await PutStartFileAsync(admin, id, "windows", "Game.exe");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await PutStartFileAsync(admin, id, "windows", path)).StatusCode);
+        // Also next to a good one, nothing is saved.
+        var both = new StartEntriesChange([new("Other.exe"), new(path)]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/games/{id}/start-files/windows", both, Ct)).StatusCode);
         Assert.Equal(new StartFiles("Game.exe", null, null), await StartFilesAsync(admin, id));
     }
 

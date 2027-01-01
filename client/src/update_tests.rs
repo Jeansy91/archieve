@@ -4,7 +4,7 @@ use super::*;
 use crate::{
     games::{
         UPDATE_INTERRUPTED,
-        tests::{ID, Setup},
+        tests::{ID, Setup, entries, paths},
     },
     unpack::tests::zip,
 };
@@ -607,7 +607,7 @@ async fn an_update_is_finished_after_a_crash_without_the_server() {
         Arc::get_mut(&mut setup.games).unwrap().crash_after = Some(count);
         update(&setup).await;
         assert!(failure(&setup).1, "{count}");
-        let error = setup.games.start(ID).unwrap_err();
+        let error = setup.games.start(ID, None).unwrap_err();
         assert!(error.starts_with("Das letzte Update"), "{error}");
         setup.games.cancel(ID);
         assert!(failure(&setup).1);
@@ -963,6 +963,37 @@ async fn games_of_an_older_client_can_be_updated() {
     whole(&setup, "2", false, &[("a.txt", b"ganz neu")]);
     update(&setup).await;
     assert_updated(&setup, "2");
+}
+
+#[tokio::test]
+async fn an_update_keeps_the_choice_and_takes_the_new_entries() {
+    let setup = Setup::new().await;
+    whole(&setup, "1", false, &[("a.sh", b"1"), ("b.sh", b"1")]);
+    setup.remote.lock().unwrap().start_entries = entries(&[("a.sh", None), ("b.sh", None)]);
+    setup.install(ID, "Spiel").await;
+    setup.games.choose_program(ID, "b.sh").unwrap();
+
+    let files: Files = &[("a.sh", b"2"), ("b.sh", b"2"), ("c.sh", b"2")];
+    whole(&setup, "2", false, files);
+    setup.remote.lock().unwrap().start_entries = entries(&[("c.sh", Some("-x")), ("d.sh", None)]);
+    update(&setup).await;
+    assert_updated(&setup, "2");
+    let shown = setup.shown(ID).unwrap();
+    assert_eq!(paths(&shown), ["c.sh"]);
+    assert_eq!(shown.program.as_deref(), Some("b.sh"));
+    assert!(setup.games.game(ID).unwrap().by_hand);
+
+    // A page that cannot be read loses nothing.
+    whole(&setup, "3", false, &[("a.sh", b"3"), ("c.sh", b"3")]);
+    setup.remote.lock().unwrap().no_page = true;
+    update(&setup).await;
+    assert_updated(&setup, "3");
+    let shown = setup.shown(ID).unwrap();
+    assert_eq!(paths(&shown), ["c.sh"]);
+    assert_eq!(shown.entries[0].arguments.as_deref(), Some("-x"));
+    // The chosen file is gone, so the default of the server counts again.
+    assert_eq!(shown.program.as_deref(), Some("c.sh"));
+    assert!(!setup.games.game(ID).unwrap().by_hand);
 }
 
 #[test]

@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import GenreRow from "../GenreRow.vue";
 import SearchResults from "../SearchResults.vue";
+import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api, type Game, type Library } from "../lib/api";
 import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, sharedTitles, tilesOf } from "../lib/games";
@@ -57,12 +58,12 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
         <small role="status">{{ searching || genre ? `${found.length} von ${games.length}` : countGames(games.length) }}</small>
         <input v-model="query" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" />
       </form>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
 
       <GenreRow v-if="genres.length > 1" :genres="genres" :counts="genreCounts" :all="matches.length" :chosen="genre" @choose="chosenGenre = $event" />
-      <p v-if="genre && matches.length && !found.length" class="no-match">
-        Kein Treffer unter „{{ genre }}“. Wähle „Alle“, um alle Treffer zu sehen.
-      </p>
+      <StatusNote v-if="genre && matches.length && !found.length" kind="empty" icon="search" :title="`Kein Treffer unter „${genre}“`">
+        Wähle „Alle“, um alle Treffer zu sehen.
+      </StatusNote>
       <SearchResults v-else-if="searching" :games="found" :query="query" />
       <nav v-if="!searching && groups.length > 1" class="letters" aria-label="Buchstaben">
         <button v-for="{ letter } in groups" :key="letter" @click="jumpTo(letter)">{{ letter }}</button>
@@ -87,7 +88,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
 
     <template v-else>
       <h1>Bibliothek</h1>
-      <p v-if="!library && error" class="error" role="alert">{{ error }}</p>
+      <StatusNote v-if="!library && error" kind="error" large>{{ error }}</StatusNote>
       <div v-if="library" class="strips">
         <section>
           <div class="fold">

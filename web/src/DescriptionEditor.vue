@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from "vue";
 import MarkdownText from "./MarkdownText.vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { api, languageNames, type GamePage, type Language } from "./lib/api";
 import { session } from "./lib/session";
@@ -55,7 +56,7 @@ const discard = () =>
       <textarea ref="field" v-model="drafts[language]" :lang="language" rows="12" maxlength="20000"></textarea>
       <small>Markdown: **fett**, *kursiv*, # Überschrift, - Liste, [Text](https://adresse)</small>
     </label>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
     <div class="actions">
       <button :disabled="busy">Speichern</button>
       <button type="button" class="quiet" @click="emit('close')">Abbrechen</button>

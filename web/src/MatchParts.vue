@@ -2,6 +2,7 @@
 import { computed, reactive, ref, useTemplateRef } from "vue";
 import MatchPictures from "./MatchPictures.vue";
 import MatchText from "./MatchText.vue";
+import StatusNote from "./StatusNote.vue";
 import type { Candidate, PictureKind, PictureState } from "./lib/api";
 import { pictureKindList, type PictureOffer } from "./lib/matching";
 import type { PreviewState } from "./lib/previews";
@@ -94,9 +95,11 @@ const noSteamGrid = computed(
 
     <ul v-if="news.length" class="entry-news">
       <li v-for="{ entry, state: s } in news" :key="entry.source">
-        <p v-if="s!.busy" role="status">{{ entry.title }} ({{ entry.shop }}) wird geladen …</p>
+        <StatusNote v-if="s!.busy" kind="loading">{{ entry.title }} ({{ entry.shop }}) wird geladen …</StatusNote>
         <template v-else>
-          <p :class="s!.error ? 'error' : 'problem'" role="alert">{{ entry.title }} ({{ entry.shop }}): {{ s!.error ?? s!.data!.problem }}</p>
+          <StatusNote :kind="s!.error ? 'error' : 'problem'" role="alert">
+            {{ entry.title }} ({{ entry.shop }}): {{ s!.error ?? s!.data!.problem }}
+          </StatusNote>
           <button
             type="button"
             class="quiet"
@@ -133,9 +136,9 @@ const noSteamGrid = computed(
             <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
           </button>
           <div v-if="open === row.part" :id="`panel-${row.part}`" class="part-panel" role="region" :aria-labelledby="`part-${row.part}`">
-            <p v-if="!marked.length">Markiere oben zuerst einen Eintrag.</p>
+            <StatusNote v-if="!marked.length" kind="empty">Markiere oben zuerst einen Eintrag.</StatusNote>
             <template v-else-if="row.part === 'text'">
-              <p v-if="ownText" class="problem">Deine eigene Beschreibung gilt weiter.</p>
+              <StatusNote v-if="ownText" kind="problem">Deine eigene Beschreibung gilt weiter.</StatusNote>
               <p v-if="marked.length > 1">Die anderen Einträge ergänzen den gewählten Text.</p>
               <MatchText
                 v-for="entry in marked"

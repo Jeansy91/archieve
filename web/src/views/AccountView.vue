@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api, languageNames, type Language } from "../lib/api";
 import { inClient } from "../lib/client";
@@ -59,7 +60,7 @@ const choose = (choice: Language) =>
           {{ name }}
         </button>
       </div>
-      <p v-if="language.error.value" class="error" role="alert">{{ language.error.value }}</p>
+      <StatusNote v-if="language.error.value" kind="error">{{ language.error.value }}</StatusNote>
     </section>
     <section class="card">
       <h2>Passwort ändern</h2>
@@ -74,8 +75,8 @@ const choose = (choice: Language) =>
           <input v-model="next" type="password" autocomplete="new-password" minlength="10" required />
           <small>Mindestens 10 Zeichen</small>
         </label>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <p v-if="saved" class="success" role="status">Dein Passwort ist geändert.</p>
+        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
+        <StatusNote v-if="saved" kind="success">Dein Passwort ist geändert.</StatusNote>
         <button :disabled="busy">Passwort ändern</button>
       </form>
     </section>

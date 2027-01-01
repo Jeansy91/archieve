@@ -6,6 +6,7 @@ import GamePicture from "../GamePicture.vue";
 import MediaIcon from "../MediaIcon.vue";
 import PdfCover from "../PdfCover.vue";
 import PictureStrip from "../PictureStrip.vue";
+import StatusNote from "../StatusNote.vue";
 import VideoStill from "../VideoStill.vue";
 import { useAction } from "../lib/action";
 import { api, downloadExtra, downloadGroup, previewAddress, type ExtraFile, type GameExtra, type GamePage, type Song } from "../lib/api";
@@ -105,9 +106,11 @@ const download = (file: ExtraFile) => save(file.name, () => downloadExtra(props.
         {{ section.name }} <small>{{ section.count }}</small>
       </button>
     </div>
-    <p v-if="error" class="error notice" role="alert">{{ error }}</p>
-    <p v-else-if="note" class="success notice" role="status">{{ note }}</p>
-    <p v-if="!sections.length" class="notice">Zu diesem Spiel gibt es keine Extras.</p>
+    <StatusNote v-if="error" class="notice" kind="error">{{ error }}</StatusNote>
+    <StatusNote v-else-if="note" class="notice" kind="success">{{ note }}</StatusNote>
+    <StatusNote v-if="!sections.length" class="notice" kind="empty" icon="folder" title="Noch keine Extras">
+      Soundtrack, Handbuch oder Artbook erscheinen hier, sobald sie im Ordner des Spiels liegen.
+    </StatusNote>
 
     <section v-for="section in sections" :id="section.kind" :key="section.kind" :class="shape(section.kind)">
       <h2>{{ section.name }}</h2>
@@ -171,7 +174,9 @@ const download = (file: ExtraFile) => save(file.name, () => downloadExtra(props.
     />
   </main>
   <main v-else-if="error" class="page">
-    <p class="error" role="alert">{{ error }}</p>
-    <RouterLink :to="{ name: 'game', params: { id } }">Zum Spiel</RouterLink>
+    <StatusNote kind="error" large>
+      {{ error }}
+      <template #actions><RouterLink :to="{ name: 'game', params: { id } }">Zum Spiel</RouterLink></template>
+    </StatusNote>
   </main>
 </template>

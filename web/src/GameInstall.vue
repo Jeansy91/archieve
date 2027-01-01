@@ -4,6 +4,7 @@ import InstallDialog from "./InstallDialog.vue";
 import MediaIcon from "./MediaIcon.vue";
 import SelectBox from "./SelectBox.vue";
 import StartMenu from "./StartMenu.vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client } from "./lib/client";
@@ -173,15 +174,17 @@ const takeProgram = () =>
 <template>
   <section v-if="installed.loaded && (game || versions || !isReady)" ref="section" tabindex="-1" class="install" aria-label="Installation">
     <template v-if="!game">
-      <small v-if="!isReady">Dieses Spiel ist noch nicht freigegeben und lässt sich deshalb nicht installieren.</small>
+      <StatusNote v-if="!isReady" kind="problem">
+        Dieses Spiel ist noch nicht freigegeben und lässt sich deshalb nicht installieren.
+      </StatusNote>
       <div v-else-if="choices.length" class="actions">
         <button :disabled="busy" @click="ask">Installieren</button>
       </div>
-      <small v-else>Für diesen Computer gibt es keine Version, die Archieve installieren kann.</small>
+      <StatusNote v-else kind="empty">Für diesen Computer gibt es keine Version, die Archieve installieren kann.</StatusNote>
     </template>
 
     <template v-else-if="game.status === 'failed'">
-      <p class="error" role="alert">{{ game.error }}</p>
+      <StatusNote kind="error">{{ game.error }}</StatusNote>
       <div class="actions">
         <button :disabled="busy" @click="install(game.version)">Fortsetzen</button>
         <button class="quiet" :disabled="busy" @click="cancel">Verwerfen</button>
@@ -189,21 +192,23 @@ const takeProgram = () =>
     </template>
 
     <template v-else-if="ready">
-      <p v-if="game.status === 'running'" role="status"><strong>Läuft gerade</strong></p>
+      <StatusNote v-if="game.status === 'running'" kind="success" icon="play">Läuft gerade</StatusNote>
       <p v-if="game.version || available">
         <template v-if="game.version">Version {{ game.version }} ist installiert.</template>
         {{ !available ? "" : available.version ? `Version ${available.version} ist verfügbar.` : "Eine neuere Version ist verfügbar." }}
       </p>
       <small v-if="game.aside">Das Update hat Dateien ersetzt, die du geändert hattest. Deine liegen jetzt in {{ game.aside }}.</small>
       <template v-if="update?.status === 'failed'">
-        <p class="error" role="alert">{{ update.error }}</p>
+        <StatusNote kind="error">{{ update.error }}</StatusNote>
         <p v-if="update.begun">Bis das Update fertig ist, lässt sich das Spiel nicht starten.</p>
       </template>
     </template>
 
     <template v-if="job">
-      <p v-if="job.status === 'waiting'" role="status">{{ othersFirst ? "Wartet, bis das andere Spiel fertig ist …" : "Wird vorbereitet …" }}</p>
-      <p v-else-if="job.status === 'applying'" role="status">{{ progress }}</p>
+      <StatusNote v-if="job.status === 'waiting'" kind="loading">
+        {{ othersFirst ? "Wartet, bis das andere Spiel fertig ist …" : "Wird vorbereitet …" }}
+      </StatusNote>
+      <StatusNote v-else-if="job.status === 'applying'" kind="loading">{{ progress }}</StatusNote>
       <template v-else>
         <p>{{ progress }}</p>
         <div class="done" role="progressbar" :aria-label="job.status === 'loading' ? 'Download' : 'Entpacken'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent">
@@ -220,8 +225,10 @@ const takeProgram = () =>
           <label for="install-program">Welche Datei startet das Spiel?</label>
           <SelectBox id="install-program" v-model="program" :options="programs.map((file) => ({ value: file, label: fileLabel(file) }))" />
         </div>
-        <p v-else-if="programs">Archieve findet in diesem Spiel keine Datei zum Starten.</p>
-        <p v-if="search.error.value" class="error" role="alert">{{ search.error.value }}</p>
+        <StatusNote v-else-if="programs" kind="empty" icon="search">
+          Archieve findet in diesem Spiel keine Datei zum Starten.
+        </StatusNote>
+        <StatusNote v-if="search.error.value" kind="error">{{ search.error.value }}</StatusNote>
       </template>
       <div class="actions row">
         <template v-if="confirming">
@@ -256,7 +263,7 @@ const takeProgram = () =>
       <button class="quiet" :disabled="busy" @click="cancel">Abbrechen</button>
     </div>
 
-    <p v-if="error && !asking" class="error" role="alert">{{ error }}</p>
+    <StatusNote v-if="error && !asking" kind="error">{{ error }}</StatusNote>
 
     <InstallDialog
       v-if="asking"

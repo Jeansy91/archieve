@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from "vue";
+import StatusNote from "../StatusNote.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type Device, type System } from "../lib/api";
 import { changeInstalls, remote, watchInstalls } from "../lib/installs";
@@ -53,8 +54,8 @@ async function remove(id: string) {
 <template>
   <main class="page remote-page">
     <h1 ref="heading" tabindex="-1">Meine PCs</h1>
-    <p v-if="remote.error" class="error" role="alert">{{ remote.error }}</p>
-    <p v-else-if="!remote.loaded" role="status">Wird geladen …</p>
+    <StatusNote v-if="remote.error" kind="error" large>{{ remote.error }}</StatusNote>
+    <StatusNote v-else-if="!remote.loaded" kind="loading" large>Wird geladen …</StatusNote>
     <template v-else>
       <ul v-if="remote.devices.length" ref="list" class="rows devices">
         <li v-for="device in remote.devices" :key="device.id" :data-device="device.id">
@@ -64,7 +65,7 @@ async function remove(id: string) {
           </div>
           <div v-if="pending === device.id" class="confirm">
             <p>Der PC wird abgemeldet. Installierte Spiele bleiben dort.</p>
-            <p v-if="error" class="error" role="alert">{{ error }}</p>
+            <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
             <div class="actions">
               <button class="danger" :disabled="busy" @click="remove(device.id)">PC entfernen</button>
               <button class="quiet" data-back :disabled="busy" @click="keep(device.id)">Abbrechen</button>
@@ -75,7 +76,7 @@ async function remove(id: string) {
           </button>
         </li>
       </ul>
-      <p v-else>Noch ist kein PC verbunden.</p>
+      <StatusNote v-else kind="empty" icon="pc" title="Noch kein PC verbunden">Wie das geht, steht gleich hier drunter.</StatusNote>
     </template>
 
     <section class="card">

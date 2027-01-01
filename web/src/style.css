@@ -332,9 +332,6 @@ nav a.router-link-exact-active {
 .library > h1 {
   padding: 1rem var(--gutter) 1.5rem;
 }
-.library > .error {
-  padding: 0 var(--gutter) 1rem;
-}
 .strips {
   display: flex;
   gap: 6px;
@@ -1118,8 +1115,9 @@ form.toolbar {
 .job .name > * {
   display: block;
 }
-.job > .error {
+.job > .status-note {
   flex-basis: 100%;
+  max-width: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .job .done > div {
@@ -1299,26 +1297,6 @@ form.toolbar {
 .describing:empty {
   display: none;
 }
-.writing-note {
-  position: relative;
-  z-index: 0;
-  justify-self: start;
-  max-width: 42rem;
-  padding: 0.7rem 1.75rem;
-  overflow-wrap: anywhere;
-}
-.writing-note::before {
-  content: "";
-  position: absolute;
-  inset: 0 0.3rem;
-  z-index: -1;
-  background: var(--surface);
-  border-left: 5px solid var(--fold);
-  transform: skewX(var(--lean));
-}
-.writing-note.failed::before {
-  border-color: var(--danger);
-}
 .describe section {
   display: grid;
   gap: 0.75rem;
@@ -1413,10 +1391,6 @@ form.toolbar {
 }
 .kinds button:focus-visible {
   outline-offset: -3px;
-}
-.extras > .notice {
-  padding: 1rem var(--gutter) 0;
-  overflow-wrap: anywhere;
 }
 .extras > section {
   display: grid;
@@ -1974,9 +1948,6 @@ input[type="range"]::-moz-range-thumb {
 .stage > img.own-size {
   object-fit: scale-down;
 }
-.stage > p {
-  padding: var(--gutter);
-}
 /* The picture takes what the row below leaves, however large it is itself. */
 .stage:has(+ .thumbs) {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -2225,9 +2196,6 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
-.no-match {
-  padding: 1.5rem var(--gutter);
-}
 @media (max-width: 48rem) {
   .toolbar input {
     flex-basis: 100%;
@@ -3046,6 +3014,187 @@ button.danger::before {
 .success {
   color: var(--ok) !important;
 }
+
+/* Status texts (StatusNote.vue): the icon on a coloured plane, the text on a plane next to it. */
+.status-note {
+  --plane: var(--surface);
+  --side: 0.35rem;
+  position: relative;
+  z-index: 0;
+  display: flex;
+  justify-self: start;
+  gap: 5px;
+  width: fit-content;
+  min-width: 0;
+  max-width: 42rem;
+  min-height: 2.75rem;
+  margin-inline: var(--side);
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+/* Where the ground is a surface already. */
+:is(.card, .modal-panel, .inst, .apply-bar, .album, .game-rows li, .candidates > li) .status-note {
+  --plane: var(--bg);
+}
+.status-note.empty {
+  --mark: var(--fold);
+  --on-mark: var(--on-fold);
+}
+.status-note.problem {
+  --mark: var(--deep);
+  --on-mark: var(--on-deep);
+  padding-left: 0;
+  font-weight: inherit;
+  border-left: 0;
+}
+.status-note.error {
+  --mark: var(--danger);
+  --on-mark: var(--bg);
+}
+.status-note.success {
+  --mark: var(--ok);
+  --on-mark: var(--bg);
+}
+/* The message stays in the colour of text, the mark tells what kind it is. */
+.status-note.error,
+.status-note.success {
+  color: var(--text) !important;
+}
+.status-note > .mark,
+.status-note > .body {
+  position: relative;
+}
+/* Both planes are as high as the note, so that their edges are parallel. */
+.status-note > .mark::before,
+.status-note > .body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--plane);
+  transform: skewX(var(--lean));
+}
+.status-note > .mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  color: var(--on-mark);
+}
+.status-note > .mark::before {
+  background: var(--mark);
+}
+.status-note > .mark > .media-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.status-note > .body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.6rem 1.4rem;
+}
+.status-note > .body > .actions {
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.5rem;
+}
+.status-note.large {
+  --side: 0.6rem;
+  width: min(100% - 2 * var(--side), 46rem);
+  max-width: 46rem;
+  margin-block: 0.25rem;
+}
+.status-note.large > .mark {
+  width: 5.5rem;
+}
+.status-note.large > .mark > .media-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.status-note.large > .body {
+  flex: 1;
+  padding: 1.5rem 2rem;
+}
+.status-note.large > .body > .title + p {
+  color: var(--muted);
+}
+.status-note.large > .body > .title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+/* Loading has no planes, only the bars. */
+.status-note.loading {
+  color: var(--muted);
+}
+.status-note.loading > .mark {
+  width: auto;
+}
+.status-note.loading > .mark::before,
+.status-note.loading > .body::before {
+  content: none;
+}
+.status-note.loading > .body {
+  padding-inline: 0.6rem;
+}
+.status-note .busy-bars {
+  margin: 0;
+}
+.status-note.large .busy-bars {
+  gap: 0.4rem;
+}
+.status-note.large .busy-bars i {
+  width: 0.6rem;
+  height: 1.8rem;
+}
+/* Late, so that quick loads do not flash. */
+@media (prefers-reduced-motion: no-preference) {
+  .status-note.loading {
+    animation: status-appear 0.2s 0.25s both;
+  }
+}
+@keyframes status-appear {
+  from {
+    opacity: 0;
+  }
+}
+@media (max-width: 48rem) {
+  .status-note.large {
+    --side: 0.8rem;
+  }
+  .status-note.large:not(.loading) > .mark {
+    width: 3.5rem;
+  }
+  .status-note.large:not(.loading) > .body {
+    padding: 1.25rem;
+  }
+}
+/* Places without gutters of their own. */
+.library > .status-note {
+  --side: var(--gutter);
+  margin-block: 0.5rem 1.5rem;
+}
+.extras > .notice {
+  --side: var(--gutter);
+  margin-top: 1rem;
+}
+.stage > .status-note {
+  justify-self: center;
+  margin: var(--gutter);
+}
+.apply-bar .status-note {
+  margin-top: 0.4rem;
+}
+/* A line of its own below a wish. */
+.matches .status-note.more {
+  max-width: none;
+}
 .tag {
   display: inline-block;
   margin-left: 0.5rem;
@@ -3665,17 +3814,20 @@ h1:focus:not(:focus-visible) {
 .inst li:has([aria-current]) button.icon:not(:disabled) {
   color: var(--on-fold);
 }
-.inst > p {
-  padding: 0.75rem 1.25rem;
+.inst > .status-note {
+  --side: 1.25rem;
+  flex: none;
+  margin-block: 0.75rem;
 }
-.inst > .none {
-  color: var(--muted);
+/* No hits: the note moves up to the search field. */
+.inst > ul:empty {
+  flex: none;
 }
-.inst > .error {
+.inst > .status-note.error {
+  --side: 0.9rem;
   max-height: 40dvh;
+  padding-inline: 0.35rem;
   overflow-y: auto;
-  overflow-wrap: anywhere;
-  border-top: 5px solid var(--deep);
 }
 /* A narrow window: pictures only. Names stay for screen readers and as tooltips. */
 @media (max-width: 60rem) {
@@ -3729,11 +3881,13 @@ h1:focus:not(:focus-visible) {
     border-color: var(--danger);
   }
   /* The bar is too narrow for a message, so it reaches over the page. */
-  .inst > .error {
+  .inst > .status-note.error {
     position: absolute;
     bottom: 0;
     left: 0;
     width: 18rem;
+    margin: 0;
+    padding: 0.5rem 0.6rem;
     background: var(--surface);
   }
 }

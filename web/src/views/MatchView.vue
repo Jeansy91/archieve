@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateR
 import { onBeforeRouteLeave, useRouter } from "vue-router";
 import MatchEntries from "../MatchEntries.vue";
 import MatchParts from "../MatchParts.vue";
+import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api, type Candidate, type Candidates, type GameMatch, type GamePage, type MatchChange, type PictureKind } from "../lib/api";
 import { loadManage } from "../lib/manage";
@@ -241,14 +242,14 @@ onUnmounted(() => {
 <template>
   <main class="page match-page" :style="{ '--player': `${playerHeight}px` }">
     <template v-if="!match || !game">
-      <p v-if="loading.busy.value" role="status">Einträge werden gesucht …</p>
-      <template v-else>
-        <p class="error" role="alert">{{ loading.error.value }}</p>
-        <div class="actions">
+      <StatusNote v-if="loading.busy.value" kind="loading" large>Einträge werden gesucht …</StatusNote>
+      <StatusNote v-else kind="error" large>
+        {{ loading.error.value }}
+        <template #actions>
           <button type="button" class="quiet" @click="load">Noch einmal versuchen</button>
           <button type="button" class="quiet" @click="leave">Abbrechen</button>
-        </div>
-      </template>
+        </template>
+      </StatusNote>
     </template>
 
     <template v-else>
@@ -292,12 +293,12 @@ onUnmounted(() => {
         <div class="apply-bar">
           <div>
             <p aria-live="polite">{{ summary }}</p>
-            <p v-if="missing" class="error" role="alert">
+            <StatusNote v-if="missing" kind="error">
               Archieve weiß nicht, ob das, was im Ordner liegt, von dir ist. Setze den Haken darüber oder nimm die Wahl bei
               {{ names(required) }} zurück.
-            </p>
-            <p v-if="saving.busy.value" role="status">Bilder und Texte werden geladen …</p>
-            <p v-if="saving.error.value" class="error" role="alert">{{ saving.error.value }}</p>
+            </StatusNote>
+            <StatusNote v-if="saving.busy.value" kind="loading">Bilder und Texte werden geladen …</StatusNote>
+            <StatusNote v-if="saving.error.value" kind="error">{{ saving.error.value }}</StatusNote>
           </div>
           <button ref="applyButton" type="button" @click="apply">Übernehmen</button>
           <button type="button" class="quiet" @click="leave">Abbrechen</button>

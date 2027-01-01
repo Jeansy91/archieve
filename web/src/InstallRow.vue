@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from "vue";
 import GamePicture from "./GamePicture.vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { api, type Install } from "./lib/api";
 import { percentOf } from "./lib/installed";
@@ -78,6 +79,6 @@ const label = (action: string) => `${action}: ${props.install.game.title} auf ${
     >
       <div :style="{ width: `${percent ?? 0}%` }" />
     </div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
   </li>
 </template>

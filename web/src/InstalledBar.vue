@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import GamePicture from "./GamePicture.vue";
 import MediaIcon from "./MediaIcon.vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told } from "./lib/api";
 import { client, fileAddress, type InstalledGame } from "./lib/client";
@@ -91,7 +92,7 @@ const act = (work: () => Promise<unknown>) =>
         </span>
       </li>
     </ul>
-    <p v-if="!games.length" class="none" role="status">Kein Treffer.</p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <StatusNote v-if="!games.length" class="none" kind="empty" icon="search" role="status">Kein Treffer.</StatusNote>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
   </aside>
 </template>

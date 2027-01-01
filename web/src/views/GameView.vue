@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import GamePicture from "../GamePicture.vue";
+import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
@@ -18,30 +19,28 @@ const versions = computed(() => content.value?.versions);
 const versionNames = computed(() => [...new Set(versions.value?.flatMap((v) => v.version ?? []))]);
 const sorting = ref(false);
 
-const systems = { windows: "Windows", linux: "Linux", mac: "Mac" };
-const namesOf = (list: GameVersion[]) => {
-  // Windows is the normal case and only worth a word next to another system.
-  const mixed = versions.value?.some((v) => v.system !== "windows");
-  return list
-    .filter((v) => v.version || mixed)
-    .map((v) => [v.version, mixed && (v.version ? `(${systems[v.system]})` : systems[v.system])].filter(Boolean).join(" "))
-    .join(", ");
+const listOf = (isNewest: boolean) => {
+  // A game without a version for Windows only has nothing to tell.
+  const shown = versions.value?.filter((v) => v.version || v.system !== "windows" || versions.value!.length > 1);
+  const list = shown?.filter((v) => v.isNewest === isNewest);
+  return list?.length ? list : null;
 };
 
-const facts = computed(() => {
+const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
   const { edition, genre, year, developer, addedAt, size } = game.value;
-  return [
+  const all: [string, string | number | GameVersion[] | null][] = [
     ["Edition", edition],
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
-    ["Version", namesOf(versions.value?.filter((v) => v.isNewest) ?? [])],
-    ["Ältere Versionen", namesOf(versions.value?.filter((v) => !v.isNewest) ?? [])],
+    ["Version", listOf(true)],
+    ["Ältere Versionen", listOf(false)],
     ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
-  ].filter(([, value]) => value);
+  ];
+  return all.filter((fact): fact is [string, string | number | GameVersion[]] => !!fact[1]);
 });
 
 const editing = ref(false);
@@ -105,9 +104,14 @@ onMounted(() =>
         <aside>
           <img v-if="game.cover" :src="game.cover" alt="" />
           <dl class="facts">
-            <div v-for="[name, value] in facts" :key="name!">
+            <div v-for="[name, value] in facts" :key="name">
               <dt>{{ name }}</dt>
-              <dd>{{ value }}</dd>
+              <dd v-if="Array.isArray(value)">
+                <ul>
+                  <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
+                </ul>
+              </dd>
+              <dd v-else>{{ value }}</dd>
             </div>
           </dl>
           <form v-if="editing" @submit.prevent="save">

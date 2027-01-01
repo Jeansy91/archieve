@@ -241,7 +241,8 @@ async function send(method: string, path: string, body?: unknown) {
   try {
     const response = await fetch(path, {
       method,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      // The server only accepts writes that carry it: no other page can add it.
+      headers: { "X-Archieve": "1", ...(body !== undefined && { "Content-Type": "application/json" }) },
       body: body === undefined ? null : JSON.stringify(body),
     });
     return {

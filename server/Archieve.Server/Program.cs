@@ -137,6 +137,8 @@ app.Use((http, next) =>
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     return next(http);
 });
+// Before the rate limiter, so that other pages cannot use up the login attempts.
+app.Use(OwnRequests.CheckAsync);
 app.UseDefaultFiles();
 // The PDF viewer brings fonts and tables whose types ASP.NET does not know.
 app.UseStaticFiles(new StaticFileOptions { ServeUnknownFileTypes = true });

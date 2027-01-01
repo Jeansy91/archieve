@@ -160,6 +160,15 @@ nav a.router-link-exact-active {
   width: min(31rem, 100%);
   padding: 2rem var(--gutter);
 }
+.entry-form .server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: 26rem;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 48rem) {
   .entry {
     grid-template-columns: minmax(0, 1fr);

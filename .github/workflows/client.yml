@@ -1,0 +1,48 @@
+name: Client
+
+on:
+  push:
+    branches: [main]
+    paths: [client/**, web/**, .github/workflows/client.yml]
+  pull_request:
+    # Windows costs twice the minutes, so changes to the pages alone do not build an installer.
+    paths: [client/**, .github/workflows/client.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            client/target
+          key: client-windows-${{ hashFiles('client/Cargo.lock') }}
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: cargo test --release --locked
+        working-directory: client
+      - run: npx --yes @tauri-apps/cli@2.13.1 build
+        working-directory: client
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Archieve-Windows
+          path: client/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 30

@@ -1,8 +1,14 @@
 //! The server that the user chose, and their session there. The window never gets to see the session.
 
-use std::{fs, io, path::PathBuf, sync::Mutex, time::Duration};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::Duration,
+};
 
-use reqwest::{Client, Method, RequestBuilder, Response, header, redirect};
+use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, header, redirect};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -21,6 +27,14 @@ pub struct Answer {
     status: u16,
     is_json: bool,
     text: String,
+}
+
+pub struct Media {
+    pub status: u16,
+    pub kind: String,
+    /// Which piece it is, if it is not the whole file.
+    pub range: Option<String>,
+    pub bytes: Vec<u8>,
 }
 
 pub struct Connection {
@@ -112,20 +126,78 @@ impl Connection {
         })
     }
 
-    /// The type and the content of a picture.
-    pub async fn picture(&self, path: &str) -> Option<(String, Vec<u8>)> {
-        let response = self
-            .prepare(Method::GET, path)?
-            .send()
-            .await
-            .ok()?
-            .error_for_status()
-            .ok()?;
+    /// A picture, or a piece of a song or video. `range` is what the window asked for.
+    pub async fn media(&self, path: &str, range: Option<&str>) -> Option<Media> {
+        let mut request = self.prepare(Method::GET, path)?;
+        if let Some(range) = range {
+            request = request.header(header::RANGE, piece(range)?);
+        }
+        let response = request.send().await.ok()?.error_for_status().ok()?;
         let kind = content_type(&response);
-        if !kind.starts_with("image/") {
+        if !["image/", "audio/", "video/"]
+            .iter()
+            .any(|k| kind.starts_with(k))
+        {
             return None;
         }
-        Some((kind, response.bytes().await.ok()?.to_vec()))
+        Some(Media {
+            status: response.status().as_u16(),
+            range: response
+                .headers()
+                .get(header::CONTENT_RANGE)
+                .and_then(|v| Some(v.to_str().ok()?.to_owned())),
+            kind,
+            bytes: response.bytes().await.ok()?.to_vec(),
+        })
+    }
+
+    pub async fn part(&self, path: &str, begin: u64, end: u64) -> Option<Vec<u8>> {
+        let response = self
+            .prepare(Method::GET, path)?
+            .header(
+                header::RANGE,
+                format!("bytes={begin}-{}", end.checked_sub(1)?),
+            )
+            .send()
+            .await
+            .ok()?;
+        // Anything else would be the whole file, or none.
+        if response.status() != StatusCode::PARTIAL_CONTENT {
+            return None;
+        }
+        Some(response.bytes().await.ok()?.to_vec())
+    }
+
+    /// Saves a file of the server in `folder`, under a name that is still free.
+    pub async fn download(&self, path: &str, folder: &Path, name: &str) -> Result<PathBuf, String> {
+        const LOST: &str =
+            "Die Datei konnte nicht vollständig geladen werden. Versuche es noch einmal.";
+        let mut response = self
+            .prepare(Method::GET, path)
+            .ok_or(LOST)?
+            .send()
+            .await
+            .and_then(Response::error_for_status)
+            .map_err(|_| LOST)?;
+        let (target, mut file) = free_file(folder, name).map_err(not_written)?;
+        let result = loop {
+            match response.chunk().await {
+                Ok(Some(bytes)) => {
+                    if let Err(e) = file.write_all(&bytes) {
+                        break Err(not_written(e));
+                    }
+                }
+                Ok(None) => break Ok(()),
+                Err(_) => break Err(LOST.into()),
+            }
+        };
+        drop(file);
+        if let Err(e) = result {
+            // Half a file would look like a whole one.
+            let _ = fs::remove_file(&target);
+            return Err(e);
+        }
+        Ok(target)
     }
 
     fn prepare(&self, method: Method, path: &str) -> Option<RequestBuilder> {
@@ -194,6 +266,58 @@ fn client(redirects: redirect::Policy) -> Client {
         .read_timeout(Duration::from_secs(60))
         .build()
         .expect("the settings are valid")
+}
+
+/// Limits an open request such as "bytes=0-". The window fetches the next piece when it needs it,
+/// while a whole video would first have to fit into the memory.
+fn piece(range: &str) -> Option<String> {
+    const LARGEST: u64 = 4 << 20;
+    let (begin, end) = range.strip_prefix("bytes=")?.split_once('-')?;
+    let begin: u64 = begin.parse().ok()?;
+    let last = begin.checked_add(LARGEST - 1)?;
+    let end = match end {
+        "" => last,
+        _ => end.parse::<u64>().ok()?.min(last),
+    };
+    Some(format!("bytes={begin}-{end}"))
+}
+
+fn not_written(error: io::Error) -> String {
+    format!("Die Datei lässt sich nicht in deinem Ordner für Downloads speichern: {error}")
+}
+
+/// Creates "name.pdf", or "name (2).pdf" if there is one already.
+fn free_file(folder: &Path, name: &str) -> io::Result<(PathBuf, fs::File)> {
+    // The name comes from the server, whose system may allow more than this one.
+    let name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let name = name.trim_matches(['.', ' ']);
+    let (stem, ending) = match name.rsplit_once('.') {
+        Some((stem, ending)) => (stem, format!(".{ending}")),
+        None if name.is_empty() => ("Download", String::new()),
+        None => (name, String::new()),
+    };
+    fs::create_dir_all(folder)?;
+    let mut count = 1;
+    loop {
+        let path = folder.join(match count {
+            1 => format!("{stem}{ending}"),
+            _ => format!("{stem} ({count}){ending}"),
+        });
+        match fs::File::create_new(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => count += 1,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 fn content_type(response: &Response) -> String {
@@ -324,6 +448,51 @@ mod tests {
         ] {
             assert_eq!(api(&server, wrong), None, "{wrong}");
         }
+    }
+
+    #[test]
+    fn only_pieces_are_fetched() {
+        assert_eq!(piece("bytes=0-").unwrap(), "bytes=0-4194303");
+        assert_eq!(piece("bytes=10-99999999").unwrap(), "bytes=10-4194313");
+        assert_eq!(piece("bytes=10-19").unwrap(), "bytes=10-19");
+        for wrong in ["", "bytes=-5", "bytes=a-b", "bytes=18446744073709551615-"] {
+            assert_eq!(piece(wrong), None, "{wrong}");
+        }
+    }
+
+    #[tokio::test]
+    async fn downloads_never_replace_or_leave_their_folder() {
+        let address = serve(|request| match request.split(' ').nth(1).unwrap() {
+            "/api/status" => json("", r#"{"setupRequired":false}"#),
+            "/api/half" => "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nhalf".into(),
+            _ => json("", "whole"),
+        })
+        .await;
+        let file = file();
+        let folder = file.parent().unwrap().join("Downloads");
+        let connection = Connection::load(file.clone());
+        connection.connect(&address).await.unwrap();
+
+        for (name, expected) in [
+            ("Karte.pdf", "Karte.pdf"),
+            ("Karte.pdf", "Karte (2).pdf"),
+            ("../a:b?.pdf", "_a_b_.pdf"),
+            ("..", "Download"),
+        ] {
+            let saved = connection
+                .download("/api/whole", &folder, name)
+                .await
+                .unwrap();
+            assert_eq!(saved, folder.join(expected));
+            assert_eq!(fs::read_to_string(saved).unwrap(), "whole");
+        }
+        assert!(
+            connection
+                .download("/api/half", &folder, "halb.pdf")
+                .await
+                .is_err()
+        );
+        assert!(!folder.join("halb.pdf").exists());
     }
 
     #[tokio::test]

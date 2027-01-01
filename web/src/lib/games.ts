@@ -1,6 +1,6 @@
 import type { Game } from "./api";
 
-const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
+export const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
 
 /** Lower case without accents, so that "ä" is found by "a" and listed under A. */
 const plain = (text: string) =>

@@ -14,6 +14,10 @@ export const client = {
   server: () => invoke<string | null>("server"),
   /** Fails with a text for the user. */
   connect: (address: string) => invoke<void>("connect", { address }),
+  /** The bytes from `begin` up to, but not including, `end`. */
+  part: (path: string, begin: number, end: number) => invoke<ArrayBuffer>("part", { path, begin, end }),
+  /** Saves a file of the server in the folder for downloads. Returns where, or fails with a text for the user. */
+  download: (path: string, name: string) => invoke<string>("download", { path, name }),
   disconnect: () => invoke<void>("disconnect"),
   /** Null if the server cannot be reached. */
   request: (method: string, path: string, body?: unknown) =>
@@ -21,7 +25,7 @@ export const client = {
 };
 
 // Windows spells the address of the client's own protocol differently.
-const pictures = inClient ? convertFileSrc("", "archieve").replace(/\/$/, "") : "";
+const files = inClient ? convertFileSrc("", "archieve").replace(/\/$/, "") : "";
 
-/** The address under which the window can load a picture of the server. */
-export const pictureAddress = (path: string) => pictures + path;
+/** The address under which the window can load a picture or another file of the server. */
+export const fileAddress = (path: string) => files + path;

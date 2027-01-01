@@ -62,6 +62,23 @@ Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Archieve sort
 
 Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Die Edition übernimmt Archieve nur beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
 
+### Extras
+
+Soundtracks, Handbücher und Ähnliches legst du im Ordner des Spiels unter `Extras` ab, mit einem Ordner pro Art:
+
+```
+Anno 1800 (2019)/
+  v1.0.7z
+  Extras/
+    Soundtrack/
+    Manual/
+    Artbook/
+```
+
+Es gibt `Soundtrack`, `Manual`, `Guide`, `Artbook`, `Artwork`, `Wallpaper`, `Avatar`, `Poster`, `Map`, `Comic`, `Book`, `Video` und `Other`. Groß- und Kleinschreibung ist bei diesen Ordnern egal. Mehrere von einer Art trennst du mit Unterordnern, etwa `Extras/Soundtrack/Volume I`. Andere Ordner unter `Extras` erscheinen bei **Sonstiges**.
+
+Auf der Seite des Spiels kann jeder Nutzer Bilder, PDFs, Musik (`mp3`, `flac`, `wav`, `ogg`, `m4a`) und Videos (`mp4`, `webm`) direkt ansehen und anhören. Alles andere lädt man herunter. Extras gehören nicht zum Spiel und werden nicht mit installiert.
+
 ### Cover
 
 Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:

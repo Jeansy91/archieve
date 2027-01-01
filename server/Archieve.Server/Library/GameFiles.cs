@@ -58,7 +58,8 @@ public class GameFiles(GamesFolder folder)
         return package.Contains('/') ? null : Inside(root, package);
     }
 
-    private static FileSystemInfo? Inside(DirectoryInfo root, string path)
+    /// <summary>Finds a file or folder without ever leaving `root`, not even through a link.</summary>
+    public static FileSystemInfo? Inside(DirectoryInfo root, string path)
     {
         FileSystemInfo current = root;
         foreach (var part in path.Split('/'))
@@ -74,7 +75,7 @@ public class GameFiles(GamesFolder folder)
         return current;
     }
 
-    private static string PathIn(DirectoryInfo root, FileInfo file) =>
+    public static string PathIn(DirectoryInfo root, FileInfo file) =>
         Path.GetRelativePath(root.FullName, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
 
     public static string VersionOf(FileInfo file) => $"{file.Length:x}-{file.LastWriteTimeUtc.Ticks:x}";

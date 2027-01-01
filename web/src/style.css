@@ -730,6 +730,188 @@ form.toolbar {
   object-fit: cover;
   transform: skewX(calc(-1 * var(--lean)));
 }
+.extras {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 60rem;
+}
+.extras > h2 {
+  margin-bottom: 0.5rem;
+}
+.extra {
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+}
+.extra:not(.open) > .accordion {
+  border-bottom: 1px solid var(--line);
+}
+.extra.open {
+  padding-bottom: 1.25rem;
+  background: var(--surface);
+}
+.extra .accordion {
+  min-height: 3.25rem;
+  justify-content: start;
+}
+.extra .accordion::before {
+  inset-block: 0.75rem;
+}
+.extra h3 {
+  margin: 1rem 0 0.5rem;
+  font-size: 1rem;
+}
+.extras ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 5px;
+  padding: 0.25rem 0.9rem !important;
+}
+.tiles li {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--bg);
+  transform: skewX(var(--lean));
+}
+.tiles button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+.tiles button:focus-visible {
+  outline-offset: -3px;
+}
+.tiles button::before {
+  content: none;
+}
+/* tan(8deg) * 10/16 = 9% */
+.tiles img {
+  display: block;
+  width: 110%;
+  height: 100%;
+  margin-left: -5%;
+  object-fit: cover;
+  transform: skewX(calc(-1 * var(--lean)));
+}
+.tiles button:hover img {
+  filter: brightness(1.15);
+}
+.files li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.files li > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.files strong {
+  margin-right: 0.6rem;
+  font-weight: 600;
+}
+.files [aria-current] strong {
+  color: var(--hit);
+}
+.player {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 -0.75rem;
+  padding: 0.75rem;
+  background: var(--surface);
+  border-top: 5px solid var(--fold);
+}
+.player strong {
+  flex: 1 1 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player audio {
+  flex: 1 1 14rem;
+  min-width: 0;
+  height: 2.75rem;
+}
+.viewer {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+  border: 0;
+}
+.viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.viewer header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem var(--gutter);
+  background: var(--surface);
+}
+.viewer header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.viewer header .actions {
+  margin-left: auto;
+}
+.stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.stage > img,
+.stage > video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.stage > p {
+  padding: var(--gutter);
+}
+.pdf {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+.pdf > .actions {
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem;
+}
+.pdf > .frame {
+  position: relative;
+  flex: 1;
+}
+.pages {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+.pages:focus-visible {
+  outline-offset: -3px;
+}
 .about aside {
   display: grid;
   gap: 1.5rem;

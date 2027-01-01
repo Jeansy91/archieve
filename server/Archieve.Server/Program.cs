@@ -43,6 +43,8 @@ services.AddSingleton(new GamesFolder(
 services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
 services.AddSingleton<GamePackages>();
+services.AddSingleton<GameExtras>();
+services.AddSingleton(s => new ExtraPreviews(Path.Combine(dataDir, "previews"), s.GetRequiredService<ILogger<ExtraPreviews>>()));
 services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();
 services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
@@ -105,12 +107,13 @@ app.Use((http, next) =>
     headers.XContentTypeOptions = "nosniff";
     headers["Referrer-Policy"] = "no-referrer";
     headers.ContentSecurityPolicy =
-        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     return next(http);
 });
 app.UseDefaultFiles();
-app.UseStaticFiles();
+// The PDF viewer brings fonts and tables whose types ASP.NET does not know.
+app.UseStaticFiles(new StaticFileOptions { ServeUnknownFileTypes = true });
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -122,6 +125,7 @@ AccountEndpoints.Map(api);
 AdminEndpoints.Map(api);
 LibraryEndpoints.Map(api);
 DownloadEndpoints.Map(api);
+ExtraEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.

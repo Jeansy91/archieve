@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppLogo from "./AppLogo.vue";
 import { useAction } from "./lib/action";
-import { session, signOut } from "./lib/session";
+import { leaveServer, session, signOut } from "./lib/session";
 
 const router = useRouter();
 const { busy, error, run } = useAction();
@@ -19,13 +19,21 @@ watch(
 );
 
 const reload = () => location.reload();
+
+async function changeServer() {
+  await leaveServer();
+  location.reload();
+}
 </script>
 
 <template>
   <main v-if="offline" class="card narrow">
     <h1>Der Server ist nicht erreichbar</h1>
     <p>Prüfe, ob Archieve läuft, und versuche es dann noch einmal.</p>
-    <button @click="reload">Noch einmal versuchen</button>
+    <div class="actions">
+      <button @click="reload">Noch einmal versuchen</button>
+      <button v-if="session.server" class="quiet" @click="changeServer">Anderer Server</button>
+    </div>
   </main>
   <template v-else>
     <header v-if="session.user" class="topbar">

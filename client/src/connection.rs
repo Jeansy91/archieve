@@ -1,0 +1,428 @@
+//! The server that the user chose, and their session there. The window never gets to see the session.
+
+use std::{fs, io, path::PathBuf, sync::Mutex, time::Duration};
+
+use reqwest::{Client, Method, RequestBuilder, Response, header, redirect};
+use serde::{Deserialize, Serialize};
+use url::Url;
+
+const COOKIE: &str = "archieve_session";
+const NOT_SAVED: &str = "Die Einstellungen lassen sich nicht speichern.";
+
+#[derive(Clone, Default, Serialize, Deserialize)]
+struct Saved {
+    server: Option<Url>,
+    session: Option<String>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Answer {
+    status: u16,
+    is_json: bool,
+    text: String,
+}
+
+pub struct Connection {
+    file: PathBuf,
+    saved: Mutex<Saved>,
+    client: Client,
+}
+
+impl Connection {
+    pub fn load(file: PathBuf) -> Self {
+        // A missing or damaged file only means that the user has to sign in again.
+        let saved = fs::read(&file)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+        Self {
+            file,
+            saved: Mutex::new(saved),
+            client: client(redirect::Policy::none()),
+        }
+    }
+
+    pub fn server(&self) -> Option<String> {
+        self.current()
+            .server
+            .map(|url| url.origin().ascii_serialization())
+    }
+
+    pub async fn connect(&self, address: &str) -> Result<(), String> {
+        let candidates = candidates(address).ok_or("Diese Adresse ist ungültig.")?;
+        // Follows redirects, for example from HTTP to HTTPS. What counts is where they lead.
+        let client = client(redirect::Policy::limited(5));
+        let mut answered = false;
+        for candidate in candidates {
+            let Ok(response) = client
+                .get(api(&candidate, "/api/status").expect("a fixed path"))
+                .send()
+                .await
+            else {
+                continue;
+            };
+            answered = true;
+            let server = origin(response.url());
+            let status = response
+                .json::<serde_json::Value>()
+                .await
+                .unwrap_or_default();
+            if status["setupRequired"].is_boolean() {
+                if self.current().server.as_ref() == Some(&server) {
+                    return Ok(());
+                }
+                return self.save(Saved {
+                    server: Some(server),
+                    session: None,
+                });
+            }
+        }
+        Err(if answered {
+            "Unter dieser Adresse läuft kein Archieve."
+        } else {
+            "Der Server ist nicht erreichbar. Prüfe die Adresse und ob Archieve läuft."
+        }
+        .into())
+    }
+
+    pub fn disconnect(&self) -> Result<(), String> {
+        self.save(Saved::default())
+    }
+
+    /// Returns None if the server cannot be reached.
+    pub async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> Option<Answer> {
+        let mut request = self.prepare(Method::from_bytes(method.as_bytes()).ok()?, path)?;
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        let response = request.send().await.ok()?;
+        self.keep_session(&response);
+        let status = response.status().as_u16();
+        let is_json = content_type(&response).contains("json");
+        Some(Answer {
+            status,
+            is_json,
+            text: response.text().await.ok()?,
+        })
+    }
+
+    /// The type and the content of a picture.
+    pub async fn picture(&self, path: &str) -> Option<(String, Vec<u8>)> {
+        let response = self
+            .prepare(Method::GET, path)?
+            .send()
+            .await
+            .ok()?
+            .error_for_status()
+            .ok()?;
+        let kind = content_type(&response);
+        if !kind.starts_with("image/") {
+            return None;
+        }
+        Some((kind, response.bytes().await.ok()?.to_vec()))
+    }
+
+    fn prepare(&self, method: Method, path: &str) -> Option<RequestBuilder> {
+        let saved = self.current();
+        let request = self.client.request(method, api(&saved.server?, path)?);
+        Some(match saved.session {
+            Some(session) => request.bearer_auth(session),
+            None => request,
+        })
+    }
+
+    /// The server hands out the session as a cookie, and takes it back with an empty one.
+    fn keep_session(&self, response: &Response) {
+        let Some(session) = response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .filter_map(|value| {
+                value
+                    .to_str()
+                    .ok()?
+                    .split(';')
+                    .next()?
+                    .trim()
+                    .split_once('=')
+            })
+            .find_map(|(name, value)| (name == COOKIE).then(|| value.to_owned()))
+        else {
+            return;
+        };
+        let mut saved = self.current();
+        saved.session = (!session.is_empty()).then_some(session);
+        // If saving fails, the user stays signed in until the app is closed.
+        let _ = self.save(saved);
+    }
+
+    fn current(&self) -> Saved {
+        self.saved.lock().unwrap().clone()
+    }
+
+    fn save(&self, next: Saved) -> Result<(), String> {
+        *self.saved.lock().unwrap() = next.clone();
+        self.write(&next).map_err(|_| NOT_SAVED.into())
+    }
+
+    fn write(&self, saved: &Saved) -> io::Result<()> {
+        if let Some(folder) = self.file.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        // Written next to it first, so that a crash never leaves half a file.
+        let draft = self.file.with_extension("tmp");
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        // On Windows, the folder already belongs to the user alone.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        serde_json::to_writer(options.open(&draft)?, saved)?;
+        fs::rename(draft, &self.file)
+    }
+}
+
+fn client(redirects: redirect::Policy) -> Client {
+    Client::builder()
+        .redirect(redirects)
+        .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(60))
+        .build()
+        .expect("the settings are valid")
+}
+
+fn content_type(response: &Response) -> String {
+    let value = response.headers().get(header::CONTENT_TYPE);
+    value
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// The addresses to try. Without "http://" or "https://", the safe one comes first.
+fn candidates(address: &str) -> Option<Vec<Url>> {
+    let address = address.trim();
+    let urls = if address.contains("://") {
+        vec![Url::parse(address).ok()?]
+    } else {
+        vec![
+            Url::parse(&format!("https://{address}")).ok()?,
+            Url::parse(&format!("http://{address}")).ok()?,
+        ]
+    };
+    let valid = |url: &Url| {
+        matches!(url.scheme(), "http" | "https") && url.has_host() && url.username().is_empty()
+    };
+    urls.iter()
+        .all(valid)
+        .then(|| urls.iter().map(origin).collect())
+}
+
+fn origin(url: &Url) -> Url {
+    Url::parse(&url.origin().ascii_serialization()).expect("an origin is an address")
+}
+
+/// Only the server's API is reachable, whatever the window asks for.
+fn api(server: &Url, path: &str) -> Option<Url> {
+    let url = path
+        .starts_with("/api/")
+        .then(|| server.join(path).ok())??;
+    (url.origin() == server.origin() && url.path().starts_with("/api/")).then_some(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    };
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpListener,
+    };
+
+    fn file() -> PathBuf {
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let name = format!(
+            "archieve-{}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        );
+        std::env::temp_dir().join(name).join("connection.json")
+    }
+
+    /// A server that gives each request to `answer` and sends back what it returns.
+    async fn serve(answer: impl Fn(&str) -> String + Send + Sync + 'static) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap().to_string();
+        let answer = Arc::new(answer);
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                let answer = answer.clone();
+                tokio::spawn(async move {
+                    let mut buffer = vec![0; 4096];
+                    let length = stream.read(&mut buffer).await.unwrap_or(0);
+                    let text = answer(&String::from_utf8_lossy(&buffer[..length]));
+                    let _ = stream.write_all(text.as_bytes()).await;
+                });
+            }
+        });
+        address
+    }
+
+    fn json(headers: &str, body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    #[test]
+    fn addresses_are_completed() {
+        let tried = |address| {
+            candidates(address).map(|urls| urls.iter().map(Url::to_string).collect::<Vec<_>>())
+        };
+        assert_eq!(
+            tried(" nas:8080 ").unwrap(),
+            ["https://nas:8080/", "http://nas:8080/"]
+        );
+        assert_eq!(
+            tried("https://spiele.example.de/anmelden?x=1").unwrap(),
+            ["https://spiele.example.de/"]
+        );
+        for wrong in [
+            "",
+            "ftp://nas",
+            "http://",
+            "https://jens:geheim@nas",
+            "file:///etc",
+        ] {
+            assert_eq!(tried(wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn nothing_but_the_api_is_reachable() {
+        let server = Url::parse("http://nas:8080").unwrap();
+        assert_eq!(
+            api(&server, "/api/games/1?v=2").unwrap().as_str(),
+            "http://nas:8080/api/games/1?v=2"
+        );
+        for wrong in [
+            "",
+            "//boese.de/api/",
+            "http://boese.de/api/",
+            "/api/../konto",
+            "/api/%2e%2e/konto",
+            "/konto",
+        ] {
+            assert_eq!(api(&server, wrong), None, "{wrong}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_session_is_kept_until_the_user_signs_out() {
+        let address = serve(|request| {
+            let signed_in = request
+                .to_lowercase()
+                .contains("authorization: bearer geheim");
+            match request.split(' ').nth(1).unwrap() {
+                "/api/login" => json(
+                    "Set-Cookie: archieve_session=geheim; path=/; httponly\r\n",
+                    "{}",
+                ),
+                "/api/logout" => json(
+                    "Set-Cookie: archieve_session=; expires=Thu, 01 Jan 1970 00:00:00 GMT\r\n",
+                    "{}",
+                ),
+                _ => json(
+                    "",
+                    &format!(r#"{{"setupRequired":false,"signedIn":{signed_in}}}"#),
+                ),
+            }
+        })
+        .await;
+        let file = file();
+        let connection = Connection::load(file.clone());
+        connection.connect(&address).await.unwrap();
+        assert_eq!(connection.server().unwrap(), format!("http://{address}"));
+
+        connection
+            .request(
+                "POST",
+                "/api/login",
+                Some(serde_json::json!({ "name": "Jens" })),
+            )
+            .await
+            .unwrap();
+        // Also after a restart, and after connecting to the same server again.
+        let connection = Connection::load(file.clone());
+        connection.connect(&address).await.unwrap();
+        assert!(
+            connection
+                .request("GET", "/api/status", None)
+                .await
+                .unwrap()
+                .text
+                .contains(r#""signedIn":true"#)
+        );
+
+        connection
+            .request("POST", "/api/logout", None)
+            .await
+            .unwrap();
+        assert!(
+            connection
+                .request("GET", "/api/status", None)
+                .await
+                .unwrap()
+                .text
+                .contains(r#""signedIn":false"#)
+        );
+        assert!(!fs::read_to_string(&file).unwrap().contains("geheim"));
+    }
+
+    #[tokio::test]
+    async fn other_websites_and_silence_are_told_apart() {
+        let connection = Connection::load(file());
+        let other = serve(|_| json("", r#"{"hallo":1}"#)).await;
+        assert!(
+            connection
+                .connect(&other)
+                .await
+                .unwrap_err()
+                .contains("kein Archieve")
+        );
+        let free = TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .to_string();
+        assert!(
+            connection
+                .connect(&free)
+                .await
+                .unwrap_err()
+                .contains("nicht erreichbar")
+        );
+        assert_eq!(connection.server(), None);
+        assert_eq!(connection.request("GET", "/api/status", None).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_redirect_decides_which_server_is_meant() {
+        let target = serve(|_| json("", r#"{"setupRequired":false}"#)).await;
+        let location = format!("http://{target}/api/status");
+        let first = serve(move |_| format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")).await;
+        let connection = Connection::load(file());
+        connection.connect(&first).await.unwrap();
+        assert_eq!(connection.server().unwrap(), format!("http://{target}"));
+    }
+}

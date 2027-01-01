@@ -88,17 +88,25 @@ Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
 
 **Daten:** Alles liegt im Volume `archieve-data` unter `/data`. Willst du stattdessen einen eigenen Ordner einbinden, muss er dem Nutzer 1654 gehören, oder du setzt in der `compose.yaml` ein passendes `user:`.
 
+## Windows-Client
+
+Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie der Browser. Spiele installieren und starten kann er noch nicht.
+
+Den Installer baut GitHub: Öffne unter **Actions** den neuesten Lauf von **Client** und lade **Archieve-Windows** herunter. Er ist noch nicht signiert, deshalb warnt Windows beim ersten Start. Klicke dann auf **Weitere Informationen** und **Trotzdem ausführen**.
+
 ## Entwickeln
 
 | Ordner | Inhalt |
 | --- | --- |
 | `server/` | API in C# mit ASP.NET Core und SQLite |
-| `web/` | Oberfläche in Vue und TypeScript |
+| `web/` | Oberfläche in Vue und TypeScript, für Browser und Client |
+| `client/` | Desktop-Client mit Tauri und Rust |
 
 ```bash
 cd server && ARCHIEVE_DATA=../data ARCHIEVE_GAMES=../games dotnet run --project Archieve.Server --urls http://localhost:8080
 cd web && npm install && npm run dev
+cd client && npx @tauri-apps/cli@2 dev
 ```
 
-Tests: `dotnet test --solution Archieve.slnx` in `server/`, `npm run build` in `web/`.
+Tests: `dotnet test --solution Archieve.slnx` in `server/`, `npm run build` in `web/`, danach `cargo test` in `client/`.
 Neue Migration: `dotnet tool restore && dotnet ef migrations add <Name> --project Archieve.Server -o Data/Migrations` in `server/`.

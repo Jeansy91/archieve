@@ -4,7 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import FoldArt from "../FoldArt.vue";
 import { useAction } from "../lib/action";
 import { api } from "../lib/api";
-import { signedIn } from "../lib/session";
+import { leaveServer, session, signedIn } from "../lib/session";
 
 const props = defineProps<{ mode: "setup" | "login" | "register" }>();
 
@@ -29,6 +29,11 @@ const route = useRoute();
 const { busy, error, run } = useAction();
 const name = ref("");
 const password = ref("");
+
+async function changeServer() {
+  await leaveServer();
+  await router.push({ name: "connect" });
+}
 
 const submit = () =>
   run(async () => {
@@ -68,6 +73,10 @@ const submit = () =>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <button :disabled="busy">{{ text.button }}</button>
       </form>
+      <p v-if="session.server" class="server">
+        {{ session.server }}
+        <button class="quiet" @click="changeServer">Anderer Server</button>
+      </p>
     </div>
   </main>
 </template>

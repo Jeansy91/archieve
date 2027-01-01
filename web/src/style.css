@@ -631,9 +631,75 @@ form.toolbar {
   gap: 2rem;
   align-content: start;
 }
-.description {
+.markdown {
+  display: grid;
+  gap: 1rem;
   max-width: 42rem;
   font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+.markdown :is(h2, h3, h4, h5, h6) {
+  margin: 0.5rem 0 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+.markdown h2 {
+  font-size: 1.6rem;
+}
+.markdown h3 {
+  font-size: 1.35rem;
+}
+.markdown :is(ul, ol) {
+  margin: 0;
+  padding-left: 1.4rem;
+}
+.markdown li::marker {
+  color: var(--hit);
+}
+.markdown a {
+  text-decoration-color: var(--hit);
+  text-underline-offset: 0.2em;
+}
+.markdown blockquote {
+  margin: 0;
+  padding-left: 1rem;
+  border-left: 5px solid var(--deep);
+}
+.markdown hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.markdown :is(pre, table) {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  overflow-x: auto;
+}
+.markdown pre {
+  padding: 0.8rem 1rem;
+  background: var(--surface);
+}
+.markdown code {
+  font-size: 0.95em;
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown :is(th, td) {
+  padding: 0.4rem 1rem 0.4rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.describe {
+  max-width: 42rem;
+}
+.describe section {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
 }
 .shots {
   display: grid;
@@ -665,8 +731,12 @@ form.toolbar {
   width: 100%;
   max-width: 14rem;
 }
-.about aside > button {
-  justify-self: start;
+/* Narrower, so that two of them fit next to each other. */
+.about aside > .actions {
+  gap: 0.25rem;
+}
+.about aside > .actions button {
+  padding-inline: 0.7rem;
 }
 .facts {
   margin: 0;
@@ -733,6 +803,61 @@ form.toolbar {
   text-align: right;
   overflow-wrap: anywhere;
 }
+/* Accordion: the arrow sits on its own small plane, the open part on a surface. */
+.accordion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 2.9rem 0 0;
+  font-weight: 650;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.accordion::before {
+  inset: 0.5rem 0.15rem 0.5rem auto;
+  box-sizing: border-box;
+  width: 2.4rem;
+  background: none;
+  border: 2px solid var(--line);
+}
+.accordion:hover::before {
+  border-color: currentColor;
+}
+.accordion[aria-expanded="true"]::before {
+  background: var(--fold);
+  border-color: var(--fold);
+}
+.accordion svg {
+  position: absolute;
+  right: 0.7rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+.accordion[aria-expanded="true"] svg {
+  color: var(--on-fold);
+  transform: scaleY(-1);
+}
+.facts div:has(> dt > .accordion) {
+  display: block;
+  padding: 0;
+}
+/* Reaches out to both sides, so that the text stays in line with the other rows. */
+.facts div:has(> dt > .accordion[aria-expanded="true"]) {
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+  background: var(--surface);
+  border-color: transparent;
+}
+.facts dt:has(> .accordion) + dd {
+  padding: 0.35rem 0 0.9rem;
+}
 @media (max-width: 48rem) {
   .planes > div {
     min-height: 7rem;
@@ -775,7 +900,8 @@ label {
 label small {
   font-weight: 400;
 }
-input {
+input,
+textarea {
   width: 100%;
   min-height: 3rem;
   padding: 0.6rem 0.8rem;
@@ -786,6 +912,11 @@ input {
   border: 0;
   border-bottom: 2px solid var(--line);
   border-radius: 0;
+}
+textarea {
+  display: block;
+  line-height: 1.5;
+  resize: vertical;
 }
 .card input {
   background: var(--bg);

@@ -1,9 +1,11 @@
 using System.Net;
+using System.Text;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Archieve.Server.Library;
 
+/// <param name="Description">Markdown.</param>
 /// <param name="Pictures">The first one is the large picture of the game's page.</param>
 public record GameDetails(
     string Source, string? Description, string? Genre, string? Developer, int? Year, List<byte[]> Pictures);
@@ -44,10 +46,10 @@ public partial class SteamStore
         var shots = data.Screenshots ?? [];
         return new GameDetails(
             $"steam:{app.Id}",
-            PlainText.From(data.ShortDescription),
+            StoreText.ToMarkdown(data.ShortDescription),
             data.Genres?.FirstOrDefault()?.Description,
             data.Developers?.FirstOrDefault(),
-            PlainText.YearIn(data.ReleaseDate?.Date),
+            StoreText.YearIn(data.ReleaseDate?.Date),
             await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Full : s.Thumbnail), "steamstatic.com", ct));
     }
 }
@@ -73,42 +75,90 @@ public partial class GogCatalog
             (s.Images?.FirstOrDefault(f => f.Format == (i == 0 ? "ggvgl_2x" : "ggvgm_2x")) ?? s.Images?.LastOrDefault())?.Address);
         return new GameDetails(
             $"gog:{product.Id}",
-            PlainText.From(page?.Description?.Lead) ?? PlainText.From(page?.Description?.Full),
+            StoreText.ToMarkdown(page?.Description?.Lead) ?? StoreText.ToMarkdown(page?.Description?.Full),
             product.Genres?.FirstOrDefault()?.Name,
             product.Developers?.FirstOrDefault(),
-            PlainText.YearIn(product.ReleaseDate),
+            StoreText.YearIn(product.ReleaseDate),
             await http.GetPicturesAsync(
                 shots.OfType<string>().Select(a => a.StartsWith("//", StringComparison.Ordinal) ? "https:" + a : a),
                 "gog-statics.com", ct));
     }
 }
 
-public static partial class PlainText
+public static partial class StoreText
 {
     private const int MaxLength = 700;
+    private const string Item = "- ";
+    private const string Heading = "### ";
 
-    /// <summary>The text of a piece of HTML, shortened to whole sentences. Null if nothing is left.</summary>
-    public static string? From(string? html)
+    /// <summary>
+    /// A piece of HTML as Markdown with its paragraphs, lists and headings, shortened to whole sentences.
+    /// Null if nothing is left.
+    /// </summary>
+    public static string? ToMarkdown(string? html)
     {
-        var text = WebUtility.HtmlDecode(Tags().Replace(Inline().Replace(html ?? "", ""), " "));
-        text = Spaces().Replace(text, " ").Trim();
-        if (text.Length > MaxLength)
+        var result = new StringBuilder();
+        var last = "";
+        foreach (var (prefix, text) in Blocks(html ?? ""))
         {
-            var end = text.LastIndexOfAny(['.', '!', '?'], MaxLength - 1);
-            text = end > MaxLength / 3 ? text[..(end + 1)] : text[..(MaxLength - 1)].TrimEnd() + "…";
+            var gap = result.Length == 0 ? "" : prefix == Item && last == Item ? "\n" : "\n\n";
+            var room = MaxLength - result.Length - gap.Length - prefix.Length;
+            if (text.Length > room && result.Length > MaxLength / 3)
+                break;
+            result.Append(gap).Append(prefix).Append(Escape(Shorten(text, Math.Max(room, 1))));
+            last = prefix;
+            if (text.Length > room)
+                break;
         }
-        return text.Length == 0 ? null : text;
+        return result.Length == 0 ? null : result.ToString();
     }
 
     public static int? YearIn(string? date) =>
         Year().Match(date ?? "") is { Success: true } match ? int.Parse(match.Value) : null;
 
-    // These stand inside a sentence, all others separate words.
-    [GeneratedRegex("</?(a|b|em|i|span|strong|u)\\b[^>]*>", RegexOptions.IgnoreCase)]
-    private static partial Regex Inline();
+    private static IEnumerable<(string Prefix, string Text)> Blocks(string html)
+    {
+        var (prefix, start) = ("", 0);
+        foreach (var tag in BlockTags().Matches(html).Append(null))
+        {
+            var inner = AnyTag().Replace(html[start..(tag?.Index ?? html.Length)], "");
+            var text = Spaces().Replace(WebUtility.HtmlDecode(inner), " ").Trim();
+            if (text.Length > 0)
+            {
+                yield return (prefix, text);
+                prefix = "";
+            }
+            if (tag is null)
+                yield break;
+            start = tag.Index + tag.Length;
+            var name = tag.Groups["name"].Value.ToLowerInvariant();
+            if (name == "li" || name[0] == 'h' && name != "hr")
+                prefix = tag.Value[1] == '/' ? "" : name == "li" ? Item : Heading;
+        }
+    }
+
+    private static string Shorten(string text, int max)
+    {
+        if (text.Length <= max)
+            return text;
+        var end = text.LastIndexOfAny(['.', '!', '?'], max - 1);
+        return end > max / 3 ? text[..(end + 1)] : text[..(max - 1)].TrimEnd() + "…";
+    }
+
+    // The store meant these characters as they are, not as Markdown.
+    private static string Escape(string text) => LineStart().Replace(Special().Replace(text, @"\$0"), @"$1\$2");
+
+    [GeneratedRegex(@"</?(?<name>p|br|div|ul|ol|li|h[1-6]|hr|table|tr|td|th|blockquote|section|img|video)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex BlockTags();
 
     [GeneratedRegex("<[^>]*>")]
-    private static partial Regex Tags();
+    private static partial Regex AnyTag();
+
+    [GeneratedRegex(@"[\\`*_\[\]<~]|&(?=#?\w+;)")]
+    private static partial Regex Special();
+
+    [GeneratedRegex(@"^(\d*)([-+#>=.)])")]
+    private static partial Regex LineStart();
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();

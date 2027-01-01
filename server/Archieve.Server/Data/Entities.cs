@@ -65,7 +65,12 @@ public class Game
     /// <summary>When the cover was looked up online, so that a miss is not repeated at every start.</summary>
     public DateTime? CoverCheckedAt { get; set; }
 
+    /// <summary>Markdown, as it was found online.</summary>
     public string? Description { get; set; }
+
+    /// <summary>Markdown written by an admin. Shown instead of the one above.</summary>
+    public string? OwnDescription { get; set; }
+
     public string? Genre { get; set; }
     public string? Developer { get; set; }
     public int? Year { get; set; }

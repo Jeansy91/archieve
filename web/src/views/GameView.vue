@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import DescriptionEditor from "../DescriptionEditor.vue";
 import GamePicture from "../GamePicture.vue";
+import MarkdownText from "../MarkdownText.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
@@ -26,6 +28,9 @@ const listOf = (isNewest: boolean) => {
   return list?.length ? list : null;
 };
 
+const olderVersions = "Ältere Versionen";
+const showOlder = ref(false);
+
 const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
   const { edition, genre, year, developer, addedAt, size } = game.value;
@@ -35,7 +40,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     ["Erschienen", year],
     ["Entwickler", developer],
     ["Version", listOf(true)],
-    ["Ältere Versionen", listOf(false)],
+    [olderVersions, listOf(false)],
     ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
@@ -43,6 +48,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
   return all.filter((fact): fact is [string, string | number | GameVersion[]] => !!fact[1]);
 });
 
+const describing = ref(false);
 const editing = ref(false);
 const edition = ref("");
 function edit() {
@@ -93,10 +99,21 @@ onMounted(() =>
       </div>
       <div class="about">
         <div>
-          <p v-if="game.description" class="description">{{ game.description }}</p>
+          <DescriptionEditor
+            v-if="describing"
+            :game="game"
+            @saved="(saved) => ((game = saved), (describing = false))"
+            @cancel="describing = false"
+          />
+          <MarkdownText v-else-if="game.description" :text="game.description" />
           <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
           <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <div v-if="session.user?.isAdmin && !describing && !searching" class="actions">
+            <button class="quiet" @click="describing = true">
+              {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
+            </button>
+          </div>
           <div v-if="game.pictures.length > 1" class="shots">
             <div v-for="picture in game.pictures.slice(1)" :key="picture"><img :src="picture" alt="" loading="lazy" /></div>
           </div>
@@ -105,8 +122,14 @@ onMounted(() =>
           <img v-if="game.cover" :src="game.cover" alt="" />
           <dl class="facts">
             <div v-for="[name, value] in facts" :key="name">
-              <dt>{{ name }}</dt>
-              <dd v-if="Array.isArray(value)">
+              <dt v-if="name === olderVersions && Array.isArray(value)">
+                <button class="accordion" :aria-expanded="showOlder" @click="showOlder = !showOlder">
+                  {{ value.length === 1 ? "1 ältere Version" : `${value.length} ältere Versionen` }}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+                </button>
+              </dt>
+              <dt v-else>{{ name }}</dt>
+              <dd v-if="Array.isArray(value)" v-show="name !== olderVersions || showOlder">
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>

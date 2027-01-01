@@ -13,6 +13,7 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
     protected override void OnModelCreating(ModelBuilder model)
     {
         model.Entity<User>().HasIndex(u => u.NameKey).IsUnique();
+        model.Entity<User>().Property(u => u.DescriptionLanguage).HasDefaultValue("de");
         model.Entity<Session>().HasIndex(s => s.TokenHash).IsUnique();
         model.Entity<Invite>().HasIndex(i => i.TokenHash).IsUnique();
         model.Entity<Game>().HasIndex(g => g.Folder).IsUnique();

@@ -10,6 +10,10 @@ public class User
 
     public required string PasswordHash { get; set; }
     public bool IsAdmin { get; set; }
+
+    /// <summary>In which language descriptions are shown: "de" or "en".</summary>
+    public string DescriptionLanguage { get; set; } = "de";
+
     public DateTime CreatedAt { get; init; }
 
     public static string KeyFor(string name) => name.Trim().ToLowerInvariant();
@@ -87,11 +91,32 @@ public class Game
     /// <summary>When the cover was looked up online, so that a miss is not repeated at every start.</summary>
     public DateTime? CoverCheckedAt { get; set; }
 
-    /// <summary>Markdown, as it was found online.</summary>
+    /// <summary>German Markdown, as it was found online or written from what was found.</summary>
     public string? Description { get; set; }
 
-    /// <summary>Markdown written by an admin. Shown instead of the one above.</summary>
+    /// <summary>German Markdown written by an admin. Shown instead of the one above.</summary>
     public string? OwnDescription { get; set; }
+
+    /// <summary>The same as <see cref="Description"/> in English.</summary>
+    public string? DescriptionEn { get; set; }
+
+    /// <summary>The same as <see cref="OwnDescription"/> in English.</summary>
+    public string? OwnDescriptionEn { get; set; }
+
+    /// <summary>Which <see cref="Library.IDescriptionWriter"/> wrote the texts, or null for the cleaned texts of a store.</summary>
+    public string? DescriptionBy { get; set; }
+
+    /// <summary>Where the texts came from, for example "steam:400 wikipedia:de:Portal".</summary>
+    public string? DescriptionSources { get; set; }
+
+    /// <summary>When all sources were asked for texts in both languages.</summary>
+    public DateTime? TextsCheckedAt { get; set; }
+
+    /// <summary>When the writer was last done with the game, even if it wrote nothing.</summary>
+    public DateTime? WriterCheckedAt { get; set; }
+
+    /// <summary>An admin wants the writer to write the texts again.</summary>
+    public bool WritingRequested { get; set; }
 
     public string? Genre { get; set; }
     public string? Developer { get; set; }

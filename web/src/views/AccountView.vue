@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useAction } from "../lib/action";
-import { api } from "../lib/api";
+import { api, languageNames, type Language } from "../lib/api";
 import { session } from "../lib/session";
 
 const { busy, error, run } = useAction();
@@ -17,11 +17,44 @@ const submit = () => {
     saved.value = true;
   });
 };
+
+const language = useAction();
+const choose = (choice: Language) =>
+  language.run(async () => {
+    const user = session.user!;
+    const before = user.descriptionLanguage;
+    if (choice === before) return;
+    // The choice shows at once, and goes back if the server does not take it.
+    user.descriptionLanguage = choice;
+    try {
+      await api.setDescriptionLanguage(choice);
+    } catch (e) {
+      user.descriptionLanguage = before;
+      throw e;
+    }
+  });
 </script>
 
 <template>
   <main class="page">
     <h1>{{ session.user?.name }}</h1>
+    <section class="card">
+      <h2>Sprache der Beschreibungen</h2>
+      <p>Fehlt ein Text in deiner Sprache, siehst du den in der anderen.</p>
+      <div class="actions choice" role="group" aria-label="Sprache der Beschreibungen">
+        <button
+          v-for="(name, code) in languageNames"
+          :key="code"
+          class="quiet"
+          :aria-pressed="session.user?.descriptionLanguage === code"
+          :disabled="language.busy.value"
+          @click="choose(code)"
+        >
+          {{ name }}
+        </button>
+      </div>
+      <p v-if="language.error.value" class="error" role="alert">{{ language.error.value }}</p>
+    </section>
     <section class="card">
       <h2>Passwort ändern</h2>
       <p>Alle anderen Geräte werden dabei abgemeldet.</p>

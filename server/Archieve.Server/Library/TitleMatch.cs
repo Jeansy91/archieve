@@ -11,8 +11,29 @@ public static partial class TitleMatch
     public static string SearchTerm(string title) => Brackets().Replace(title, " ").Trim();
 
     /// <summary>
+    /// Whether both name the same game word for word, apart from editions at the end. Stricter than <see cref="Best"/>,
+    /// for where another game does more harm than none. "Remastered" and the like are other games.
+    /// </summary>
+    public static bool IsSame(string title, string name) =>
+        WithoutEdition(title) is var words && words != "" && words == WithoutEdition(name);
+
+    /// <summary>The title of the version that is meant: "Remastered" may stand in the edition, "Gold Edition" says nothing.</summary>
+    public static string Versioned(string title, string? edition) =>
+        edition is not null && Version().IsMatch(edition) ? $"{title} {edition}" : title;
+
+    private static string WithoutEdition(string title)
+    {
+        // Brackets such as "(Video Game)" say nothing, unless they name another version.
+        var words = Words(Brackets().Replace(title, m => Version().IsMatch(m.Value) ? m.Value : " "));
+        words = EditionOfVersion().Replace(words, "$1 ");
+        while (EditionAtEnd().Match(words) is { Success: true } match)
+            words = match.Groups[1].Value + " ";
+        return words;
+    }
+
+    /// <summary>
     /// Searches also return games that are only loosely similar. No cover is better than a wrong one,
-    /// so one title has to contain the other.
+    /// so one title has to contain the other. Their numbers must agree: "Doom" is not "Doom 3".
     /// </summary>
     public static T? Best<T>(string title, IReadOnlyCollection<T> results, Func<T, string> nameOf) where T : class
     {
@@ -21,9 +42,18 @@ public static partial class TitleMatch
             return null;
         var named = results.Select(r => (Result: r, Name: Words(nameOf(r)))).Where(r => r.Name.Length > 0).ToList();
         return named.FirstOrDefault(r => r.Name == wanted).Result
-            ?? named.Where(r => r.Name.Contains(wanted)).OrderBy(r => r.Name.Length).FirstOrDefault().Result
-            ?? named.Where(r => wanted.Contains(r.Name)).OrderByDescending(r => r.Name.Length).FirstOrDefault().Result;
+            ?? named.Where(r => r.Name.Contains(wanted) && Numbers(r.Name) == Numbers(wanted))
+                .OrderBy(r => r.Name.Length).FirstOrDefault().Result
+            ?? named.Where(r => wanted.Contains(r.Name) && Numbers(r.Name) == Numbers(wanted))
+                .OrderByDescending(r => r.Name.Length).FirstOrDefault().Result;
     }
+
+    // A lone "I" is more often a word than a number.
+    private static readonly string[] Roman =
+        ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
+
+    private static string Numbers(string words) =>
+        string.Join(' ', words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.All(char.IsDigit)));
 
     /// <summary>" the witcher 3 ": plain words between spaces, so that only whole words match.</summary>
     private static string Words(string text)
@@ -39,9 +69,23 @@ public static partial class TitleMatch
         }
         if (plain[^1] != ' ')
             plain.Append(' ');
-        return plain.Length == 1 ? "" : plain.ToString();
+        var words = plain.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => Array.IndexOf(Roman, w) is var i and >= 0 ? $"{i + 2}" : w).ToList();
+        return words.Count == 0 ? "" : $" {string.Join(' ', words)} ";
     }
 
     [GeneratedRegex(@"\([^)]*\)|\[[^\]]*\]")]
     private static partial Regex Brackets();
+
+    [GeneratedRegex(@"\b(remaster(ed)?|remake|hd|redux|reloaded)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Version();
+
+    // "Remastered Edition" is "Remastered".
+    [GeneratedRegex("( (?:remastered|remake|hd|redux|reloaded)) edition $")]
+    private static partial Regex EditionOfVersion();
+
+    // Something has to be left in front.
+    [GeneratedRegex("^( .*?[^ ]) (?:(?:(?:[0-9]+(?:th)? )?anniversary|gold|complete|definitive|deluxe|ultimate|enhanced|special|collectors"
+        + "|game of the year|goty|standard|legendary|premium) edition|goty|complete|gold) $")]
+    private static partial Regex EditionAtEnd();
 }

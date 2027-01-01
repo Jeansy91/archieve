@@ -80,7 +80,7 @@ Gothic II [Gold Edition] (2003)/
 Der Ordner hat Vorrang vor der Datenbank. Du kannst also alles von Hand ändern und danach die Ordner neu einlesen:
 
 - **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Vorhandene Bilder überschreibt Archieve nie. In `Screenshots` zählen die ersten zwölf Bilder nach Name.
-- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description`, in Markdown) und deiner Reihenfolge der Versionen. In `startfiles` kann stehen, welche Datei das Spiel startet, getrennt nach `windows`, `linux` und `mac`, zum Beispiel `<startfiles><windows>Bin/Game.exe</windows></startfiles>`. Der Pfad gilt ab dem Ordner des installierten Spiels. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
+- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description` auf Deutsch, `description_en` auf Englisch, beide in Markdown) und deiner Reihenfolge der Versionen. Änderst du eine Beschreibung darin, gilt sie als deine eigene und wird nie überschrieben. In `startfiles` kann stehen, welche Datei das Spiel startet, getrennt nach `windows`, `linux` und `mac`, zum Beispiel `<startfiles><windows>Bin/Game.exe</windows></startfiles>`. Der Pfad gilt ab dem Ordner des installierten Spiels. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
 
 Bei einem Spiel, das nur aus einer ZIP- oder 7z-Datei besteht, liegt alles daneben: `Portal.nfo`, `Portal.jpg`, `Portal-banner.jpg`, `Portal-logo.png`, `Portal-screenshot-01.jpg`.
 
@@ -123,17 +123,31 @@ SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüs
 ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
 ```
 
-Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten.
+Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten, auch an Wikidata und Wikipedia.
 
 ### Beschreibung und Bilder
 
-Archieve sucht Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Das läuft langsam im Hintergrund, etwa zwölf Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
+Archieve sucht Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Beschreibungen sammelt es auf Deutsch und Englisch aus allen Quellen: Steam, GOG und Wikipedia (gefunden über Wikidata). Gezeigt wird der aufgeräumte Text der ersten Quelle in dieser Reihenfolge. Das läuft langsam im Hintergrund, etwa zehn Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
+
+Jedes Konto hat eine Sprache für Beschreibungen, Deutsch oder Englisch. Fehlt ein Text in dieser Sprache, zeigt Archieve den anderen. Du wählst sie mit einem Klick auf deinen Namen.
 
 Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Markdown. Die gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Bilder in Markdown zeigt Archieve als Link.
 
+### Texte von einer KI schreiben lassen
+
+Auf Wunsch schreibt eine KI aus den gesammelten Texten eine Beschreibung auf Deutsch und Englisch, für alle Spiele im gleichen Aufbau. Ein Admin trägt dafür im Browser unter **KI** den Anbieter (Claude, OpenAI, Gemini oder „Andere“), den API-Schlüssel und das Modell ein. Einen kostenlosen Schlüssel für Gemini gibt es unter [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+
+Die KI bekommt nur Texte, die sicher zu deinem Spiel gehören: Name und Erscheinungsjahr müssen passen, sonst schreibt sie nichts. Solche Spiele listet die Seite „KI“ auf. Passt der gefundene Text doch, klicke beim Spiel auf **Von der KI neu schreiben**.
+
+An den Anbieter gehen der Titel, die Edition und die Texte von Steam, GOG und Wikipedia, sonst nichts. Das läuft im Hintergrund, ein Spiel nach dem anderen. Jeder Text wird in einem zweiten Schritt gegen die Quellen geprüft und nachgebessert. Das verdoppelt die Anfragen mindestens, und Fehler sind trotzdem möglich. Du kannst jede Beschreibung selbst bearbeiten, dein Text gilt dann und wird nie überschrieben. Ist das Limit beim Anbieter erreicht, etwa das Tageslimit eines kostenlosen Zugangs, macht Archieve Pause und später von selbst weiter.
+
+Der Schlüssel liegt nur in `/data/ai.json`, nicht in der Datenbank und damit nicht in den Sicherungen. Änderst du den Anbieter oder die Adresse, musst du ihn neu eingeben.
+
+Unter „Andere“ trägst du jeden Dienst ein, der die Schnittstelle von OpenAI versteht, auch ein eigenes [Ollama](https://ollama.com) mit der Adresse `http://<host>:11434/v1/`. Es braucht dafür einen Kontext von mindestens 16.000 Tokens, stelle also bei Ollama `OLLAMA_CONTEXT_LENGTH=16384` oder mehr ein. Ohne Grafikkarte dauert ein Spiel lange.
+
 ## Nutzer einladen
 
-Unter **Nutzer** erstellst du Einladungslinks für andere. Wer so dazukommt, ist kein Admin: Solche Konten sehen und laden alle Spiele, ändern können sie nur das eigene Passwort. Unter **Nutzer** kannst du jedes Konto zum Admin machen und ihm die Rechte wieder nehmen.
+Unter **Nutzer** erstellst du Einladungslinks für andere. Wer so dazukommt, ist kein Admin: Solche Konten sehen und laden alle Spiele, ändern können sie nur das eigene Passwort und die Sprache der Beschreibungen. Unter **Nutzer** kannst du jedes Konto zum Admin machen und ihm die Rechte wieder nehmen.
 
 Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
 

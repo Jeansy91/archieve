@@ -8,10 +8,10 @@ import MarkdownText from "../MarkdownText.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
+import { api, languageNames, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
 import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
-import { manages } from "../lib/session";
+import { manages, session } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
 
@@ -54,6 +54,44 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
 });
 
 const describing = ref(false);
+
+const sourceNames: Record<string, string> = { steam: "Steam", gog: "GOG", wikipedia: "Wikipedia" };
+const sources = computed(() => game.value?.descriptionSources?.split(" ").filter(Boolean) ?? []);
+
+/** Where the shown description comes from. */
+const origin = computed(() => {
+  if (!game.value?.description) return null;
+  const { descriptionLanguage: language, descriptionBy: model, hasOwnDescription } = game.value;
+  const other = language && language !== session.user?.descriptionLanguage ? `Nur auf ${languageNames[language]} vorhanden.` : "";
+  if (hasOwnDescription) return other ? { other } : null;
+
+  const names = [...new Set(sources.value.flatMap((s) => sourceNames[s.split(":")[0]!] ?? []))];
+  const list = new Intl.ListFormat("de-DE").format(names);
+  const text = model
+    ? `Geschrieben von einer KI (${model})${list && ` aus Texten von ${list}`}.`
+    : list && `${names.length === 1 ? "Quelle" : "Quellen"}: ${list}`;
+
+  // The article in the language of the text, if there is one.
+  const articles = sources.value.flatMap((s) => {
+    const found = /^wikipedia:(de|en):(.+)$/.exec(s);
+    return found ? [{ language: found[1], address: `https://${found[1]}.wikipedia.org/wiki/${encodeURIComponent(found[2]!)}` }] : [];
+  });
+  const article = (articles.find((a) => a.language === language) ?? articles[0])?.address;
+  return { other, text, wikipedia: names.includes("Wikipedia"), article };
+});
+
+const hasAi = ref(false);
+const queued = ref(false);
+const rewriting = useAction();
+const rewrite = () =>
+  rewriting.run(async () => {
+    await api.rewriteDescription(props.id);
+    queued.value = true;
+  });
+onMounted(() => {
+  // Without an answer the button just stays away.
+  if (manages.value) api.ai().then((ai) => (hasAi.value = !!ai.provider), () => {});
+});
 const editing = ref(false);
 const edition = ref("");
 function edit() {
@@ -109,10 +147,20 @@ onMounted(() =>
           <DescriptionEditor
             v-if="describing"
             :game="game"
-            @saved="(saved) => ((game = saved), (describing = false))"
-            @cancel="describing = false"
+            @changed="(saved) => (game = saved)"
+            @close="describing = false"
           />
-          <MarkdownText v-else-if="game.description" :text="game.description" />
+          <div v-else-if="game.description" class="description">
+            <MarkdownText :text="game.description" :lang="game.descriptionLanguage ?? undefined" />
+            <div v-if="origin" class="origin">
+              <p v-if="origin.other">{{ origin.other }}</p>
+              <p v-if="origin.text">{{ origin.text }}</p>
+              <p v-if="origin.wikipedia">
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">Wikipedia-Text unter CC BY-SA 4.0</a>
+                <template v-if="origin.article">, <a :href="origin.article" target="_blank" rel="noopener noreferrer">zum Artikel</a></template>
+              </p>
+            </div>
+          </div>
           <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
           <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
@@ -120,7 +168,12 @@ onMounted(() =>
             <button class="quiet" @click="describing = true">
               {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
             </button>
+            <button v-if="hasAi && sources.length" class="quiet" :disabled="queued || rewriting.busy.value" @click="rewrite">
+              Von der KI neu schreiben
+            </button>
           </div>
+          <p v-if="queued" role="status">Der neue Text wird im Hintergrund geschrieben.</p>
+          <p v-if="rewriting.error.value" class="error" role="alert">{{ rewriting.error.value }}</p>
           <div v-if="game.pictures.length > 1" class="shots">
             <div v-for="picture in game.pictures.slice(1)" :key="picture"><img :src="picture" alt="" loading="lazy" /></div>
           </div>

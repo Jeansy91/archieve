@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
@@ -14,6 +15,7 @@ public class GameNfo
 {
     private const long MaxBytes = 1_000_000;
     private const string Root = "game";
+    private const string HashName = "hash";
 
     private readonly XDocument _document;
 
@@ -66,12 +68,17 @@ public class GameNfo
             if (source != "")
                 game.DetailsCheckedAt ??= now;
         }
-        if (Value("description") is { } description)
+        (game.Description, game.OwnDescription) = Description(
+            "description", "founddescription", game.Description, game.OwnDescription, isOwnIfUnknown: game.DetailsSource is null);
+        // Only Archieve writes this element, always with a hash. Without one somebody added it by hand.
+        (game.DescriptionEn, game.OwnDescriptionEn) = Description(
+            "description_en", "founddescription_en", game.DescriptionEn, game.OwnDescriptionEn, isOwnIfUnknown: true);
+        if (Line("descriptionby", 200) is { } by)
+            game.DescriptionBy = NullIfEmpty(by);
+        if (Line("descriptionsources", 2000) is { } sources)
         {
-            var found = Value("founddescription");
-            var isOwn = found is not null ? found != description : game.DetailsSource is null;
-            game.Description = NullIfEmpty(found ?? (isOwn ? "" : description));
-            game.OwnDescription = isOwn ? NullIfEmpty(description) : null;
+            game.DescriptionSources = NullIfEmpty(sources);
+            game.TextsCheckedAt ??= now;
         }
         if (_document.Root!.Element("versions") is { } versions)
         {
@@ -94,12 +101,14 @@ public class GameNfo
         Set("year", game.Year?.ToString(CultureInfo.InvariantCulture));
         Set("genre", game.Genre);
         Set("developer", game.Developer);
-        Set("description", game.OwnDescription ?? game.Description);
-        // Only there to bring it back.
-        if (game.OwnDescription is not null && game.Description is not null)
-            Set("founddescription", game.Description);
-        else
-            _document.Root!.Element("founddescription")?.Remove();
+        SetDescription("description", "founddescription", game.Description, game.OwnDescription);
+        SetDescription("description_en", "founddescription_en", game.DescriptionEn, game.OwnDescriptionEn);
+        // Also known while a source is missing, so that the written texts are not taken for old ones.
+        if (game.TextsCheckedAt is not null || game.DescriptionBy is not null)
+            Set("descriptionby", game.DescriptionBy);
+        // Its presence says that the texts need not be looked up again.
+        if (game.TextsCheckedAt is not null)
+            Set("descriptionsources", game.DescriptionSources);
         Set("versions", null).Add(game.VersionOrder?.Select(v => new XElement("version", Clean(v))));
         var start = Child(_document.Root!, "startfiles");
         Set(start, "windows", game.StartFileWindows);
@@ -116,6 +125,40 @@ public class GameNfo
             _document.Save(writer);
         return content.ToArray();
     }
+
+    // A text somebody edited counts as an own one. The hash of the found text tells whether somebody did.
+    private (string? Found, string? Own) Description(
+        string name, string foundName, string? knownFound, string? knownOwn, bool isOwnIfUnknown)
+    {
+        if (Value(name) is not { } text)
+            return (knownFound, knownOwn);
+        if (Value(foundName) is { } found)
+            return (NullIfEmpty(found), found != text ? NullIfEmpty(text) : null);
+
+        var isOwn = _document.Root!.Element(name)!.Attribute(HashName)?.Value is { } hash ? hash != Hash(text)
+            : knownOwn is not null && Normalize(knownOwn) == text ? true
+            : knownFound is not null ? Normalize(knownFound) != text
+            : isOwnIfUnknown;
+        if (!isOwn)
+            return (NullIfEmpty(text), null);
+        return text == "" ? (null, null) : (knownFound, text);
+    }
+
+    private void SetDescription(string name, string foundName, string? found, string? own)
+    {
+        Set(name, own ?? found).SetAttributeValue(HashName, own is null ? Hash(found ?? "") : null);
+        // Only there to bring it back. Empty, it says that the text above is an own one.
+        if (own is null)
+            _document.Root!.Element(foundName)?.Remove();
+        else
+            Set(foundName, found);
+    }
+
+    // As the text reads after it was written to the file and read again.
+    private static string Normalize(string text) => Clean(text).ReplaceLineEndings("\n").Trim();
+
+    private static string Hash(string text) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Normalize(text))))[..12];
 
     private static XElement Child(XElement parent, string name)
     {

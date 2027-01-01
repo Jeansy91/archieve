@@ -9,16 +9,20 @@ namespace Archieve.Server.Api;
 public record Credentials(string? Name, string? Password);
 public record RegisterRequest(string? Token, string? Name, string? Password);
 public record PasswordChange(string? Current, string? New);
-public record UserInfo(Guid Id, string Name, bool IsAdmin, DateTime CreatedAt)
+public record UserInfo(Guid Id, string Name, bool IsAdmin, DateTime CreatedAt, string DescriptionLanguage)
 {
-    public static UserInfo From(User u) => new(u.Id, u.Name, u.IsAdmin, u.CreatedAt);
+    public static UserInfo From(User u) => new(u.Id, u.Name, u.IsAdmin, u.CreatedAt, u.DescriptionLanguage);
 }
+/// <param name="Language">"de" or "en".</param>
+public record LanguageChange(string? Language);
 public record Status(bool SetupRequired, UserInfo? User);
 
 /// <summary>First-run setup, sign-in, registration by invite and the user's own account.</summary>
 public static class AccountEndpoints
 {
     public const string RateLimit = "credentials";
+
+    public static readonly string[] Languages = ["de", "en"];
 
     // Verified against when the name is unknown, so that response times do not reveal which names exist.
     private static readonly string DummyHash = new PasswordHasher<User>().HashPassword(null!, Tokens.Create());
@@ -31,6 +35,16 @@ public static class AccountEndpoints
         api.MapPost("/register", Register).RequireRateLimiting(RateLimit);
         api.MapPost("/logout", Logout).RequireAuthorization();
         api.MapPut("/account/password", ChangePassword).RequireAuthorization().RequireRateLimiting(RateLimit);
+        api.MapPut("/account/description-language", ChangeLanguage).RequireAuthorization();
+    }
+
+    private static async Task<IResult> ChangeLanguage(LanguageChange body, ClaimsPrincipal principal, ArchieveDb db)
+    {
+        if (body.Language is null || !Languages.Contains(body.Language))
+            return Problems.Invalid("Als Sprache der Beschreibungen gibt es Deutsch (de) und Englisch (en).");
+        var id = SessionAuth.UserId(principal);
+        await db.Users.Where(u => u.Id == id).ExecuteUpdateAsync(s => s.SetProperty(u => u.DescriptionLanguage, body.Language));
+        return Results.NoContent();
     }
 
     private static async Task<Status> GetStatus(ClaimsPrincipal principal, ArchieveDb db)

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Archieve.Server.Api;
+using Archieve.Server.Library;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -117,6 +118,20 @@ public class CoverTests
         await ScanAsync(admin);
         Assert.Equal(requests, web.Requests);
     }
+
+    [Theory]
+    [InlineData("Empire Earth", "Empire Earth 3", null)]
+    [InlineData("Empire Earth 3", "Empire Earth", null)]
+    [InlineData("Empire Earth", "Empire Earth III", null)]
+    [InlineData("Empire Earth", "Empire Earth Gold", "Empire Earth Gold")]
+    [InlineData("Age of Wonders III", "Age of Wonders 3", "Age of Wonders 3")]
+    [InlineData("Age of Wonders 3", "Age of Wonders III: Deluxe", "Age of Wonders III: Deluxe")]
+    [InlineData("Final Fantasy XX", "Final Fantasy 20", "Final Fantasy 20")]
+    [InlineData("Anno 1404", "Anno 1404: Venedig", "Anno 1404: Venedig")]
+    // A lone "I" is a word.
+    [InlineData("I Am Alive", "1 Am Alive", null)]
+    public void Numbers_in_titles_must_agree(string title, string result, string? expected) =>
+        Assert.Equal(expected, TitleMatch.Best(title, [result], r => r));
 
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "Schlüssel")]

@@ -3819,6 +3819,10 @@ h1:focus:not(:focus-visible) {
   flex: none;
   margin-block: 0.75rem;
 }
+/* No hits: the note moves up to the search field. */
+.inst > ul:empty {
+  flex: none;
+}
 .inst > .status-note.error {
   --side: 0.9rem;
   max-height: 40dvh;

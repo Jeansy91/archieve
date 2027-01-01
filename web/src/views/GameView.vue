@@ -33,12 +33,13 @@ const showOlder = ref(false);
 
 const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
-  const { edition, genre, year, developer, addedAt, size } = game.value;
+  const { edition, genre, year, developer, addedAt, size, isGog } = game.value;
   const all: [string, string | number | GameVersion[] | null][] = [
     ["Edition", edition],
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
+    ["Herkunft", isGog ? "GOG" : ""],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
     ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],

@@ -4,15 +4,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Library;
 
-public record GamesFolder(string Path);
-
 /// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
 /// <param name="Cover">A picture the admin put into the game's folder or next to its archive.</param>
 public record FoundGame(string Name, long Size, FileInfo? Cover);
 
 public record ScanResult(int Added, int Missing, int Total);
 
-/// <summary>Brings the database in line with the games folder.</summary>
+/// <summary>Brings the database in line with the games folders.</summary>
 public partial class LibraryScanner(
     GamesFolder folder, PictureStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
     ILogger<LibraryScanner> logger)
@@ -40,7 +38,7 @@ public partial class LibraryScanner(
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     /// <summary>Returns null if a scan is already running.</summary>
-    /// <exception cref="IOException">The games folder cannot be read. Nothing was changed.</exception>
+    /// <exception cref="IOException">A games folder cannot be read. Nothing was changed.</exception>
     /// <exception cref="UnauthorizedAccessException">See above.</exception>
     public async Task<ScanResult?> ScanAsync()
     {
@@ -49,7 +47,7 @@ public partial class LibraryScanner(
         try
         {
             // Measuring many large folders takes a while, so it happens before the database is touched.
-            var result = await SaveAsync(await Task.Run(ReadFolder));
+            var result = await SaveAsync(await Task.Run(ReadFolders));
             fetcher.Start();
             return result;
         }
@@ -59,10 +57,19 @@ public partial class LibraryScanner(
         }
     }
 
-    /// <summary>The games by the name of their folder or archive.</summary>
-    private Dictionary<string, FoundGame> ReadFolder()
+    /// <summary>The games by their key, see <see cref="GamesFolder"/>.</summary>
+    private Dictionary<string, FoundGame> ReadFolders()
     {
-        var root = new DirectoryInfo(folder.Path);
+        var found = ReadFolder(folder.Path);
+        if (Directory.Exists(folder.Gog))
+            foreach (var (name, game) in ReadFolder(folder.Gog))
+                found.Add(GamesFolder.GogKey(name), game);
+        return found;
+    }
+
+    private static Dictionary<string, FoundGame> ReadFolder(string path)
+    {
+        var root = new DirectoryInfo(path);
         var found = root.EnumerateDirectories()
             .Where(d => !IsHidden(d.Name) && !SystemFolders.Contains(d.Name))
             .ToDictionary(d => d.Name, d => new FoundGame(
@@ -94,6 +101,9 @@ public partial class LibraryScanner(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
         var known = await db.Games.ToDictionaryAsync(g => g.Folder);
+        // Without this, a drive that is not connected would hide all its games. Nobody has to have such a folder.
+        if (folder.Gog is not null && !Directory.Exists(folder.Gog) && known.Values.Any(g => !g.IsMissing && GamesFolder.IsGog(g.Folder)))
+            throw new DirectoryNotFoundException(folder.Gog);
         var now = time.GetUtcNow().UtcDateTime;
         int added = 0, missing = 0;
 

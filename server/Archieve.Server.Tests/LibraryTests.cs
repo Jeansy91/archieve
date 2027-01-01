@@ -217,6 +217,38 @@ public class LibraryTests
     }
 
     [Fact]
+    public async Task Games_from_gog_have_their_own_folder()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Anno 1404");
+        // The same name in both folders is two games.
+        Directory.CreateDirectory(Path.Combine(server.GogGames, "Anno 1404"));
+        File.WriteAllBytes(Path.Combine(server.GogGames, "Anno 1404", "v2.0.7z"), new byte[30]);
+        File.WriteAllBytes(Path.Combine(server.GogGames, "Gothic (2001).zip"), new byte[40]);
+        Assert.Equal(new ScanResult(3, 0, 3), await ScanAsync(admin));
+        Assert.Equal(new ScanResult(0, 0, 3), await ScanAsync(admin));
+
+        foreach (var (size, isGog, package) in new[] { (10L, false, null), (30L, true, "v2.0.7z"), (40L, true, "Gothic (2001).zip") })
+        {
+            var id = (await GamesAsync(admin)).Single(g => g.Size == size).Id;
+            Assert.Equal(isGog, (await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!.IsGog);
+            if (package is null)
+                continue;
+            var versions = await admin.GetFromJsonAsync<GameContent>($"/api/games/{id}/versions", Ct);
+            Assert.Equal(package, Assert.Single(versions!.Packages).Name);
+            var name = Uri.EscapeDataString(package);
+            Assert.Equal(size, (await admin.GetByteArrayAsync($"/api/games/{id}/file?package={name}&path={name}", Ct)).Length);
+        }
+
+        // A drive that is not connected must not hide anything.
+        Directory.Move(server.GogGames, server.GogGames + "-weg");
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync("/api/library/scan", null, Ct)).StatusCode);
+        Assert.Equal(3, (await GamesAsync(admin)).Count);
+        Directory.Move(server.GogGames + "-weg", server.GogGames);
+    }
+
+    [Fact]
     public async Task Strangers_do_not_see_the_games()
     {
         await using var server = new TestServer();

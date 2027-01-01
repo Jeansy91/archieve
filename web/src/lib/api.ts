@@ -54,6 +54,8 @@ export interface GamePage extends Omit<Game, "picture"> {
   developer: string | null;
   /** Addresses. The first one is the large picture. */
   pictures: string[];
+  /** It lies in the folder for games from GOG. */
+  isGog: boolean;
   /** Nobody has looked up the details yet. */
   detailsPending: boolean;
 }

@@ -24,11 +24,14 @@ Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `
 
 ```
 ARCHIEVE_GAMES_PATH=/mnt/user/spiele
+ARCHIEVE_GAMES_GOG_PATH=/mnt/user/spiele-gog
 ```
+
+Der zweite Ordner ist für Installer von GOG, ohne Angabe heißt er `games-gog`. Auch dort bekommt jedes Spiel einen eigenen Unterordner. Brauchst du ihn nicht, lass ihn leer. Archieve zeigt diese Spiele schon an, installieren kann es sie noch nicht.
 
 Unterordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve, etwa `_Redistributables`.
 
-Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
+Archieve liest die Ordner nur und ändert nichts darin. Der Nutzer 1654 muss sie lesen dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
 
 ### Versionen und Updates
 

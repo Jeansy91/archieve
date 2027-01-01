@@ -19,13 +19,13 @@ public class GameFiles(GamesFolder folder)
     public static IEnumerable<FileInfo> LooseFiles(DirectoryInfo root) =>
         root.EnumerateFiles("*", Everything).Where(f => !GamePackages.IsExtra(PathIn(root, f).Split('/')[0]));
 
-    /// <param name="game">Name of the game's folder or archive.</param>
+    /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
     /// <param name="package">See <see cref="GamePackage.Name"/>.</param>
     /// <returns>Null if the game has no such package.</returns>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
     public List<GameFile>? List(string game, string package)
     {
-        var path = Path.Combine(folder.Path, game);
+        var path = folder.PathOf(game);
         if (!File.Exists(path) && !Directory.Exists(path))
             throw new DirectoryNotFoundException(path);
         if (Locate(game, package) is not { } found)
@@ -49,9 +49,9 @@ public class GameFiles(GamesFolder folder)
 
     private FileSystemInfo? Locate(string game, string package)
     {
-        var path = Path.Combine(folder.Path, game);
+        var path = folder.PathOf(game);
         if (new FileInfo(path) is { Exists: true } archive)
-            return package == game ? archive : null;
+            return package == archive.Name ? archive : null;
         var root = new DirectoryInfo(path);
         if (package == "")
             return root;

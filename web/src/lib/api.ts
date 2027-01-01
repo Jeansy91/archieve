@@ -167,7 +167,7 @@ async function library(): Promise<Library> {
 
 async function page(method: string, path: string, body?: unknown): Promise<GamePage> {
   const game = await request<GamePage>(method, path, body);
-  return { ...game, cover: pictureOrNull(game.cover), pictures: game.pictures.map(fileAddress) };
+  return { ...game, cover: pictureOrNull(game.cover), logo: pictureOrNull(game.logo), pictures: game.pictures.map(fileAddress) };
 }
 
 export const api = {

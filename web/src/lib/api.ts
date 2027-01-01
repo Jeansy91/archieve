@@ -165,6 +165,14 @@ export interface MatchChange {
 
 export type AiProvider = "claude" | "openai" | "gemini" | "other";
 
+/** How far a requested new text is. */
+export interface WritingStatus {
+  state: "idle" | "writing" | "paused" | "failed";
+  /** German, shown as it is. */
+  problem: string | null;
+  pausedUntil: string | null;
+}
+
 export interface AiSettings {
   /** Null if no AI writes. */
   provider: AiProvider | null;
@@ -453,6 +461,7 @@ export const api = {
     page("PUT", `/games/${id}/description`, { description, language }),
   /** The new text is written in the background. */
   rewriteDescription: (id: string) => request<void>("POST", `/games/${id}/description/rewrite`),
+  rewriteStatus: (id: string) => request<WritingStatus>("GET", `/games/${id}/description/rewrite`),
   setDescriptionLanguage: (language: Language) =>
     request<void>("PUT", "/account/description-language", { language }),
   ai: () => request<AiSettings>("GET", "/ai"),

@@ -343,7 +343,7 @@ public partial class DetailsFetcher(
                 await ForgetTryAsync(job.Id, ct);
             return;
         }
-        schedule.Succeeded(revision);
+        schedule.Succeeded(job.Id, revision);
 
         await _lock.WaitAsync(ct);
         try

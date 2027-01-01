@@ -31,7 +31,9 @@ async function toggle() {
   if (open.value) return;
   await nextTick();
   update();
-  if (root.value!.getBoundingClientRect().top < 0) root.value!.scrollIntoView({ block: "nearest" });
+  // The top bar covers the upper edge of the window.
+  const edge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar")) || 0;
+  if (root.value!.getBoundingClientRect().top < edge) root.value!.scrollIntoView({ block: "nearest" });
 }
 
 /** A link that got the focus from the keyboard must not stay in the hidden part. */

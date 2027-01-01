@@ -50,6 +50,15 @@ public class Game
     /// <summary>The versions as an admin sorted them, newest first. Null: Archieve sorts.</summary>
     public List<string>? VersionOrder { get; set; }
 
+    /// <summary>The file that starts the game on Windows, relative with "/". Null: none chosen.</summary>
+    public string? StartFileWindows { get; set; }
+
+    /// <summary>The same for Linux.</summary>
+    public string? StartFileLinux { get; set; }
+
+    /// <summary>The same for macOS.</summary>
+    public string? StartFileMac { get; set; }
+
     public long Size { get; set; }
 
     /// <summary>A scan found files from GOG, see <see cref="Library.GogCheck"/>.</summary>

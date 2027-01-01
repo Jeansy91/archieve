@@ -78,6 +78,12 @@ public class GameNfo
             var order = versions.Elements("version").Select(v => v.Value.Trim()).Where(v => v != "").ToList();
             game.VersionOrder = order.Count > 0 ? order : null;
         }
+        if (_document.Root!.Element("startfiles") is { } start)
+        {
+            game.StartFileWindows = StartFile(start, "windows", game.StartFileWindows);
+            game.StartFileLinux = StartFile(start, "linux", game.StartFileLinux);
+            game.StartFileMac = StartFile(start, "mac", game.StartFileMac);
+        }
     }
 
     public byte[] With(Game game)
@@ -95,6 +101,10 @@ public class GameNfo
         else
             _document.Root!.Element("founddescription")?.Remove();
         Set("versions", null).Add(game.VersionOrder?.Select(v => new XElement("version", Clean(v))));
+        var start = Child(_document.Root!, "startfiles");
+        Set(start, "windows", game.StartFileWindows);
+        Set(start, "linux", game.StartFileLinux);
+        Set(start, "mac", game.StartFileMac);
         Set("source", game.DetailsSource);
         Set("added", game.AddedAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
 
@@ -107,11 +117,19 @@ public class GameNfo
         return content.ToArray();
     }
 
-    private XElement Set(string name, string? value)
+    private static XElement Child(XElement parent, string name)
     {
-        var element = _document.Root!.Element(name);
+        var element = parent.Element(name);
         if (element is null)
-            _document.Root.Add(element = new XElement(name));
+            parent.Add(element = new XElement(name));
+        return element;
+    }
+
+    private XElement Set(string name, string? value) => Set(_document.Root!, name, value);
+
+    private static XElement Set(XElement parent, string name, string? value)
+    {
+        var element = Child(parent, name);
         element.RemoveNodes();
         if (!string.IsNullOrEmpty(value))
             element.Value = Clean(value);
@@ -129,6 +147,10 @@ public class GameNfo
         var line = Value(name) is { } value ? string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) : null;
         return line?.Length > max ? line[..max] : line;
     }
+
+    // A path that is not allowed says nothing, like a missing element.
+    private static string? StartFile(XElement parent, string system, string? known) =>
+        parent.Element(system) is { } element && GameFiles.TryStartFile(element.Value, out var path) ? path : known;
 
     private static string? NullIfEmpty(string value) => value == "" ? null : value;
 }

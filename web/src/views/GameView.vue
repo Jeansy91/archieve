@@ -12,7 +12,9 @@ import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, ApiError, languageNames, type GamePage, type GameVersion, type GameVersions, type WritingStatus } from "../lib/api";
+import {
+  api, ApiError, languageNames, type GamePage, type GameVersion, type GameVersions, type MatchLink, type WritingStatus,
+} from "../lib/api";
 import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
 import { manages, session } from "../lib/session";
@@ -56,23 +58,22 @@ const install = computed(() => {
 });
 
 const matchRow = "Zuordnung";
+const picturesRow = "Bilder";
 const shops: Record<string, string> = { steam: "Steam", gog: "GOG", wikidata: "Wikipedia" };
-/** Where the entry of the game is, if it has one with a page. */
-const shop = computed(() => {
-  const { source, address, name } = game.value?.match ?? {};
-  return address ? (shops[source?.split(":")[0] ?? ""] ?? name ?? "Eintrag") : null;
-});
+const shopOf = (entry: MatchLink) => shops[entry.source.split(":")[0]!] ?? entry.name ?? "Eintrag";
 
 const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
-  const { edition, genre, year, developer, addedAt, size, isGog } = game.value;
+  const { edition, genre, year, developer, addedAt, size, isGog, match } = game.value;
   const all: [string, string | number | GameVersion[] | null][] = [
     ["Edition", edition],
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
     ["Herkunft", isGog ? "GOG" : ""],
-    [matchRow, shop.value],
+    // The links themselves come from the game, the number only decides whether the row shows.
+    [matchRow, match.texts.length],
+    [picturesRow, match.pictures.length],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
     [installRow, install.value],
@@ -258,7 +259,7 @@ onMounted(() =>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
-          <MatchPicker v-if="matching" :id="id" :title="game.title" @saved="matched" @cancel="closeMatch" />
+          <MatchPicker v-if="matching" :id="id" :title="game.title" show-folder @saved="matched" @cancel="closeMatch" />
           <StartEntries v-if="starting" :id="id" :game="game" :versions="versions ?? []" @saved="(page) => (game = page)" @close="closeStarts" />
           <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching && !starting" class="doubt">
             <p class="problem">Archieve ist nicht sicher, ob das das richtige Spiel ist.</p>
@@ -334,16 +335,20 @@ onMounted(() =>
                 </button>
               </dt>
               <dt v-else>{{ name }}</dt>
-              <dd v-if="Array.isArray(value)" v-show="name !== olderVersions || showOlder">
+              <dd v-if="name === matchRow || name === picturesRow">
+                <template v-for="(entry, i) in name === matchRow ? game.match.texts : game.match.pictures" :key="entry.source">
+                  <template v-if="i">, </template>
+                  <a v-if="entry.address" :href="entry.address" :title="entry.name ?? undefined" target="_blank" rel="noopener noreferrer">{{ shopOf(entry) }}</a>
+                  <span v-else :title="entry.name ?? undefined">{{ shopOf(entry) }}</span>
+                </template>
+              </dd>
+              <dd v-else-if="Array.isArray(value)" v-show="name !== olderVersions || showOlder">
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>
               </dd>
               <dd v-else-if="name === installRow && forWindows">
                 <RouterLink to="/windows-client">{{ value }}</RouterLink>
-              </dd>
-              <dd v-else-if="name === matchRow">
-                <a :href="game.match.address!" :title="game.match.name ?? undefined" target="_blank" rel="noopener noreferrer">{{ value }}</a>
               </dd>
               <dd v-else>{{ value }}</dd>
             </div>

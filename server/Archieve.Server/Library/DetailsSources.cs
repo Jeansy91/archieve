@@ -24,14 +24,17 @@ public interface IDetailsSource
     /// which only adds texts.
     /// </summary>
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
-    Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, bool withPictures, CancellationToken ct);
+    Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, CancellationToken ct);
+
+    /// <summary>The pictures for the game's page, if the entry is one of this shop. The first one is the large one.</summary>
+    /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
+    Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, CancellationToken ct);
 }
 
-/// <param name="Pictures">The first one is the large picture of the game's page.</param>
 /// <param name="Former">The German description as Archieve made it before, to recognise texts that nobody edited.</param>
 /// <param name="Names">What the shop calls the game, in German and English.</param>
 public record GameDetails(
-    string Source, string? Genre, string? Developer, int? Year, List<byte[]> Pictures, List<SourceText> Texts,
+    string Source, string? Genre, string? Developer, int? Year, List<SourceText> Texts,
     string? Former = null, List<string>? Names = null);
 
 /// <summary>The page of a game at Steam, in one language.</summary>
@@ -64,18 +67,27 @@ public partial class SteamStore : IDetailsSource
 
     public Task<byte[]?> PictureAsync(string address, CancellationToken ct) => http.GetPictureAsync(address, "steamstatic.com", ct);
 
-    public async Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, bool withPictures, CancellationToken ct)
+    public async Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, CancellationToken ct)
     {
+        // The page is kept for the screenshots, which are looked up after the details.
         if (new Entry(game.Title, entry.Source, null).SteamId is { } own)
-            return await DetailsAsync(own, entry.Page, withPictures, ct);
+            return (entry.Page ??= await PageAsync(own, "german", ct)) is { } page ? await DetailsAsync(own, page, ct) : null;
         if (entry.Source == "")
             return null;
         var apps = (await SearchAsync(game.Title, ct)).Where(a => GameEvidence.FitsTo(entry, game, null, [a.Name], []));
         foreach (var app in apps.Take(2))
-            if (await DetailsAsync(app.Id, null, false, ct) is { } found
+            if (await DetailsAsync(app.Id, null, ct) is { } found
                 && GameEvidence.FitsTo(entry, game, null, found.Names ?? [], found.Year is { } year ? [year] : []))
                 return found;
         return null;
+    }
+
+    public async Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, CancellationToken ct)
+    {
+        if (StoreText.IdIn(entry.Source, "steam") is not { } app)
+            return [];
+        var shots = (entry.Page ??= await PageAsync(app, "german", ct))?.Screenshots ?? [];
+        return await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Full : s.Thumbnail), "steamstatic.com", ct);
     }
 
     public async Task<SteamPage?> PageAsync(long id, string language, CancellationToken ct)
@@ -86,23 +98,20 @@ public partial class SteamStore : IDetailsSource
         return answer?.Values.FirstOrDefault()?.Data;
     }
 
+    /// <summary>The details of a game at Steam, in both languages. Null if there is no such game.</summary>
     /// <param name="german">The German page, if it was just loaded.</param>
-    public async Task<GameDetails?> DetailsAsync(long id, SteamPage? german, bool withPictures, CancellationToken ct)
+    public async Task<GameDetails?> DetailsAsync(long id, SteamPage? german, CancellationToken ct)
     {
         if ((german ?? await PageAsync(id, "german", ct)) is not { } data)
             return null;
         var english = await PageAsync(id, "english", ct);
 
         var source = $"steam:{id}";
-        var shots = data.Screenshots ?? [];
         return new GameDetails(
             source,
             data.Genres?.FirstOrDefault()?.Description,
             data.Developers?.FirstOrDefault(),
             StoreText.YearIn(data.ReleaseDate?.Date),
-            withPictures
-                ? await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Full : s.Thumbnail), "steamstatic.com", ct)
-                : [],
             StoreText.Texts(source, (data.ShortDescription, data.About), (english?.ShortDescription, english?.About)),
             StoreText.Former(data.ShortDescription),
             [.. new[] { data.Name, english?.Name }.OfType<string>()]);
@@ -113,7 +122,7 @@ public partial class GogCatalog : IDetailsSource
 {
     public Task<byte[]?> PictureAsync(string address, CancellationToken ct) => http.GetPictureAsync(address, "gog-statics.com", ct);
 
-    public async Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, bool withPictures, CancellationToken ct)
+    public async Task<GameDetails?> FindDetailsAsync(Game game, Candidate entry, CancellationToken ct)
     {
         if (new Entry(game.Title, entry.Source, null).GogId is { } own)
         {
@@ -121,13 +130,13 @@ public partial class GogCatalog : IDetailsSource
             var known = entry.Product is { Genre: not null } product
                 ? product
                 : (await ProductsAsync(entry.Names.FirstOrDefault() ?? game.Title, ct)).FirstOrDefault(p => p.Id == own);
-            return await DetailsAsync(own, known, withPictures, ct);
+            return await DetailsAsync(own, known, ct);
         }
         if (entry.Source == "")
             return null;
         var products = (await ProductsAsync(game.Title, ct)).Where(p => GameEvidence.FitsTo(entry, game, null, [p.Title], []));
         foreach (var candidate in products.Take(2))
-            if (await DetailsAsync(candidate.Id, candidate, false, ct) is { } found
+            if (await DetailsAsync(candidate.Id, candidate, ct) is { } found
                 && GameEvidence.FitsTo(entry, game, null, found.Names ?? [], found.Year is { } year ? [year] : []))
                 return found;
         return null;
@@ -148,28 +157,21 @@ public partial class GogCatalog : IDetailsSource
             ? new GogProduct(id, title, page.Slug, null, null, null, page.ReleaseDate)
             : null;
 
+    /// <summary>The details of a game at GOG, null if there is no such game.</summary>
     /// <param name="product">From the search, which alone knows genre and developer.</param>
-    public async Task<GameDetails?> DetailsAsync(string id, GogProduct? product, bool withPictures, CancellationToken ct)
+    public async Task<GameDetails?> DetailsAsync(string id, GogProduct? product, CancellationToken ct)
     {
-        var page = await PageAsync(id, "description,screenshots", "de-DE", ct);
+        var page = await PageAsync(id, "description", "de-DE", ct);
         var english = await PageAsync(id, "description", "en-US", ct);
         if (page is null && english is null)
             return null;
 
-        // "ggvgl_2x" is the largest format that GOG lists, "ggvgm_2x" the one below. Addresses come without "https:".
-        var shots = (page?.Screenshots ?? []).Select((s, i) =>
-            (s.Images?.FirstOrDefault(f => f.Format == (i == 0 ? "ggvgl_2x" : "ggvgm_2x")) ?? s.Images?.LastOrDefault())?.Address);
         var source = $"gog:{id}";
         return new GameDetails(
             source,
             product?.Genre,
             product?.Developer,
             StoreText.YearIn(product?.ReleaseDate ?? page?.ReleaseDate ?? english?.ReleaseDate),
-            withPictures
-                ? await http.GetPicturesAsync(
-                    shots.OfType<string>().Select(a => a.StartsWith("//", StringComparison.Ordinal) ? "https:" + a : a),
-                    "gog-statics.com", ct)
-                : [],
             StoreText.Texts(source, Long(page), Long(english)),
             StoreText.Former(page?.Description?.Lead) ?? StoreText.Former(page?.Description?.Full),
             [.. new[] { product?.Title, page?.Title, english?.Title }.OfType<string>()]);
@@ -177,6 +179,19 @@ public partial class GogCatalog : IDetailsSource
         // The lead is a shortened copy of the full text.
         static (string?, string?) Long(PageAnswer? page) =>
             (null, string.IsNullOrWhiteSpace(page?.Description?.Full) ? page?.Description?.Lead : page.Description.Full);
+    }
+
+    public async Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, CancellationToken ct)
+    {
+        if (StoreText.IdIn(entry.Source, "gog") is not { } id)
+            return [];
+        var page = await PageAsync($"{id}", "screenshots", "de-DE", ct);
+        // "ggvgl_2x" is the largest format that GOG lists, "ggvgm_2x" the one below. Addresses come without "https:".
+        var shots = (page?.Screenshots ?? []).Select((s, i) =>
+            (s.Images?.FirstOrDefault(f => f.Format == (i == 0 ? "ggvgl_2x" : "ggvgm_2x")) ?? s.Images?.LastOrDefault())?.Address);
+        return await http.GetPicturesAsync(
+            shots.OfType<string>().Select(a => a.StartsWith("//", StringComparison.Ordinal) ? "https:" + a : a),
+            "gog-statics.com", ct);
     }
 
     private async Task<PageAnswer?> PageAsync(string id, string expand, string locale, CancellationToken ct)

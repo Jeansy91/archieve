@@ -10,6 +10,29 @@ public static partial class TitleMatch
     /// <summary>The title without additions in brackets, such as "(GOG)".</summary>
     public static string SearchTerm(string title) => Brackets().Replace(title, " ").Trim();
 
+    /// <summary>What the websites are asked for. Steam finds nothing if a dash stands alone, as in "Name - Subtitle".</summary>
+    public static string Query(string title) => LoneDash().Replace(SearchTerm(title), "").Trim();
+
+    /// <summary>The words of a title that tell which game it is, without those many titles share.</summary>
+    public static HashSet<string> KeyWords(string title) =>
+        [.. Words(SearchTerm(title)).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !CommonWords.Contains(w) && !Number().IsMatch(w))];
+
+    /// <summary>Whether a name has one of these words, which may also be just the beginning of a longer one: people search for "Witch".</summary>
+    public static bool HasAny(HashSet<string> words, string name) =>
+        KeyWords(name).Any(w => words.Contains(w) || words.Any(k => k.Length > 3 && w.StartsWith(k, StringComparison.Ordinal)));
+
+    /// <summary>How far a name is from a title: 0 the same game, 1 one contains the other with the same numbers, 2 else.</summary>
+    public static int Distance(string title, string name)
+    {
+        if (IsSame(title, name))
+            return 0;
+        var (wanted, found) = (Words(SearchTerm(title)), Words(name));
+        return wanted != "" && found != "" && (wanted.Contains(found) || found.Contains(wanted)) && Numbers(wanted) == Numbers(found)
+            ? 1
+            : 2;
+    }
+
     /// <summary>
     /// Whether both name the same game word for word, apart from editions at the end. Stricter than <see cref="Best"/>,
     /// for where another game does more harm than none. "Remastered" and the like are other games.
@@ -61,6 +84,15 @@ public static partial class TitleMatch
     private static readonly string[] Roman =
         ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
 
+    // Words of editions, and English and German words that say little. As Words() writes them.
+    private static readonly HashSet<string> CommonWords =
+    [
+        .. "gold complete definitive deluxe ultimate enhanced special game of year goty standard legendary premium".Split(' '),
+        .. "anniversary collectors remastered remaster remake hd redux reloaded edition bundle pack collection".Split(' '),
+        .. "the a an and or in on to for at by with from".Split(' '),
+        .. "der die das den dem des ein eine einen einem einer eines und oder von vom im am zu zum zur mit fur auf bei aus".Split(' '),
+    ];
+
     private static string Numbers(string words) =>
         string.Join(' ', words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.All(char.IsDigit)));
 
@@ -85,6 +117,13 @@ public static partial class TitleMatch
 
     [GeneratedRegex(@"\([^)]*\)|\[[^\]]*\]")]
     private static partial Regex Brackets();
+
+    // A dash within a word stays, as in "Half-Life".
+    [GeneratedRegex(@"\s*(?<!\S)[-–—]+(?!\S)")]
+    private static partial Regex LoneDash();
+
+    [GeneratedRegex("^[0-9]+(st|nd|rd|th)?$")]
+    private static partial Regex Number();
 
     [GeneratedRegex(@"\b(remaster(ed)?|remake|hd|redux|reloaded)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Version();

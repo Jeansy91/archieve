@@ -100,6 +100,10 @@ export interface GamePage extends Omit<Game, "picture"> {
   detailsPending: boolean;
   /** The entry online that the game belongs to. */
   match: {
+    /** All entries for the texts, the leading one first. */
+    texts: MatchLink[];
+    /** The entries chosen for the pictures, empty if they follow the texts. */
+    pictures: MatchLink[];
     /** For example "steam:400". */
     source: string | null;
     state: MatchState;
@@ -109,6 +113,13 @@ export interface GamePage extends Omit<Game, "picture"> {
   };
 }
 
+export interface MatchLink {
+  source: string;
+  /** Of the entry's page. */
+  address: string | null;
+  name: string | null;
+}
+
 /** Null: not looked up yet. "unsure": a guess, or nothing found. "none": an admin said that there is no entry. */
 export type MatchState = "sure" | "unsure" | "manual" | "none" | null;
 
@@ -116,6 +127,8 @@ export type MatchState = "sure" | "unsure" | "manual" | "none" | null;
 export interface MatchItem {
   id: string;
   title: string;
+  /** With the name of the games folder in front, unless it is the main one. */
+  folder: string;
   edition: string | null;
   year: number | null;
   cover: string | null;
@@ -149,19 +162,25 @@ export interface Candidates {
 }
 
 export interface GameMatch extends Candidates {
+  /** See MatchItem. */
+  folder: string;
   source: string | null;
   state: MatchState;
   current: Candidate | null;
+  /** All assigned entries for the texts, the leading one first. */
+  texts: Candidate[];
+  /** The entries chosen for the pictures, empty if they follow the texts. */
+  pictures: Candidate[];
   searchTerm: string;
   /** Pictures in the game's folder of which nobody knows whether the user put them there. */
   unknownPictures: number;
 }
 
-export interface MatchChange {
-  source: string | null;
-  mode: "entry" | "none" | "auto";
-  replacePictures: boolean;
-}
+export type MatchChange = { replacePictures: boolean } & (
+  | { mode: "entry" | "none" | "auto"; source: string | null }
+  /** Texts and pictures apart, each in its order. No pictures: they follow the texts. */
+  | { mode: "entries"; source: null; texts: string[]; pictures: string[] }
+);
 
 export type AiProvider = "claude" | "openai" | "gemini" | "other";
 
@@ -389,10 +408,14 @@ async function page(method: string, path: string, body?: unknown): Promise<GameP
   return { ...game, cover: pictureOrNull(game.cover), logo: pictureOrNull(game.logo), pictures: game.pictures.map(fileAddress) };
 }
 
-const withPictures = <T extends Candidates>(found: T): T => ({
-  ...found,
-  candidates: found.candidates.map((c) => ({ ...c, picture: pictureOrNull(c.picture) })),
-});
+const withPicture = (c: Candidate): Candidate => ({ ...c, picture: pictureOrNull(c.picture) });
+
+const withPictures = <T extends Candidates>(found: T): T => ({ ...found, candidates: found.candidates.map(withPicture) });
+
+async function gameMatch(id: string): Promise<GameMatch> {
+  const found = withPictures(await request<GameMatch>("GET", `/games/${id}/match`));
+  return { ...found, texts: found.texts.map(withPicture), pictures: found.pictures.map(withPicture) };
+}
 
 async function matches(): Promise<Matches> {
   const found = await request<Matches>("GET", "/matches");
@@ -450,7 +473,7 @@ export const api = {
   songs: (id: string) => request<Song[]>("GET", `/games/${id}/extras/songs`),
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),
   matches,
-  match: async (id: string) => withPictures(await request<GameMatch>("GET", `/games/${id}/match`)),
+  match: gameMatch,
   searchMatch: async (id: string, query: string) =>
     withPictures(await request<Candidates>("GET", `/games/${id}/match/search?query=${encodeURIComponent(query)}`)),
   /** Takes a while: details, pictures and texts are loaded again. */

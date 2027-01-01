@@ -2160,6 +2160,11 @@ button.danger::before {
 .picker h2:focus:not(:focus-visible) {
   outline: none;
 }
+/* The search of the picker with its hint and status, closer together than the parts around. */
+.picker .search {
+  display: grid;
+  gap: 0.35rem;
+}
 .candidates {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
@@ -2191,6 +2196,13 @@ button.danger::before {
   align-items: center;
   gap: 0.5rem 1rem;
   margin-top: auto;
+}
+.candidates .choice {
+  gap: 0.25rem;
+}
+.apply {
+  display: grid;
+  gap: 0.6rem;
 }
 .candidates .tags {
   display: flex;

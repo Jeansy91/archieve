@@ -31,7 +31,7 @@ public partial class DetailsFetcher(
     private readonly HashSet<Guid> _lookedUp = [];
     private readonly Dictionary<Guid, int> _incomplete = [];
     // So that the sources are not asked twice shortly after one another.
-    private readonly Dictionary<Guid, (string Title, string? Source, Answers Answers)> _answers = [];
+    private readonly Dictionary<Guid, (string Title, string Sources, Answers Answers)> _answers = [];
     private readonly SemaphoreSlim _writing = new(1, 1);
 
     /// <summary>
@@ -52,7 +52,8 @@ public partial class DetailsFetcher(
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
             var textsPaused = pauses.Paused.Any(IsForTextsOnly);
             var open = await db.Games
-                .Where(g => !g.IsMissing && (g.MatchState == null || g.ReloadRequested || g.DetailsCheckedAt == null
+                .Where(g => !g.IsMissing && (g.MatchState == null || g.ReloadRequested || g.PicturesReloadRequested
+                    || g.DetailsCheckedAt == null
                     || g.ArtCheckedAt == null || !textsPaused && g.TextsCheckedAt == null))
                 .OrderBy(g => g.Title).Select(g => g.Id).ToListAsync(ct);
             var next = open.Where(id => !_triedInBackground.Contains(id)).Take(1).ToList();
@@ -223,25 +224,37 @@ public partial class DetailsFetcher(
 
         var (entry, known) = await matcher.EntryAsync(game, ct);
         var needsDetails = game.DetailsCheckedAt is null;
-        var answers = known && (needsDetails || game.TextsCheckedAt is null)
-            ? await AskSourcesAsync(scope, game, entry, needsDetails, ct)
+        var needsTexts = needsDetails || game.TextsCheckedAt is null;
+        // The further entries are only asked if something is needed from them, which may just be their names.
+        var texts = needsTexts || game.MoreTexts.Any(l => l.Name is null)
+            ? await EntriesAsync(game, game.MoreTexts, entry, known, ct)
+            : [];
+        var pictures = game.ArtCheckedAt is null || game.CoverCheckedAt is null || game.PictureEntries.Any(l => l.Name is null)
+            ? await EntriesAsync(game, game.PictureLinks(), entry, known, ct)
+            : [];
+        // With one of them unanswered, a later one would take its place for good.
+        var picturesKnown = known && pictures.All(p => p.Answered);
+        var answers = known && needsTexts
+            ? await AskSourcesAsync(scope, game, entry, texts, needsDetails, ct)
             : null;
         var detailsComplete = !needsDetails || answers is { DetailsComplete: true };
-        var art = known && detailsComplete && game.ArtCheckedAt is null
-            ? await FindArtAsync(scope, game, ct)
+        var art = picturesKnown && detailsComplete && game.ArtCheckedAt is null
+            ? await FindArtAsync(scope, game, pictures, ct)
             : new Answer<Art>(null, false);
 
         // Searching takes a while. Whatever changed in the folder meanwhile is taken over first.
         await media.UpdateAsync(db, game, async () =>
         {
-            // The entry was just changed by hand, the next run loads it.
-            if (game.ReloadRequested)
+            // The entries were just changed by hand, the next run loads them.
+            if (game.ReloadRequested || game.PicturesReloadRequested)
                 return;
             var now = time.GetUtcNow().UtcDateTime;
             if (known && entry.Source != "" && game.MatchName is null && entry.Names.Count > 0)
                 (game.MatchName, game.MatchAddress) = (entry.Title, entry.Address);
+            game.MoreTexts = Named(game.MoreTexts, texts);
+            game.PictureEntries = Named(game.PictureEntries, pictures);
             if (needsDetails && answers is not null)
-                await ApplyAsync(game, entry, answers.Details);
+                Apply(game, entry, answers.Details);
             if (detailsComplete)
                 game.DetailsCheckedAt ??= now;
             if (answers is not null)
@@ -250,10 +263,12 @@ public partial class DetailsFetcher(
                 game.BannerSource = banner.Source;
             if (art.Found?.Logo is { } logo && await SaveArtAsync(game, PictureStore.Logo, game.LogoSource, logo))
                 game.LogoSource = logo.Source;
+            if (art.Found?.Screenshots is { } shots)
+                await SaveScreenshotsAsync(game, shots);
             if (art.IsComplete)
                 game.ArtCheckedAt = now;
         }, ct);
-        if (known)
+        if (picturesKnown)
             await FindCoverAsync(scope, db, game, new CoverRun(CoverSourcesOf(scope)), ct);
         // Writes what could not be written while the replaced files were still there.
         await media.UpdateAsync(db, game, () =>
@@ -267,8 +282,27 @@ public partial class DetailsFetcher(
         if (answers is { TextsComplete: true, Texts.Count: > 0 } && game.DescriptionBy is null
             && scope.ServiceProvider.GetService<IDescriptionWriter>() is { IsConfigured: true }
             && (_answers.Count < CachedTexts || _answers.ContainsKey(game.Id)))
-            _answers[game.Id] = (game.Title, game.DetailsSource, answers);
+            _answers[game.Id] = (game.Title, TextSourcesOf(game), answers);
     }
+
+    private static string TextSourcesOf(Game game) => string.Join(' ', game.TextLinks().Select(l => l.Source));
+
+    // The entries behind the links. The leading one is loaded already.
+    private async Task<List<(Candidate Entry, bool Answered)>> EntriesAsync(
+        Game game, List<GameLink> links, Candidate leading, bool known, CancellationToken ct)
+    {
+        var entries = new List<(Candidate, bool)>();
+        foreach (var link in links)
+            entries.Add(link.Source == leading.Source ? (leading, known) : await matcher.EntryAsync(game, link.Source, link.Name, ct));
+        return entries;
+    }
+
+    // Names are not in "game.nfo", so they come back when the entries are loaded.
+    private static List<GameLink> Named(List<GameLink> links, List<(Candidate Entry, bool Answered)> entries) =>
+        [.. links.Select(link => link.Name is null
+            && entries.FirstOrDefault(e => e.Entry.Source == link.Source).Entry is { Names.Count: > 0 } entry
+                ? new GameLink(link.Source, entry.Title, entry.Address)
+                : link)];
 
     /// <returns>What the writer has to do, if the texts suffice.</returns>
     private async Task<WriteJob?> PrepareAsync(Guid id, CancellationToken ct)
@@ -282,14 +316,15 @@ public partial class DetailsFetcher(
         if (game.ReloadRequested || game.MatchState is not ("sure" or "manual"))
             return null;
 
-        var answers = _answers.Remove(id, out var cached) && cached.Title == game.Title && cached.Source == game.DetailsSource
+        var answers = _answers.Remove(id, out var cached) && cached.Title == game.Title && cached.Sources == TextSourcesOf(game)
             ? cached.Answers
             : null;
         if (answers is null)
         {
             var (entry, known) = await matcher.EntryAsync(game, ct);
             answers = known
-                ? await AskSourcesAsync(scope, game, entry, needsDetails: false, ct)
+                ? await AskSourcesAsync(
+                    scope, game, entry, await EntriesAsync(game, game.MoreTexts, entry, known, ct), needsDetails: false, ct)
                 : new(null, false, [], false, [], [entry.Shop]);
         }
         var complete = answers.TextsComplete;
@@ -319,7 +354,7 @@ public partial class DetailsFetcher(
                 schedule.Skip(id);
             return null;
         }
-        return new WriteJob(game.Id, game.Title, game.Edition, answers.Texts, game.DetailsSource, _revisions.GetValueOrDefault(id));
+        return new WriteJob(game.Id, game.Title, game.Edition, answers.Texts, TextSourcesOf(game), _revisions.GetValueOrDefault(id));
     }
 
     private async Task WriteAsync(IDescriptionWriter writer, WriteJob job, CancellationToken ct)
@@ -358,7 +393,7 @@ public partial class DetailsFetcher(
                 var english = texts?.English is { } en ? DescriptionMarkdown.Render(en, job.Title) : null;
                 // Meanwhile the game may belong to another entry.
                 if (_revisions.GetValueOrDefault(job.Id) != job.Revision || game.ReloadRequested
-                    || game.DetailsSource != job.Source || game.MatchState is not ("sure" or "manual"))
+                    || TextSourcesOf(game) != job.Sources || game.MatchState is not ("sure" or "manual"))
                     return Task.CompletedTask;
                 if ((game.DescriptionBy is null || game.WritingRequested) && (german ?? english) is not null)
                 {
@@ -418,11 +453,12 @@ public partial class DetailsFetcher(
 
     /// <param name="IsComplete">False if a source that could know more did not answer.</param>
     private record Answer<T>(T? Found, bool IsComplete);
-    private record Art(Cover? Banner, Cover? Logo);
-    private record WriteJob(Guid Id, string Title, string? Edition, List<SourceText> Texts, string? Source, int Revision);
+    private record Shots(string Source, List<byte[]> Pictures);
+    private record Art(Cover? Banner, Cover? Logo, Shots? Screenshots);
+    private record WriteJob(Guid Id, string Title, string? Edition, List<SourceText> Texts, string Sources, int Revision);
 
     /// <param name="Details">Of the shop whose entry the game belongs to.</param>
-    /// <param name="Texts">Of all sources that fit to the entry.</param>
+    /// <param name="Texts">Of the chosen entries, then of all other sources that fit to the leading one.</param>
     /// <param name="Former">See <see cref="GameDetails.Former"/>, of all shops.</param>
     /// <param name="Failed">The pauses of the sources that did not answer.</param>
     private record Answers(
@@ -442,85 +478,137 @@ public partial class DetailsFetcher(
         }
     }
 
+    /// <param name="more">The further entries of the texts.</param>
     private async Task<Answers> AskSourcesAsync(
-        AsyncServiceScope scope, Game game, Candidate entry, bool needsDetails, CancellationToken ct)
+        AsyncServiceScope scope, Game game, Candidate entry, List<(Candidate Entry, bool Answered)> more, bool needsDetails,
+        CancellationToken ct)
     {
         GameDetails? details = null;
         var detailsComplete = true;
         var texts = new List<SourceText>();
         var former = new List<string>();
         var failed = new List<string>();
-        // The shop of the entry first: Steam adds to a GOG game, not the other way round.
-        foreach (var source in scope.ServiceProvider.GetServices<IDetailsSource>())
+        var shops = scope.ServiceProvider.GetServices<IDetailsSource>().ToList();
+        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+
+        // The chosen entries come first, so that the leading one wins. Then whatever else fits to it.
+        var chosen = more.Prepend((Entry: entry, Answered: true)).Where(e => e.Entry.Source != "").ToList();
+        foreach (var (other, answered) in chosen)
         {
-            var own = entry.Source != "" && entry.Shop == source.Name;
+            if (!answered)
+                failed.Add(other.Shop);
+            else if (shops.Find(s => s.Name == other.Shop) is { } shop)
+                await AskShopAsync(shop, other);
+            else if (other.Entity is { } article)
+                await AskWikipediaAsync(() => Task.FromResult<WikiGame?>(article));
+        }
+        foreach (var shop in shops.Where(s => chosen.All(e => e.Entry.Shop != s.Name)))
+            await AskShopAsync(shop, entry);
+        if (chosen.All(e => e.Entry.Shop != WikipediaName))
+        {
+            await AskWikipediaAsync(async () =>
+            {
+                if (entry.Entity is { } shown)
+                    return shown;
+                var found = await wikipedia.SearchByTitleAsync(game.Title, ct);
+                // Without an entry, the best hit is shown as a guess.
+                return entry.Source != ""
+                    ? found.FirstOrDefault(e => GameEvidence.FitsTo(entry, game, e.Id, e.Names.Concat(e.Articles.Values), e.Years))
+                    // Without "(Computerspiel)" and the like.
+                    : TitleMatch.Best(game.Title, [.. found.SelectMany(e => e.Names.Concat(e.Articles.Values)
+                        .Select(n => Tuple.Create(e, TitleMatch.SearchTerm(n))))], n => n.Item2)?.Item1;
+            });
+        }
+        return new(
+            details, detailsComplete, [.. texts.DistinctBy(t => (t.Source, t.Language))], failed.Count == 0, former,
+            [.. failed.Distinct()]);
+
+        async Task AskShopAsync(IDetailsSource source, Candidate target)
+        {
+            var own = target == entry && entry.Source != "" && entry.Shop == source.Name;
             var pause = own ? source.Name : source.Name + TextOnly;
-            var (found, answered) = await pauses.AskAsync(pause,
-                () => source.FindDetailsAsync(game, entry, needsDetails && own, ct), ct);
+            var (found, answered) = await pauses.AskAsync(pause, () => source.FindDetailsAsync(game, target, ct), ct);
             if (!answered)
                 failed.Add(pause);
             if (own)
                 (details, detailsComplete) = (found, answered);
             if (found is null)
-                continue;
+                return;
             texts.AddRange(found.Texts);
             if (found.Former is not null)
                 former.Add(found.Former);
         }
 
-        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
-        var (_, reached) = await pauses.AskAsync<object>(WikipediaName, async () =>
+        async Task AskWikipediaAsync(Func<Task<WikiGame?>> find)
         {
-            var shown = entry.Entity;
-            if (shown is null)
+            var (_, reached) = await pauses.AskAsync<object>(WikipediaName, async () =>
             {
-                var found = await wikipedia.SearchByTitleAsync(game.Title, ct);
-                // Without an entry, the best hit is shown as a guess.
-                shown = entry.Source != ""
-                    ? found.FirstOrDefault(e => GameEvidence.FitsTo(entry, game, e.Id, e.Names.Concat(e.Articles.Values), e.Years))
-                    // Without "(Computerspiel)" and the like.
-                    : TitleMatch.Best(game.Title, [.. found.SelectMany(e => e.Names.Concat(e.Articles.Values)
-                        .Select(n => Tuple.Create(e, TitleMatch.SearchTerm(n))))], n => n.Item2)?.Item1;
-            }
-            if (shown is not null)
-                texts.AddRange(await wikipedia.ArticlesAsync(shown, ct));
-            return null;
-        }, ct);
-        if (!reached)
-            failed.Add(WikipediaName);
-        return new(details, detailsComplete, texts, failed.Count == 0, former, failed);
+                if (await find() is { } shown)
+                    texts.AddRange(await wikipedia.ArticlesAsync(shown, ct));
+                return null;
+            }, ct);
+            if (!reached)
+                failed.Add(WikipediaName);
+        }
     }
 
-    private async Task<Answer<Art>> FindArtAsync(AsyncServiceScope scope, Game game, CancellationToken ct)
+    /// <param name="pictures">The entries of the pictures.</param>
+    private async Task<Answer<Art>> FindArtAsync(
+        AsyncServiceScope scope, Game game, List<(Candidate Entry, bool Answered)> pictures, CancellationToken ct)
     {
         Cover? banner = null, logo = null;
         var complete = true;
-        var entry = Entry.Of(game);
         var wantsBanner = Wants(game, game.BannerSource);
         var wantsLogo = Wants(game, game.LogoSource);
-        foreach (var source in scope.ServiceProvider.GetServices<IArtSource>().Where(s => s.IsConfigured))
+        var sources = scope.ServiceProvider.GetServices<IArtSource>().Where(s => s.IsConfigured).ToList();
+        foreach (var link in game.PictureLinks().DefaultIfEmpty())
         {
-            // Not the pause of the details: missing pictures must not hold them up.
-            var (_, answered) = await pauses.AskAsync<object>(source.Name + ArtOnly, async () =>
+            var entry = await AskedForAsync(game, link, ct);
+            foreach (var source in sources)
             {
-                if (wantsBanner)
-                    banner ??= await source.FindBannerAsync(entry, ct);
-                if (wantsLogo)
-                    logo ??= await source.FindLogoAsync(entry, ct);
-                return null;
-            }, ct);
-            complete &= answered;
-            if ((banner is not null || !wantsBanner) && (logo is not null || !wantsLogo))
-                return new(new Art(banner, logo), true);
+                if (IsDone())
+                    break;
+                // Not the pause of the details: missing pictures must not hold them up.
+                var (_, answered) = await pauses.AskAsync<object>(source.Name + ArtOnly, async () =>
+                {
+                    if (wantsBanner)
+                        banner ??= await source.FindBannerAsync(entry, ct);
+                    if (wantsLogo)
+                        logo ??= await source.FindLogoAsync(entry, ct);
+                    return null;
+                }, ct);
+                complete &= answered;
+            }
         }
-        return new(new Art(banner, logo), complete);
+        complete |= IsDone();
+
+        // Screenshots are those of the first entry that has any.
+        Shots? shots = null;
+        var shops = scope.ServiceProvider.GetServices<IDetailsSource>().ToList();
+        foreach (var (entry, _) in Wants(game, game.PicturesSource) ? pictures : [])
+        {
+            if (shops.Find(s => s.Name == entry.Shop) is not { } shop)
+                continue;
+            var (found, answered) = await pauses.AskAsync<List<byte[]>>(
+                shop.Name + ArtOnly, async () => await shop.FindScreenshotsAsync(entry, ct), ct);
+            if (!answered)
+                complete = false;
+            else if (found is not { Count: > 0 })
+                continue;
+            else
+                shots = new(entry.Source, found);
+            break;
+        }
+        return new(new Art(banner, logo, shots), complete);
+
+        bool IsDone() => (banner is not null || !wantsBanner) && (logo is not null || !wantsLogo);
     }
 
     private static bool IsForTextsOnly(string pause) =>
         pause == WikipediaName || pause.EndsWith(TextOnly, StringComparison.Ordinal);
 
     /// <param name="details">Null for an entry without a shop page.</param>
-    private async Task ApplyAsync(Game game, Candidate entry, GameDetails? details)
+    private static void Apply(Game game, Candidate entry, GameDetails? details)
     {
         // "game.nfo" may know these already, and the year in the folder name is meant for exactly this game.
         if (game.Genre is null && details?.Genre is { } genre)
@@ -529,15 +617,18 @@ public partial class DetailsFetcher(
             game.Developer = game.FoundDeveloper = developer;
         if (game.Year is null && (details?.Year ?? entry.Year) is { } year)
             game.Year = game.FoundYear = year;
+    }
+
+    private async Task SaveScreenshotsAsync(Game game, Shots shots)
+    {
         // Pictures in the game's folder are there on purpose.
-        if (details is null || details.Pictures.Count == 0 || !Wants(game, game.PicturesSource)
-            || !MakeRoom(game, GameMedia.ScreenshotKind, game.PicturesSource))
+        if (!Wants(game, game.PicturesSource) || !MakeRoom(game, GameMedia.ScreenshotKind, game.PicturesSource))
             return;
         var count = 0;
-        foreach (var picture in details.Pictures)
+        foreach (var picture in shots.Pictures)
             if (await store.SaveAsync(game.Id, picture, $"{count}"))
                 count++;
-        (game.PictureCount, game.PicturesSource) = (count, count > 0 ? details.Source : null);
+        (game.PictureCount, game.PicturesSource) = (count, count > 0 ? shots.Source : null);
     }
 
     // Whether a picture from online is wanted in place of what the game has.

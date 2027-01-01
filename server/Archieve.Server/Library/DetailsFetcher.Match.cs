@@ -55,9 +55,11 @@ public partial class DetailsFetcher
         }
     }
 
-    /// <summary>Gives a game the entry an admin chose, and loads everything for it.</summary>
-    /// <param name="mode">"entry", "none" or "auto".</param>
-    public async Task<Choosing> ChooseAsync(Guid id, string mode, string? source, bool replacePictures)
+    /// <summary>Gives a game the entries an admin chose, and loads what changes with them.</summary>
+    /// <param name="mode">"entry", "entries", "none" or "auto".</param>
+    /// <param name="texts">The leading one first, empty for "none" and "auto".</param>
+    /// <param name="pictures">Empty if they follow the texts.</param>
+    public async Task<Choosing> ChooseAsync(Guid id, string mode, List<string> texts, List<string> pictures, bool replacePictures)
     {
         var ct = CancellationToken.None;
         await _lock.WaitAsync(ct);
@@ -69,41 +71,54 @@ public partial class DetailsFetcher
                 return Choosing.NoGame;
             await media.UpdateAsync(db, game, ct: ct);
 
-            // The same entry again only confirms it.
-            if (mode == "entry" && source == game.DetailsSource && !replacePictures && !game.ReloadRequested)
-            {
-                await media.UpdateAsync(db, game, () =>
-                {
-                    game.MatchState = "manual";
-                    return Task.CompletedTask;
-                }, ct);
-                return Choosing.Done;
-            }
+            if (pictures.SequenceEqual(texts))
+                pictures = [];
+            var isChosen = texts.Count > 0;
+            var newTexts = !isChosen || game.ReloadRequested || !texts.SequenceEqual(game.TextLinks().Select(l => l.Source));
+            var newPictures = !isChosen || replacePictures || game.PicturesReloadRequested
+                || game.ReloadRequested && game.PictureEntries.Count == 0
+                || !(pictures.Count > 0 ? pictures : texts).SequenceEqual(game.PictureLinks().Select(l => l.Source));
 
-            Candidate? chosen = null;
-            if (mode == "entry")
+            var links = game.TextLinks().Concat(game.PictureEntries).DistinctBy(l => l.Source).ToDictionary(l => l.Source);
+            foreach (var source in texts.Concat(pictures).Distinct())
             {
-                matcher.Forget(source!);
-                (chosen, var failed) = await matcher.ByIdAsync(game, source!, ct);
+                var isNew = !links.ContainsKey(source);
+                // So that what is loaded now is asked again.
+                if (isNew || newPictures)
+                    matcher.Forget(source);
+                if (!isNew)
+                    continue;
+                var (found, failed) = await matcher.ByIdAsync(game, source, ct);
                 // Without an answer the choice counts anyway.
-                if (chosen is null && failed.Count == 0)
+                if (found is null && failed.Count == 0)
                     return Choosing.NoEntry;
+                links[source] = new(source, found?.Names.FirstOrDefault(), found?.Address ?? GameMatcher.AddressOf(source));
             }
 
-            await ForgetAsync(db, game, ct);
+            if (newTexts)
+                await ForgetTextsAsync(db, game, ct);
+            if (newPictures)
+                await ForgetPicturesAsync(db, game, ct);
             await media.UpdateAsync(db, game, () =>
             {
-                game.DetailsSource = mode == "entry" ? source : null;
-                game.MatchState = mode switch { "entry" => "manual", "none" => "none", _ => null };
-                game.MatchName = chosen?.Names.FirstOrDefault();
-                game.MatchAddress = chosen?.Address ?? GameMatcher.AddressOf(game.DetailsSource);
-                game.ReplacePictures = replacePictures && mode != "none";
-                game.ReloadRequested = false;
-                // The consent is for the pictures that are there now, however long the new ones take.
-                if (game.ReplacePictures)
-                    media.AdoptPictures(game);
+                var first = isChosen ? links[texts[0]] : null;
+                (game.DetailsSource, game.MatchName, game.MatchAddress) = (first?.Source, first?.Name, first?.Address);
+                game.MoreTexts = [.. texts.Skip(1).Select(s => links[s])];
+                game.PictureEntries = [.. pictures.Select(s => links[s])];
+                game.MatchState = isChosen ? "manual" : mode == "none" ? "none" : null;
+                (game.ReloadRequested, game.PicturesReloadRequested) = (false, false);
+                if (newPictures)
+                {
+                    game.ReplacePictures = replacePictures && mode != "none";
+                    // The consent is for the pictures that are there now, however long the new ones take.
+                    if (game.ReplacePictures)
+                        media.AdoptPictures(game);
+                }
                 return Task.CompletedTask;
             }, ct);
+            // The same entries again only confirm them.
+            if (!newTexts && !newPictures)
+                return Choosing.Done;
             await MatchAsync(db, game, ct);
             if (game.MatchState is not null)
                 await LoadAsync(scope, db, game, ct);
@@ -116,10 +131,9 @@ public partial class DetailsFetcher
     }
 
     /// <summary>
-    /// Takes away what Archieve loaded for the entry of a game: found texts and details, and the pictures it wrote
-    /// itself and that nobody changed. What the user made stays.
+    /// Takes away the texts and details that Archieve found for the entries of a game. What the user made stays.
     /// </summary>
-    private async Task ForgetAsync(ArchieveDb db, Game game, CancellationToken ct)
+    private async Task ForgetTextsAsync(ArchieveDb db, Game game, CancellationToken ct)
     {
         var id = game.Id;
         _revisions[id] = _revisions.GetValueOrDefault(id) + 1;
@@ -144,12 +158,24 @@ public partial class DetailsFetcher
             if (LibraryScanner.YearInName(game.Folder) is null && (game.FoundYear is null || game.Year == game.FoundYear))
                 game.Year = null;
             (game.FoundGenre, game.FoundDeveloper, game.FoundYear) = (null, null, null);
+            (game.DetailsCheckedAt, game.TextsCheckedAt, game.WriterCheckedAt) = (null, null, null);
+            return Task.CompletedTask;
+        }, ct);
+    }
 
+    /// <summary>
+    /// Takes away the pictures that Archieve wrote itself and that nobody changed. What the user made stays.
+    /// </summary>
+    private async Task ForgetPicturesAsync(ArchieveDb db, Game game, CancellationToken ct)
+    {
+        _triedInBackground.Remove(game.Id);
+        await media.UpdateAsync(db, game, () =>
+        {
             media.RemovePictures(game, kind: null);
-            store.Delete(id);
+            store.Delete(game.Id);
             (game.CoverSource, game.BannerSource, game.LogoSource, game.PicturesSource) = (null, null, null, null);
             game.PictureCount = 0;
-            CheckAgain(game);
+            (game.ArtCheckedAt, game.CoverCheckedAt) = (null, null);
             return Task.CompletedTask;
         }, ct);
         // Takes what is left in the folder.
@@ -166,12 +192,16 @@ public partial class DetailsFetcher
     /// <returns>Websites that did not answer, if the game is still open because of that.</returns>
     private async Task<List<string>> MatchAsync(ArchieveDb db, Game game, CancellationToken ct)
     {
-        if (game.ReloadRequested)
+        if (game.ReloadRequested || game.PicturesReloadRequested)
         {
-            await ForgetAsync(db, game, ct);
+            var pictures = game.PicturesReloadRequested || game.PictureEntries.Count == 0;
+            if (game.ReloadRequested)
+                await ForgetTextsAsync(db, game, ct);
+            if (pictures)
+                await ForgetPicturesAsync(db, game, ct);
             await media.UpdateAsync(db, game, () =>
             {
-                game.ReloadRequested = false;
+                (game.ReloadRequested, game.PicturesReloadRequested) = (false, false);
                 return Task.CompletedTask;
             }, ct);
             return [];
@@ -202,13 +232,16 @@ public partial class DetailsFetcher
         var state = result.Sure ? "sure" : "unsure";
         if (current is not null && choice?.Source != current)
         {
-            // Nothing is swapped silently if pictures may be the user's own.
-            if (!result.Sure || media.UnknownPictures(game) > 0)
+            // Nothing is swapped silently if pictures may be the user's own. Chosen entries for them stay anyway.
+            var follows = game.PictureEntries.Count == 0;
+            if (!result.Sure || follows && media.UnknownPictures(game) > 0)
             {
                 await SetAsync(db, game, "unsure", current, present, ct);
                 return [];
             }
-            await ForgetAsync(db, game, ct);
+            await ForgetTextsAsync(db, game, ct);
+            if (follows)
+                await ForgetPicturesAsync(db, game, ct);
         }
         await SetAsync(db, game, state, choice?.Source, choice, ct, checkAgain: current is null && choice is not null);
         return [];
@@ -238,34 +271,39 @@ public partial class DetailsFetcher
     {
         if (game.CoverCheckedAt is not null || !Wants(game, game.CoverSource))
             return;
-        var entry = Entry.Of(game);
         Cover? cover = null;
-        foreach (var source in run.Sources.ToList())
+        foreach (var link in game.PictureLinks().DefaultIfEmpty())
         {
-            try
+            var entry = await AskedForAsync(game, link, ct);
+            foreach (var source in run.Sources.ToList())
             {
-                if (await source.FindAsync(entry, ct) is { } found && PictureStore.TypeOf(found.Content) is not null)
+                try
                 {
-                    cover = found;
-                    break;
+                    if (await source.FindAsync(entry, ct) is { } found && PictureStore.TypeOf(found.Content) is not null)
+                    {
+                        cover = found;
+                        break;
+                    }
+                }
+                catch (Exception e) when (e is HttpRequestException or JsonException
+                    || (e is TaskCanceledException && !ct.IsCancellationRequested))
+                {
+                    logger.LogWarning(e, "{Source} did not answer properly.", source.Name);
+                    run.Sources.Remove(source);
+                    if (source is SteamGridDb
+                        && e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
+                        run.KeyRefused = true;
+                    else
+                        run.Silent.Add(source.Name);
                 }
             }
-            catch (Exception e) when (e is HttpRequestException or JsonException
-                || (e is TaskCanceledException && !ct.IsCancellationRequested))
-            {
-                logger.LogWarning(e, "{Source} did not answer properly.", source.Name);
-                run.Sources.Remove(source);
-                if (source is SteamGridDb
-                    && e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
-                    run.KeyRefused = true;
-                else
-                    run.Silent.Add(source.Name);
-            }
+            if (cover is not null)
+                break;
         }
 
         await media.UpdateAsync(db, game, async () =>
         {
-            if (game.ReloadRequested)
+            if (game.ReloadRequested || game.PicturesReloadRequested)
                 return;
             if (cover is not null && MakeRoom(game, GameMedia.CoverKind, game.CoverSource)
                 && await store.SaveAsync(game.Id, cover.Content))
@@ -275,4 +313,11 @@ public partial class DetailsFetcher
                 game.CoverCheckedAt = time.GetUtcNow().UtcDateTime;
         }, ct);
     }
+
+    // What the sources of pictures are asked for. Without an entry, they search by the title alone.
+    private async Task<Entry> AskedForAsync(Game game, GameLink? link, CancellationToken ct) =>
+        link is null || link.Source == game.DetailsSource
+            ? Entry.Of(game)
+            : new(game.Title, link.Source,
+                link.Name ?? (await matcher.EntryAsync(game, link.Source, null, ct)).Entry.Names.FirstOrDefault());
 }

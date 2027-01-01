@@ -68,8 +68,10 @@ public class GameNfo
         game.FoundGenre = FoundValue("genre") ?? game.FoundGenre;
         game.FoundDeveloper = FoundValue("developer") ?? game.FoundDeveloper;
         game.FoundYear = int.TryParse(FoundValue("year"), out var found) ? found : game.FoundYear;
-        if (Line("source", 200) is { } source)
-            ApplyEntry(game, NullIfEmpty(source), now);
+        if (Entries("source") is { } texts)
+            ApplyEntry(game, texts, now);
+        if (game.MatchState != "none" && Entries("picturesource") is { } shown)
+            ApplyPictureEntries(game, shown);
         if (_document.Root!.Element("pictures") is { } pictures)
             game.WrittenPictures = [.. pictures.Elements("file")
                 .Select(f => $"{f.Attribute("name")?.Value}|{f.Attribute("size")?.Value}|{f.Attribute(HashName)?.Value}")];
@@ -97,30 +99,64 @@ public class GameNfo
         }
     }
 
-    // Archieve notes what it wrote, so that a change by hand shows. Without the note, a database that already read
-    // this file and knows another entry says so.
-    private void ApplyEntry(Game game, string? source, DateTime now)
+    // The valid entries of the elements with this name, each once. Null if they say nothing.
+    private List<string>? Entries(string name)
     {
-        var element = _document.Root!.Element("source")!;
-        var match = element.Attribute(MatchName)?.Value;
-        var state = match is "sure" or "unsure" or "manual" or "none" ? match : null;
-        var changed = element.Attribute(WrittenName)?.Value is { } written
-            ? written != (source ?? "")
-            : game.NfoVersion is not null && source != game.DetailsSource;
-        if (changed && (source is null || GameMatcher.IsSource(source)))
+        var values = _document.Root!.Elements(name).Select(e => e.Value.Trim()).ToList();
+        var valid = values.Where(GameMatcher.IsSource).Distinct().Take(Game.MaxEntries).ToList();
+        return values.Count == 0 || valid.Count == 0 && values.Any(v => v != "") ? null : valid;
+    }
+
+    // Archieve notes what it wrote, so that a change by hand shows. Without the note, a database that already read
+    // this file and knows other entries says so.
+    private bool IsChanged(Game game, string name, List<string> entries, List<GameLink> known) =>
+        _document.Root!.Elements(name).Attributes(WrittenName).FirstOrDefault()?.Value is { } written
+            ? written != string.Join(' ', entries)
+            : game.NfoVersion is not null && !entries.SequenceEqual(known.Select(l => l.Source));
+
+    private static List<GameLink> Links(Game game, IEnumerable<string> sources)
+    {
+        var known = game.TextLinks().Concat(game.PictureEntries).ToList();
+        return [.. sources.Select(s => known.Find(l => l.Source == s) ?? new GameLink(s, null, GameMatcher.AddressOf(s)))];
+    }
+
+    private void ApplyEntry(Game game, List<string> sources, DateTime now)
+    {
+        var match = _document.Root!.Elements("source").Attributes(MatchName).FirstOrDefault()?.Value;
+        var known = game.TextLinks();
+        var changed = IsChanged(game, "source", sources, known);
+        if (!changed && game.NfoVersion is not null && sources.SequenceEqual(known.Select(l => l.Source)))
         {
-            game.MatchState = source is null ? "none" : "manual";
+            if (sources.Count > 0)
+                game.DetailsCheckedAt ??= now;
+            return;
+        }
+        if (changed)
+        {
+            game.MatchState = sources.Count == 0 ? "none" : "manual";
             game.ReloadRequested = true;
-            (game.MatchName, game.MatchAddress) = (null, GameMatcher.AddressOf(source));
+            if (sources.Count == 0)
+                game.PictureEntries = [];
         }
-        else if (game.NfoVersion is null || source != game.DetailsSource)
-        {
-            game.MatchState = state;
-            game.MatchAddress = GameMatcher.AddressOf(source);
-        }
-        game.DetailsSource = source;
-        if (source is not null)
+        else
+            game.MatchState = match is "sure" or "unsure" or "manual" or "none" ? match : null;
+
+        var links = Links(game, sources);
+        var first = links.FirstOrDefault();
+        (game.DetailsSource, game.MatchName, game.MatchAddress) = (first?.Source, first?.Name, first?.Address);
+        game.MoreTexts = [.. links.Skip(1)];
+        if (first is not null)
             game.DetailsCheckedAt ??= now;
+    }
+
+    private void ApplyPictureEntries(Game game, List<string> sources)
+    {
+        // Wikipedia has no pictures.
+        var wanted = sources.Where(s => !s.StartsWith("wikidata:", StringComparison.Ordinal)).ToList();
+        if (IsChanged(game, "picturesource", sources, game.PictureEntries))
+            game.PicturesReloadRequested = true;
+        // The same as the texts means that the pictures follow them.
+        game.PictureEntries = wanted.SequenceEqual(game.TextLinks().Select(l => l.Source)) ? [] : Links(game, wanted);
     }
 
     private string? FoundValue(string name) => _document.Root!.Element(name)?.Attribute(FoundName)?.Value;
@@ -146,9 +182,11 @@ public class GameNfo
         var start = Child(_document.Root!, "startfiles");
         foreach (var system in GamePackages.Systems)
             SetStartEntries(start, system, game.StartEntries.Where(e => e.System == system));
-        var entry = Set("source", game.DetailsSource);
-        entry.SetAttributeValue(MatchName, game.MatchState);
-        entry.SetAttributeValue(WrittenName, game.DetailsSource ?? "");
+        var texts = game.TextLinks().Select(l => l.Source).ToList();
+        SetEntries("source", texts, game.MatchState);
+        // Without entries for pictures, an element that is there stays and says so.
+        if (game.PictureEntries.Count > 0 || _document.Root!.Element("picturesource") is not null)
+            SetEntries("picturesource", [.. game.PictureEntries.Select(l => l.Source)]);
         if (game.WrittenPictures is { Count: > 0 } written)
             Set("pictures", null).Add(written.Select(w => w.Split('|')).Where(w => w.Length == 3).Select(w =>
                 new XElement("file", new XAttribute("name", Clean(w[0])), new XAttribute("size", w[1]), new XAttribute(HashName, w[2]))));
@@ -201,13 +239,27 @@ public class GameNfo
 
     private static XElement Child(XElement parent, string name)
     {
-        var element = parent.Element(name);
-        if (element is null)
-            parent.Add(element = new XElement(name));
+        if (parent.Element(name) is { } known)
+            return known;
+        var element = new XElement(name);
+        // In a file that was read, a new element gets a line of its own like the one before it.
+        if (parent.Elements().LastOrDefault() is { } last)
+            last.AddAfterSelf(Gap(last) is { } gap ? [new XText(gap), element] : new XNode[] { element });
+        else
+            parent.Add(element);
         return element;
     }
 
     private XElement Set(string name, string? value) => Set(_document.Root!, name, value);
+
+    // One element per entry. The first one notes all of them.
+    private void SetEntries(string name, List<string> sources, string? match = null)
+    {
+        var first = Set(name, sources.FirstOrDefault());
+        first.SetAttributeValue(MatchName, match);
+        first.SetAttributeValue(WrittenName, string.Join(' ', sources));
+        ReplaceElements(_document.Root!, [first, .. sources.Skip(1).Select(s => new XElement(name, s))]);
+    }
 
     private static XElement Set(XElement parent, string name, string? value)
     {
@@ -259,16 +311,19 @@ public class GameNfo
         return NullIfEmpty(line.Length > StartEntry.MaxName ? line[..StartEntry.MaxName].TrimEnd() : line);
     }
 
-    // Replaces the elements of the system where they are. Without entries one empty element stays.
-    private static void SetStartEntries(XElement parent, string system, IEnumerable<StartEntry> entries)
-    {
-        var elements = entries.Select(entry => new XElement(
+    // Without entries one empty element stays.
+    private static void SetStartEntries(XElement parent, string system, IEnumerable<StartEntry> entries) =>
+        ReplaceElements(parent, entries.Select(entry => new XElement(
                 system,
                 entry.Name is { } name ? new XAttribute("name", Clean(name)) : null,
                 entry.Arguments is { } arguments ? new XAttribute("arguments", Clean(arguments)) : null,
                 Clean(entry.Path)))
-            .DefaultIfEmpty(new XElement(system)).ToList();
-        var old = parent.Elements(system).ToList();
+            .DefaultIfEmpty(new XElement(system)).ToList());
+
+    // Replaces the elements with the name of the new ones where they are.
+    private static void ReplaceElements(XElement parent, List<XElement> elements)
+    {
+        var old = parent.Elements(elements[0].Name).ToList();
         if (old.Count == 0)
         {
             parent.Add(elements);
@@ -279,9 +334,11 @@ public class GameNfo
         old.Skip(1).Select(Gap).OfType<XText>().ToList().ForEach(g => g.Remove());
         old[0].AddBeforeSelf(elements.SelectMany((e, i) => i > 0 && gap is not null ? [new XText(gap), e] : new XNode[] { e }));
         old.Remove();
-
-        static XText? Gap(XElement element) => element.PreviousNode is XText text && string.IsNullOrWhiteSpace(text.Value) ? text : null;
     }
+
+    // The line break and indent in front of an element.
+    private static XText? Gap(XElement element) =>
+        element.PreviousNode is XText text && string.IsNullOrWhiteSpace(text.Value) ? text : null;
 
     private static string? NullIfEmpty(string value) => value == "" ? null : value;
 }

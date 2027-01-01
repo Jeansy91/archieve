@@ -96,6 +96,10 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("MatchState")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("MoreTexts")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("NfoVersion")
                         .HasColumnType("TEXT");
 
@@ -106,6 +110,13 @@ namespace Archieve.Server.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PictureCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PictureEntries")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PicturesReloadRequested")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("PicturesSource")

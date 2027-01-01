@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Archieve.Server.Data;
@@ -25,15 +26,20 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
         model.Entity<WishUser>().HasKey(u => new { u.WishId, u.UserId });
         model.Entity<Wish>().HasMany(w => w.Users).WithOne().HasForeignKey(u => u.WishId);
         model.Entity<WishUser>().HasOne(u => u.User).WithMany().HasForeignKey(u => u.UserId);
-        // One JSON text. The migration "MehrereStartdateien" writes it too, with the same property names.
-        model.Entity<Game>().Property(g => g.StartEntries).HasConversion(
+        // One JSON text each. The migration "MehrereStartdateien" writes StartEntries too, with the same property names.
+        AsJson(model.Entity<Game>().Property(g => g.StartEntries));
+        AsJson(model.Entity<Game>().Property(g => g.MoreTexts));
+        AsJson(model.Entity<Game>().Property(g => g.PictureEntries));
+    }
+
+    private static void AsJson<T>(PropertyBuilder<List<T>> property) where T : notnull =>
+        property.HasConversion(
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
-            v => JsonSerializer.Deserialize<List<StartEntry>>(v, JsonSerializerOptions.Default)!,
-            new ValueComparer<List<StartEntry>>(
+            v => JsonSerializer.Deserialize<List<T>>(v, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<T>>(
                 (a, b) => a!.SequenceEqual(b!),
                 v => v.Aggregate(0, (hash, entry) => HashCode.Combine(hash, entry)),
                 v => v.ToList()));
-    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder conventions) =>
         conventions.Properties<DateTime>().HaveConversion<UtcConverter>();

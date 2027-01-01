@@ -93,6 +93,7 @@ function saved(game: GamePage) {
           <div class="name">
             <strong>{{ game.title }}</strong>
             <small v-if="game.edition || game.year">{{ [game.edition, game.year].filter(Boolean).join(", ") }}</small>
+            <small>Ordner: {{ game.folder }}</small>
             <small>{{ game.suggestion ? `Vermutung: ${game.suggestion}` : "Nichts gefunden" }}</small>
           </div>
           <button

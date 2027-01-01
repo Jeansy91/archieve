@@ -4,14 +4,14 @@ Soundtracks, manuals and the like go into `Extras` in the game's folder, with on
 
 ```
 Nordlicht (2019)/
-  v1.2.7z
   Extras/
+    Artbook/
+    Manual/
+      manual.pdf
     Soundtrack/
       01 Aufbruch.flac
       cover.jpg
-    Manual/
-      manual.pdf
-    Artbook/
+  v1.2.7z
 ```
 
 Extras are not part of the game and are not downloaded when somebody installs it. Every game with extras gets a page for them.

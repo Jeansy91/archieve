@@ -62,13 +62,13 @@ After you have added many games, covers appear little by little, because Steam a
 
 ```
 Kilometer Null [Gold Edition] (2021)/
-  v2.7.7z
-  game.nfo
-  cover.jpg
-  banner.jpg
-  logo.png
   Screenshots/
     01.jpg
+  banner.jpg
+  cover.jpg
+  game.nfo
+  logo.png
+  v2.7.7z
 ```
 
 For a game that is a single archive, everything lies next to it: `Halbmast.nfo`, `Halbmast.jpg`, `Halbmast-banner.jpg`, `Halbmast-logo.png`, `Halbmast-screenshot-01.jpg`.

@@ -62,13 +62,13 @@ Nach dem Hinzufügen vieler Spiele erscheinen die Cover nach und nach, weil Stea
 
 ```
 Kilometer Null [Gold Edition] (2021)/
-  v2.7.7z
-  game.nfo
-  cover.jpg
-  banner.jpg
-  logo.png
   Screenshots/
     01.jpg
+  banner.jpg
+  cover.jpg
+  game.nfo
+  logo.png
+  v2.7.7z
 ```
 
 Bei einem Spiel, das nur aus einem Archiv besteht, liegt alles daneben: `Halbmast.nfo`, `Halbmast.jpg`, `Halbmast-banner.jpg`, `Halbmast-logo.png`, `Halbmast-screenshot-01.jpg`.

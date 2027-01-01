@@ -211,12 +211,12 @@ To install and play, get the [Windows client](docs/user/windows-client.md): clic
 ```
 games/
   Kilometer Null [Gold Edition] (2021)/
+    Extras/
+      Manual/
+      Soundtrack/
     v1.0.7z                 complete version
     v1.0-to-v1.1.7z         update
     v1.1-linux.7z           version for Linux
-    Extras/
-      Soundtrack/
-      Manual/
 ```
 
 More: [games folder](docs/admin/games-folder.md), [versions](docs/admin/versions.md), [extras](docs/admin/extras.md).

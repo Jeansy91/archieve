@@ -5,6 +5,7 @@ import ExtraViewer from "../ExtraViewer.vue";
 import GamePicture from "../GamePicture.vue";
 import MediaIcon from "../MediaIcon.vue";
 import PdfCover from "../PdfCover.vue";
+import PictureStrip from "../PictureStrip.vue";
 import VideoStill from "../VideoStill.vue";
 import { useAction } from "../lib/action";
 import { api, downloadExtra, downloadGroup, previewAddress, type ExtraFile, type GameExtra, type GamePage, type Song } from "../lib/api";
@@ -56,12 +57,6 @@ const sections = computed(() =>
     };
   }),
 );
-
-// Hundreds of pictures would bury what comes after them.
-const few = 11;
-const complete = ref(new Set<string>());
-const shown = (key: string, pictures: ExtraFile[]) =>
-  complete.value.has(key) || pictures.length <= few + 3 ? pictures : pictures.slice(0, few);
 
 const goTo = (kind: string) => document.getElementById(kind)?.scrollIntoView();
 
@@ -149,18 +144,13 @@ const download = (file: ExtraFile) => save(file.name, () => downloadExtra(props.
             <button class="icon" :aria-label="`${file.name} herunterladen`" title="Herunterladen" @click="download(file)"><MediaIcon name="download" /></button>
           </li>
         </ul>
-        <template v-if="group.pictures.length">
-          <ul class="pictures" :class="{ first: shape(section.kind) === 'wide' && group.pictures.length > 4 }">
-            <li v-for="(file, index) in shown(group.key, group.pictures)" :key="file.path">
-              <button :aria-label="`${nameOf(file)} ansehen`" :title="nameOf(file)" @click="view(section.kind, file)">
-                <img :src="previewAddress(id, file, index === 0 && group.pictures.length > 4)" alt="" loading="lazy" decoding="async" />
-              </button>
-            </li>
-          </ul>
-          <button v-if="shown(group.key, group.pictures).length < group.pictures.length" class="quiet" @click="complete.add(group.key)">
-            Alle {{ group.pictures.length }} Bilder zeigen
-          </button>
-        </template>
+        <PictureStrip
+          v-if="group.pictures.length"
+          :id="id"
+          :files="group.pictures"
+          :opening="shape(section.kind) === 'wide' && group.pictures.length > 4"
+          @view="(file) => view(section.kind, file)"
+        />
         <ul v-if="group.others.length" class="files">
           <li v-for="file in group.others" :key="file.path">
             <strong>{{ file.name }}</strong>

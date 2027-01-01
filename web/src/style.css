@@ -828,7 +828,7 @@ form.toolbar {
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   padding: 3rem var(--gutter) 0;
-  scroll-margin-top: 1rem;
+  scroll-margin-top: 2rem;
 }
 .extras > section > h2 {
   font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem);
@@ -983,7 +983,7 @@ button.icon:hover:not(:disabled) {
 }
 
 /* Books, videos and pictures: leaning planes with upright content. */
-:is(.books, .videos, .pictures) li > button:first-child {
+:is(.books li, .videos li, .pictures, .pictures li) > button:first-child {
   display: block;
   width: 100%;
   padding: 0;
@@ -991,13 +991,13 @@ button.icon:hover:not(:disabled) {
   background: var(--surface);
   transform: skewX(var(--lean));
 }
-:is(.books, .videos, .pictures) li > button:first-child::before {
+:is(.books li, .videos li, .pictures, .pictures li) > button:first-child::before {
   content: none;
 }
-:is(.books, .videos, .pictures) li > button:first-child:focus-visible {
+:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:focus-visible {
   outline-offset: -3px;
 }
-:is(.books, .videos, .pictures) li > button:first-child:hover {
+:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:hover {
   filter: brightness(1.12);
 }
 :is(.books, .videos, .pictures) :is(img, canvas, video) {
@@ -1079,36 +1079,62 @@ button.icon:hover:not(:disabled) {
 }
 .pictures {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 45%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 5px;
-  padding: 0 0.9rem !important;
+  width: 100%;
+  --height: clamp(7rem, 12vw, 10.5rem);
+  --shape: 16 / 10;
+}
+.square .pictures {
+  --height: 7rem;
+  --shape: 1;
+}
+.tall .pictures {
+  --height: clamp(12rem, 20vw, 18rem);
+  --shape: 3 / 4;
+}
+.pictures > .opening {
+  aspect-ratio: 21 / 8;
+  /* Half of what the lean adds on each side: tan(8deg) * 8/21 / 2. */
+  width: auto !important;
+  margin: 0 2.7%;
+}
+.pictures ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  grid-template-rows: var(--height);
+  justify-content: start;
+  gap: 5px;
+  /* tan(8deg) / 2 = 7% */
+  padding: 0 calc(var(--height) * 0.071) !important;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.pictures ul.double {
+  grid-template-rows: var(--height) var(--height);
+}
+.pictures li {
+  height: 100%;
+  aspect-ratio: var(--shape);
 }
 .pictures li > button:first-child {
   height: 100%;
-}
-.pictures li {
-  aspect-ratio: 16 / 10;
-}
-.square .pictures {
-  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-}
-.square .pictures li {
-  aspect-ratio: 1;
-}
-.tall .pictures {
-  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 45%), 1fr));
-}
-.tall .pictures li {
-  aspect-ratio: 3 / 4;
 }
 :is(.square, .tall) .pictures img {
   width: 120%;
   margin-left: -10%;
 }
-/* The first picture opens the series. */
-.pictures.first li:first-child {
-  grid-column: 1 / -1;
-  aspect-ratio: 21 / 8;
+.turn {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 0.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pictures ul {
+    scroll-behavior: smooth;
+  }
 }
 .files li {
   display: flex;

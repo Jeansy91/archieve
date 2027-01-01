@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
 import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MarkdownText from "../MarkdownText.vue";
+import MatchPicker from "../MatchPicker.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
@@ -34,6 +35,14 @@ const listOf = (isNewest: boolean) => {
 const olderVersions = "Ältere Versionen";
 const showOlder = ref(false);
 
+const matchRow = "Zuordnung";
+const shops: Record<string, string> = { steam: "Steam", gog: "GOG", wikidata: "Wikipedia" };
+/** Where the entry of the game is, if it has one with a page. */
+const shop = computed(() => {
+  const { source, address, name } = game.value?.match ?? {};
+  return address ? (shops[source?.split(":")[0] ?? ""] ?? name ?? "Eintrag") : null;
+});
+
 const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
   const { edition, genre, year, developer, addedAt, size, isGog } = game.value;
@@ -43,6 +52,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     ["Erschienen", year],
     ["Entwickler", developer],
     ["Herkunft", isGog ? "GOG" : ""],
+    [matchRow, shop.value],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
     // The client says this next to its install button.
@@ -54,6 +64,24 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
 });
 
 const describing = ref(false);
+const matching = ref(false);
+let opener: HTMLElement | null = null;
+function openMatch(event: Event) {
+  opener = event.currentTarget as HTMLElement;
+  matching.value = true;
+}
+async function closeMatch() {
+  matching.value = false;
+  await nextTick();
+  // The button of the note may be gone, the one next to the facts stays.
+  (opener?.isConnected ? opener : document.getElementById("change-match"))?.focus();
+}
+function matched(page: GamePage) {
+  game.value = page;
+  // Another entry has other texts, so the AI may be asked again.
+  queued.value = false;
+  closeMatch();
+}
 
 const sourceNames: Record<string, string> = { steam: "Steam", gog: "GOG", wikipedia: "Wikipedia" };
 const sources = computed(() => game.value?.descriptionSources?.split(" ").filter(Boolean) ?? []);
@@ -144,13 +172,20 @@ onMounted(() =>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
+          <MatchPicker v-if="matching" :id="id" :title="game.title" @saved="matched" @cancel="closeMatch" />
+          <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching" class="doubt">
+            <p class="problem">Archieve ist nicht sicher, ob das das richtige Spiel ist.</p>
+            <div class="actions">
+              <button class="quiet" @click="openMatch">Zuordnung prüfen</button>
+            </div>
+          </div>
           <DescriptionEditor
             v-if="describing"
             :game="game"
             @changed="(saved) => (game = saved)"
             @close="describing = false"
           />
-          <div v-else-if="game.description" class="description">
+          <div v-else-if="game.description && !matching" class="description">
             <MarkdownText :text="game.description" :lang="game.descriptionLanguage ?? undefined" />
             <div v-if="origin" class="origin">
               <p v-if="origin.other">{{ origin.other }}</p>
@@ -162,9 +197,9 @@ onMounted(() =>
             </div>
           </div>
           <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
-          <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
-          <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
-          <div v-if="manages && !describing && !searching" class="actions">
+          <p v-else-if="game.detailsPending && !matching">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
+          <p v-else-if="!matching">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <div v-if="manages && !describing && !searching && !matching" class="actions">
             <button class="quiet" @click="describing = true">
               {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
             </button>
@@ -195,6 +230,9 @@ onMounted(() =>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>
               </dd>
+              <dd v-else-if="name === matchRow">
+                <a :href="game.match.address!" :title="game.match.name ?? undefined" target="_blank" rel="noopener noreferrer">{{ value }}</a>
+              </dd>
               <dd v-else>{{ value }}</dd>
             </div>
           </dl>
@@ -223,6 +261,9 @@ onMounted(() =>
               {{ game.edition ? "Edition ändern" : "Edition angeben" }}
             </button>
             <button v-if="versionNames.length > 1" class="quiet" @click="sorting = true">Versionen sortieren</button>
+            <button v-if="!describing && !searching && !matching" id="change-match" class="quiet" @click="openMatch">
+              Zuordnung ändern
+            </button>
           </div>
         </aside>
       </div>

@@ -76,6 +76,69 @@ export interface GamePage extends Omit<Game, "picture"> {
   isGog: boolean;
   /** Nobody has looked up the details yet. */
   detailsPending: boolean;
+  /** The entry online that the game belongs to. */
+  match: {
+    /** For example "steam:400". */
+    source: string | null;
+    state: MatchState;
+    /** Of the entry's page. */
+    address: string | null;
+    name: string | null;
+  };
+}
+
+/** Null: not looked up yet. "unsure": a guess, or nothing found. "none": an admin said that there is no entry. */
+export type MatchState = "sure" | "unsure" | "manual" | "none" | null;
+
+/** A game whose entry is not sure. */
+export interface MatchItem {
+  id: string;
+  title: string;
+  edition: string | null;
+  year: number | null;
+  cover: string | null;
+  source: string | null;
+  /** Name of the guessed entry, null if nothing was found. */
+  suggestion: string | null;
+}
+
+export interface Matches {
+  open: MatchItem[];
+  /** Games that are still looked up. */
+  pending: number;
+  problem: string | null;
+}
+
+export interface Candidate {
+  source: string;
+  shop: "Steam" | "GOG" | "Wikipedia";
+  title: string;
+  year: number | null;
+  picture: string | null;
+  address: string;
+  /** Title and year prove that it is this game. */
+  fits: boolean;
+}
+
+export interface Candidates {
+  candidates: Candidate[];
+  /** A website did not answer, so the list may be incomplete. */
+  problem: string | null;
+}
+
+export interface GameMatch extends Candidates {
+  source: string | null;
+  state: MatchState;
+  current: Candidate | null;
+  searchTerm: string;
+  /** Pictures in the game's folder of which nobody knows whether the user put them there. */
+  unknownPictures: number;
+}
+
+export interface MatchChange {
+  source: string | null;
+  mode: "entry" | "none" | "auto";
+  replacePictures: boolean;
 }
 
 export type AiProvider = "claude" | "openai" | "gemini" | "other";
@@ -93,8 +156,8 @@ export interface AiSettings {
   pausedUntil: string | null;
   /** German, shown as it is. */
   problem: string | null;
-  /** Games whose found texts may be about another one, so the AI writes nothing. */
-  unsure: { id: string; title: string }[];
+  /** Games the AI leaves alone, because their entry is not sure. */
+  unsureCount: number;
 }
 
 export interface AiChange {
@@ -217,6 +280,16 @@ async function page(method: string, path: string, body?: unknown): Promise<GameP
   return { ...game, cover: pictureOrNull(game.cover), logo: pictureOrNull(game.logo), pictures: game.pictures.map(fileAddress) };
 }
 
+const withPictures = <T extends Candidates>(found: T): T => ({
+  ...found,
+  candidates: found.candidates.map((c) => ({ ...c, picture: pictureOrNull(c.picture) })),
+});
+
+async function matches(): Promise<Matches> {
+  const found = await request<Matches>("GET", "/matches");
+  return { ...found, open: found.open.map((g) => ({ ...g, cover: pictureOrNull(g.cover) })) };
+}
+
 export const api = {
   status: () => request<Status>("GET", "/status"),
   setup: (name: string, password: string) => request<User>("POST", "/setup", { name, password }),
@@ -235,6 +308,12 @@ export const api = {
   extras: (id: string) => request<GameExtra[]>("GET", `/games/${id}/extras`),
   songs: (id: string) => request<Song[]>("GET", `/games/${id}/extras/songs`),
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),
+  matches,
+  match: async (id: string) => withPictures(await request<GameMatch>("GET", `/games/${id}/match`)),
+  searchMatch: async (id: string, query: string) =>
+    withPictures(await request<Candidates>("GET", `/games/${id}/match/search?query=${encodeURIComponent(query)}`)),
+  /** Takes a while: details, pictures and texts are loaded again. */
+  setMatch: (id: string, change: MatchChange) => page("PUT", `/games/${id}/match`, change),
   setEdition: (id: string, edition: string) => page("PUT", `/games/${id}/edition`, { edition }),
   /** Empty brings back the description that was found online. */
   setDescription: (id: string, description: string, language: Language) =>

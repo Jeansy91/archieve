@@ -8,6 +8,7 @@ import CredentialsView from "./views/CredentialsView.vue";
 import GameView from "./views/GameView.vue";
 import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
+import MatchesView from "./views/MatchesView.vue";
 import UsersView from "./views/UsersView.vue";
 
 declare module "vue-router" {
@@ -27,6 +28,7 @@ export const router = createRouter({
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/konto", name: "account", component: AccountView },
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
+    { path: "/zuordnung", name: "matches", component: MatchesView, meta: { admin: true } },
     { path: "/ki", name: "ai", component: AiView, meta: { admin: true } },
     { path: "/einrichten", name: "setup", component: CredentialsView, props: { mode: "setup" }, meta: { open: true } },
     { path: "/anmelden", name: "login", component: CredentialsView, props: { mode: "login" }, meta: { open: true } },

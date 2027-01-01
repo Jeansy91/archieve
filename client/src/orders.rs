@@ -36,6 +36,9 @@ const INSTALLED: &str = "Ist installiert und bereit zum Spielen.";
 const FAILED: &str = "Die Installation hat nicht geklappt.";
 /// So many orders are remembered as announced.
 const REMEMBERED: usize = 200;
+/// The server never lists more orders. A longer list is not cut, as the rest would count as gone.
+const MOST_ORDERS: usize = 200;
+const LONGEST_TITLE: usize = 200;
 
 /// What the agent needs from the app around it.
 pub trait Host: Send + Sync + 'static {
@@ -99,6 +102,9 @@ struct Saved {
     begun: BTreeMap<String, String>,
     /// Games whose unfinished installation was begun by an order that is over.
     left: BTreeSet<String>,
+    /// Orders whose installation was cancelled here, until the server knows. They only are
+    /// reported, never begun or cancelled.
+    stopped: BTreeSet<String>,
     /// Orders whose installation was already announced.
     announced: Vec<String>,
 }
@@ -110,6 +116,7 @@ impl Saved {
             return false;
         }
         self.device = Some(device.into());
+        self.stopped.clear();
         self.left
             .extend(std::mem::take(&mut self.begun).into_values());
         true
@@ -356,6 +363,21 @@ impl Orders {
         }
     }
 
+    /// The user cancels the installation of this game here, so no order has a say in it anymore.
+    /// To be called before the installation is cancelled.
+    pub fn cancelled_here(&self, game: &str) {
+        self.change(|saved| {
+            saved.left.remove(game);
+            saved.begun.retain(|order, g| {
+                let keep = g != game;
+                if !keep {
+                    saved.stopped.insert(order.clone());
+                }
+                keep
+            });
+        });
+    }
+
     /// Never returns.
     pub async fn run(&self) {
         let mut switched = self.switched.subscribe();
@@ -468,7 +490,9 @@ impl Orders {
             };
             poll = None;
             let list = match &answer {
-                Some((200, text)) => serde_json::from_str::<List>(text).ok(),
+                Some((200, text)) => serde_json::from_str::<List>(text)
+                    .ok()
+                    .filter(|list| list.orders.len() <= MOST_ORDERS),
                 _ => None,
             };
             if let Some(list) = list {
@@ -617,7 +641,16 @@ impl Orders {
             .orders
             .into_iter()
             .filter(|o| valid_id(&o.id))
+            .map(|mut order| {
+                order.title = clean(&order.title);
+                order
+            })
             .collect();
+        // Nothing is left to tell about an order that is gone.
+        let listed = |id: &String| orders.iter().any(|o| o.id == *id);
+        if !self.saved.lock().unwrap().stopped.iter().all(listed) {
+            self.change(|saved| saved.stopped.retain(listed));
+        }
         let cancelled = self.saved.lock().unwrap().cancelled(&orders);
         for (order, game) in cancelled {
             self.change(|saved| saved.begun.remove(&order));
@@ -653,6 +686,7 @@ impl Orders {
             return;
         }
         (memory.cancelling).retain(|game| self.games.progress(game).is_some());
+        self.forget_left();
         for order in memory.orders.clone() {
             if !memory.tracks.contains_key(&order.id) {
                 self.take(order, memory);
@@ -665,6 +699,15 @@ impl Orders {
         }
     }
 
+    /// Without a job there is no unfinished installation, and a later one is the user's.
+    fn forget_left(&self) {
+        let open = |game: &String| self.games.progress(game).is_some();
+        let all_open = self.saved.lock().unwrap().left.iter().all(open);
+        if !all_open {
+            self.change(|saved| saved.left.retain(open));
+        }
+    }
+
     fn take(&self, order: Order, memory: &mut Memory) {
         let game = &order.game_id;
         // Read in this order, as an installation is noted before its job ends.
@@ -674,10 +717,15 @@ impl Orders {
         if memory.cancelling.contains(game) && job.is_some() {
             return;
         }
-        let begun = self.saved.lock().unwrap().begun.contains_key(&order.id);
+        let (begun, stopped) = {
+            let saved = self.saved.lock().unwrap();
+            let begun = saved.begun.contains_key(&order.id);
+            (begun, saved.stopped.contains(&order.id))
+        };
         let mut track = Track::new(order);
         match job {
             _ if installed => self.finish(&mut track, Report::new("done"), memory),
+            _ if stopped => self.fail(&mut track, CANCELLED_HERE.into(), memory),
             Some(job) if job.status != Status::Failed => {}
             // Its end is still to be told.
             None if begun => self.fail(&mut track, CANCELLED_HERE.into(), memory),
@@ -734,6 +782,9 @@ impl Orders {
                     ..Report::new("done")
                 };
                 self.finish(&mut track, done, memory);
+            } else if self.saved.lock().unwrap().stopped.contains(id) {
+                // A job that is there now was started by hand.
+                self.fail(&mut track, CANCELLED_HERE.into(), memory);
             } else if let Some(job) = job {
                 let error = job.error.unwrap_or_default();
                 match job.status {
@@ -788,12 +839,18 @@ impl Orders {
 
     fn fail(&self, track: &mut Track, error: String, memory: &mut Memory) {
         let (order, game) = (&track.order.id, &track.order.game_id);
-        // Without a job, the note stays until the server knows, so that it is not begun again.
-        if self.games.progress(game).is_some() {
+        let job = self.games.progress(game).is_some();
+        if job {
             self.change(|saved| {
                 if let Some(game) = saved.begun.remove(order) {
                     saved.left.insert(game);
                 }
+            });
+        } else if error == CANCELLED_HERE {
+            // Noted until the server knows, so that it is not begun again.
+            self.change(|saved| {
+                saved.begun.remove(order);
+                saved.stopped.insert(order.clone());
             });
         }
         self.announce(&track.order, "failed", FAILED, memory);
@@ -832,7 +889,10 @@ impl Orders {
                 let last = report.is_final();
                 // A 404 for progress leaves it to the next list whether to cancel.
                 if last {
-                    self.change(|saved| saved.begun.remove(id));
+                    self.change(|saved| {
+                        saved.begun.remove(id);
+                        saved.stopped.remove(id);
+                    });
                 }
                 if last || status == 404 {
                     memory.count += 1;
@@ -870,6 +930,13 @@ impl Orders {
         }
         self.host.changed();
     }
+}
+
+/// A title of an order as it may be saved and shown.
+fn clean(title: &str) -> String {
+    (title.chars().filter(|c| !c.is_control()))
+        .take(LONGEST_TITLE)
+        .collect()
 }
 
 fn computer_name() -> String {

@@ -438,6 +438,109 @@ async fn cancelling_here_is_told_and_retrying_works() {
 }
 
 #[tokio::test]
+async fn cancelling_here_ends_the_say_of_the_order() {
+    let mut world = World::new().await;
+    world.stuck.store(true, Ordering::Relaxed);
+    world.server().order(ORDER, ID, None);
+    world.start();
+    world.until("begun", |w| w.begun() == 1).await;
+    world.server().refuses = Some(503);
+    world.orders.cancelled_here(ID);
+    world.setup.games.cancel(ID);
+    world
+        .until("cancelled", |w| w.setup.shown(ID).is_none())
+        .await;
+    // The end arrives after a restart, and nothing begins again.
+    world.restart().await;
+    pause(100).await;
+    world.server().refuses = None;
+    world
+        .until("failed", |w| {
+            w.server()
+                .states(ORDER)
+                .last()
+                .is_some_and(|s| s == "failed")
+        })
+        .await;
+    assert_eq!(world.server().error(), CANCELLED_HERE);
+    pause(100).await;
+    assert!(world.setup.shown(ID).is_none());
+
+    // Started by hand before the server knows, then withdrawn.
+    world.server().order("1f", ID, None);
+    world.until("begun", |w| w.begun() == 1).await;
+    world.server().refuses = Some(503);
+    world.orders.cancelled_here(ID);
+    world.setup.games.cancel(ID);
+    world
+        .until("cancelled", |w| w.setup.shown(ID).is_none())
+        .await;
+    world.setup.games.prepare(ID, "Meins", None, None).unwrap();
+    world.restart().await;
+    pause(100).await;
+    world.server().withdraw();
+    pause(200).await;
+    assert!(world.setup.shown(ID).is_some());
+    assert_eq!(world.begun(), 0);
+    world.setup.games.cancel(ID);
+}
+
+#[tokio::test]
+async fn what_is_left_is_forgotten_with_the_installation() {
+    let mut world = World::new().await;
+    world.stuck.store(true, Ordering::Relaxed);
+    world.server().order(ORDER, ID, None);
+    world.start();
+    world.until("begun", |w| w.begun() == 1).await;
+    {
+        let mut server = world.server();
+        server.device = "d2".into();
+        server.withdraw();
+    }
+    let left = |w: &World| w.orders.saved.lock().unwrap().left.len();
+    world.until("left", |w| left(w) == 1).await;
+    world.setup.games.cancel(ID);
+    world.until("forgotten", |w| left(w) == 0).await;
+}
+
+#[tokio::test]
+async fn a_list_that_is_too_long_counts_for_nothing() {
+    let mut world = World::new().await;
+    world.stuck.store(true, Ordering::Relaxed);
+    world.server().order(ORDER, ID, None);
+    world.start();
+    world.until("begun", |w| w.begun() == 1).await;
+    {
+        let mut server = world.server();
+        server.withdraw();
+        for n in 0..=MOST_ORDERS {
+            server.order(&format!("a{n:x}"), ID, None);
+        }
+    }
+    world
+        .until("problem", |w| {
+            w.orders.problem().as_deref() == Some(UNREACHABLE)
+        })
+        .await;
+    assert!(world.setup.shown(ID).is_some());
+    assert_eq!(world.begun(), 1);
+    world.setup.games.cancel(ID);
+}
+
+#[tokio::test]
+async fn a_title_of_an_order_is_cleaned() {
+    let mut world = World::new().await;
+    world.stuck.store(true, Ordering::Relaxed);
+    world.server().order(ORDER, ID, None);
+    world.server().orders[0]["title"] = format!("A\r\n\u{7}{}", "ü".repeat(300)).into();
+    world.start();
+    world.until("begun", |w| w.begun() == 1).await;
+    let title = json!(world.setup.shown(ID).unwrap())["title"].clone();
+    assert_eq!(title, format!("A{}", "ü".repeat(199)));
+    world.setup.games.cancel(ID);
+}
+
+#[tokio::test]
 async fn a_restart_and_a_lost_server_go_on_by_themselves() {
     let mut world = World::new().await;
     world.stuck.store(true, Ordering::Relaxed);

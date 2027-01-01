@@ -207,7 +207,12 @@ fn update(
 }
 
 #[tauri::command]
-async fn cancel_install(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+async fn cancel_install(
+    id: String,
+    games: State<'_, Arc<Games>>,
+    orders: State<'_, Arc<Orders>>,
+) -> Result<(), String> {
+    orders.cancelled_here(&id);
     background(&games, move |games| games.cancel(&id)).await
 }
 

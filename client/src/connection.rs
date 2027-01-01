@@ -16,6 +16,8 @@ use url::Url;
 use crate::{remote::CHANGED, unpack::is_device};
 
 const COOKIE: &str = "archieve_session";
+/// The longest answer `send_as` takes. A device with 20,000 installed games is about 1 MB.
+const LONGEST_ANSWER: usize = 4 * 1024 * 1024;
 pub const UNREACHABLE: &str = "Der Server ist nicht erreichbar.";
 pub const SIGNED_OUT: &str = "Melde dich erst wieder an.";
 pub const NOT_SAVED: &str = "Die Einstellungen lassen sich nicht speichern.";
@@ -118,7 +120,8 @@ impl Connection {
     }
 
     /// Asks exactly that server with exactly that session, even if another one was chosen
-    /// since. Never changes the session. None if the server cannot be reached.
+    /// since. Never changes the session. None if the server cannot be reached, or if its
+    /// answer is too long.
     pub async fn send_as(
         &self,
         who: &Identity,
@@ -133,9 +136,16 @@ impl Connection {
         if let Some(body) = body {
             request = request.json(body);
         }
-        let response = request.send().await.ok()?;
+        let mut response = request.send().await.ok()?;
         let status = response.status().as_u16();
-        Some((status, response.text().await.ok()?))
+        let mut text = Vec::new();
+        while let Some(chunk) = response.chunk().await.ok()? {
+            if text.len() + chunk.len() > LONGEST_ANSWER {
+                return None;
+            }
+            text.extend_from_slice(&chunk);
+        }
+        Some((status, String::from_utf8_lossy(&text).into_owned()))
     }
 
     pub async fn connect(&self, address: &str) -> Result<(), String> {

@@ -4,8 +4,8 @@ import { useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import SearchResults from "../SearchResults.vue";
 import { useAction } from "../lib/action";
-import { api, type Library } from "../lib/api";
-import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, tileRows } from "../lib/games";
+import { api, type Game, type Library } from "../lib/api";
+import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, sharedTitles, tileRows } from "../lib/games";
 import { session } from "../lib/session";
 
 const { busy, error, run } = useAction();
@@ -71,6 +71,9 @@ function openBest() {
   if (best) router.push({ name: "game", params: { id: best.id } });
 }
 
+const shared = computed(() => sharedTitles(games.value));
+const noteOf = (game: Game) => [game.edition, shared.value.has(game.title) && game.year].filter(Boolean).join(", ");
+
 const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`)?.scrollIntoView();
 </script>
 
@@ -110,10 +113,10 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
             <h2 v-if="letter"><span><b>{{ letter }}</b></span></h2>
             <RouterLink :to="{ name: 'game', params: { id: game.id } }">
               <GamePicture :game="game" />
-              <p :class="{ edition: game.edition }" :title="[game.title, game.edition].filter(Boolean).join(', ')">
+              <p :class="{ edition: noteOf(game) }" :title="[game.title, noteOf(game)].filter(Boolean).join(', ')">
                 <span>
                   <strong>{{ game.title }}</strong>
-                  <small v-if="game.edition">{{ game.edition }}</small>
+                  <small v-if="noteOf(game)">{{ noteOf(game) }}</small>
                 </span>
               </p>
             </RouterLink>

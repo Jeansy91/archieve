@@ -21,6 +21,16 @@ export interface LetterGroup {
 
 const nameOf = (game: Game) => (game.edition ? `${game.title} ${game.edition}` : game.title);
 
+const byName = (a: Game, b: Game) => collator.compare(nameOf(a), nameOf(b)) || (a.year ?? 0) - (b.year ?? 0);
+
+/** The titles that more than one game has. Only the year tells them apart. */
+export function sharedTitles(games: Game[]): Set<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { title } of games) (seen.has(title) ? shared : seen).add(title);
+  return shared;
+}
+
 /** The games by first letter. "#" holds the rest and comes first. */
 export function groupGames(games: Game[]): LetterGroup[] {
   const groups = new Map<string, Game[]>();
@@ -31,7 +41,7 @@ export function groupGames(games: Game[]): LetterGroup[] {
     else groups.set(letter, [game]);
   }
   return [...groups]
-    .map(([letter, found]) => ({ letter, games: found.sort((a, b) => collator.compare(nameOf(a), nameOf(b))) }))
+    .map(([letter, found]) => ({ letter, games: found.sort(byName) }))
     .sort((a, b) => (a.letter < b.letter ? -1 : 1));
 }
 
@@ -71,7 +81,7 @@ export function searchGames(games: Game[], query: string): Game[] {
   return games
     .filter((game) => words.every((word) => plain(nameOf(game)).includes(word)))
     .map((game) => ({ game, rank: rank(game) }))
-    .sort((a, b) => a.rank - b.rank || collator.compare(nameOf(a.game), nameOf(b.game)))
+    .sort((a, b) => a.rank - b.rank || byName(a.game, b.game))
     .map(({ game }) => game);
 }
 

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Archieve.Server.Api;
+using Archieve.Server.Data;
 using Archieve.Server.Library;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -132,14 +134,61 @@ public class LibraryTests
     {
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
-        string[] folders = ["Gothic_II_(Gold_Edition)", "Fallout 3 [GOTY]", "Doom (1993)", "(Gold Edition)", "Expedition (Expeditionen)"];
+        string[] folders = ["Gothic_II_(Gold_Edition)", "Fallout 3 [GOTY]", "Doom (Version 2)", "(Gold Edition)", "Expedition (Expeditionen)"];
         foreach (var folder in folders)
             AddGame(server, folder);
         await ScanAsync(admin);
 
         Assert.Equal(
-            [("(Gold Edition)", null), ("Doom (1993)", null), ("Expedition (Expeditionen)", null), ("Fallout 3", "GOTY"), ("Gothic II", "Gold Edition")],
+            [("(Gold Edition)", null), ("Doom (Version 2)", null), ("Expedition (Expeditionen)", null), ("Fallout 3", "GOTY"), ("Gothic II", "Gold Edition")],
             (await GamesAsync(admin)).Select(g => (g.Title, g.Edition)).OrderBy(g => g.Title, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Balatro (2024)", "Balatro", null, 2024)]
+    [InlineData("Gothic II [Gold Edition] (2003)", "Gothic II", "Gold Edition", 2003)]
+    [InlineData("Gothic II (2003) [Gold Edition]", "Gothic II", "Gold Edition", 2003)]
+    [InlineData("Gothic [Remastered] (2026)", "Gothic", "Remastered", 2026)]
+    [InlineData("Gothic [Remastered]", "Gothic [Remastered]", null, null)]
+    [InlineData("Anno (1602) (1998)", "Anno (1602)", null, 1998)]
+    [InlineData("Cyberpunk 2077", "Cyberpunk 2077", null, null)]
+    [InlineData("(2024)", "(2024)", null, null)]
+    [InlineData("Spiel [] (2024)", "Spiel []", null, 2024)]
+    public async Task The_year_at_the_end_of_the_name_is_no_part_of_the_title(string folder, string title, string? edition, int? year)
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, folder);
+        AddGame(server, "_Redistributables");
+        await ScanAsync(admin);
+
+        var game = Assert.Single(await GamesAsync(admin));
+        Assert.Equal((title, edition, year), (game.Title, game.Edition, game.Year));
+    }
+
+    [Fact]
+    public async Task Names_from_an_earlier_version_are_corrected_but_the_edition_of_an_admin_stays()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Gothic II [Gold Edition] (2003)");
+        AddGame(server, "Portal [Gold Edition] (2007)");
+        await ScanAsync(admin);
+        await using (var scope = server.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
+            foreach (var game in db.Games)
+            {
+                game.Edition = game.Title == "Portal" ? "Von Hand" : null;
+                (game.Title, game.Year) = (game.Folder, null);
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+
+        Assert.Equal(new ScanResult(0, 0, 2), await ScanAsync(admin));
+        Assert.Equal(
+            [("Gothic II", "Gold Edition", 2003), ("Portal", "Von Hand", 2007)],
+            (await GamesAsync(admin)).OrderBy(g => g.Title).Select(g => (g.Title, g.Edition, g.Year)));
     }
 
     [Fact]

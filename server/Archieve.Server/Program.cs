@@ -44,6 +44,8 @@ services.AddHostedService(s => s.GetRequiredService<Backups>());
 services.AddSingleton(new GamesFolder(
     Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games"),
     builder.Configuration["ARCHIEVE_MORE_GAMES"] is { Length: > 0 } more ? Path.GetFullPath(more) : null));
+services.AddSingleton(new ClientFolder(Path.GetFullPath(
+    builder.Configuration["ARCHIEVE_CLIENT"] is { Length: > 0 } installers ? installers : Path.Combine(AppContext.BaseDirectory, "client"))));
 services.AddSingleton<GameMedia>();
 services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
@@ -171,6 +173,7 @@ AccountEndpoints.Map(api);
 AdminEndpoints.Map(api);
 LibraryEndpoints.Map(api);
 DownloadEndpoints.Map(api);
+ClientEndpoints.Map(api);
 ExtraEndpoints.Map(api);
 AiEndpoints.Map(api);
 MatchEndpoints.Map(api);

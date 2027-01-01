@@ -72,6 +72,7 @@ async function changeServer() {
             <RouterLink v-if="manages" to="/nutzer">Nutzer</RouterLink>
             <RouterLink v-if="manages" to="/zuordnung">Zuordnung</RouterLink>
             <RouterLink v-if="manages" to="/ki">KI</RouterLink>
+            <RouterLink v-if="!inClient" to="/windows-client">Client</RouterLink>
             <RouterLink to="/konto">{{ session.user.name }}</RouterLink>
             <button class="quiet" :disabled="busy" @click="run(signOut)">Abmelden</button>
           </nav>

@@ -10,7 +10,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The log no longer lists every request and database command, so that messages are easy to find
 - The logo on the pages for setup and sign-in is no longer cut off in large windows
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
-
+- Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.
 - Users can [wish for games](docs/user/wishes.md) that are missing and join the wishes of others. Admins [accept or decline](docs/admin/wishes.md) them, with price and link to Steam or GOG. Archieve ticks a wish off once the game is in a games folder.
 
 ### Windows client

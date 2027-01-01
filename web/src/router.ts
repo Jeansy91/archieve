@@ -3,6 +3,7 @@ import { inClient } from "./lib/client";
 import { loadSession, manages, session } from "./lib/session";
 import AiView from "./views/AiView.vue";
 import AccountView from "./views/AccountView.vue";
+import ClientView from "./views/ClientView.vue";
 import ConnectView from "./views/ConnectView.vue";
 import CredentialsView from "./views/CredentialsView.vue";
 import GameView from "./views/GameView.vue";
@@ -29,6 +30,8 @@ export const router = createRouter({
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/wuensche", name: "wishes", component: WishesView },
     { path: "/konto", name: "account", component: AccountView },
+    // The client does not offer itself: there, the address leads to the library.
+    ...(inClient ? [] : [{ path: "/windows-client", name: "client", component: ClientView }]),
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
     { path: "/zuordnung", name: "matches", component: MatchesView, meta: { admin: true } },
     { path: "/ki", name: "ai", component: AiView, meta: { admin: true } },

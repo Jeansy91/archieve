@@ -312,6 +312,13 @@ export interface WishNews {
   waiting: number;
 }
 
+/** Of the Windows client, as the server offers it. */
+export interface ClientInstaller {
+  name: string;
+  /** In bytes. */
+  size: number;
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -411,6 +418,7 @@ export const api = {
   deleteWish: (id: string) => request<void>("DELETE", `/wishes/${id}`),
   loadWishPrices: () => request<void>("POST", "/wishes/prices"),
   status: () => request<Status>("GET", "/status"),
+  clientInstaller: () => request<{ installer: ClientInstaller | null }>("GET", "/client"),
   setup: (token: string, name: string, password: string) =>
     request<User>("POST", "/setup", { token, name, password }),
   login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),

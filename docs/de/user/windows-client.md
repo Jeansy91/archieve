@@ -9,11 +9,11 @@ Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem i
 
 ## Installieren
 
-1. Lade die Datei mit der Endung `-setup.exe` aus der [neuesten Version](https://github.com/Jeansy91/archieve/releases/latest).
+1. Öffne deinen Server im Browser, melde dich an und klicke oben auf **Client**, dann auf **Client für Windows herunterladen**. Fragt der Browser nach, behalte die Datei.
 2. Starte sie. Sie ist nicht signiert, deshalb warnt Windows: Klicke auf **Weitere Informationen** und **Trotzdem ausführen**.
-3. Gib die Adresse deines Servers ein, zum Beispiel `nas:8080`, und melde dich an.
+3. Gib die Adresse deines Servers ein und melde dich an. Sie steht auf der Seite mit dem Download zum Kopieren.
 
-Bei jeder Version steht auch die SHA-256-Prüfsumme der Datei. Den aktuellen Entwicklungsstand findest du auf GitHub unter **Actions**, **Client**, wenn du dort angemeldet bist.
+Du bekommst den Client, der zur Version deines Servers gehört. Hat der Server keinen, etwa weil sein Image selbst gebaut ist, führt der Knopf zur [neuesten Version](https://github.com/Jeansy91/archieve/releases/latest) auf GitHub: Nimm dort die Datei mit der Endung `-setup.exe`. Dort steht auch ihre SHA-256-Prüfsumme.
 
 ## Ein Spiel installieren
 

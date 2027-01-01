@@ -8,7 +8,7 @@
 | `docs/` | These guides. The [website](https://jeansy91.github.io/archieve/) and the wiki are generated from them. |
 | `website/`, `scripts/wiki-sync/` | The generators |
 
-One Docker image contains the server and the built web app. There are no other services.
+One Docker image contains the server, the built web app and the installer of the Windows client, which the web app offers for download. There are no other services.
 
 ## Principles
 

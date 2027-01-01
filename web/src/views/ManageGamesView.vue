@@ -378,7 +378,7 @@ onUnmounted(() => {
               <SelectBox
                 v-if="canChoose(game)"
                 :id="`start-${game.id}`"
-                class="pick"
+                class="start-pick"
                 :name="`Startdatei von ${game.title}`"
                 :model-value="fileOf(game)"
                 :options="optionsOf(game)"

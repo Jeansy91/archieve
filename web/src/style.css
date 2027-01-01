@@ -3294,7 +3294,7 @@ h1:focus:not(:focus-visible) {
   flex: 1 1 20rem;
   gap: 0.2rem;
 }
-.game-rows li {
+.game-rows > li {
   display: grid;
   grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 19rem) 16.5rem;
   gap: 0.5rem 1rem;
@@ -3302,7 +3302,7 @@ h1:focus:not(:focus-visible) {
   padding: 0.5rem 0.8rem;
   background: var(--surface);
 }
-.game-rows li:is(.match, .ready) {
+.game-rows > li:is(.match, .ready) {
   grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.1fr) 16.5rem;
 }
 /* Each part keeps its column, whether the others are there or not. */
@@ -3318,20 +3318,20 @@ h1:focus:not(:focus-visible) {
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-.game-rows .pick,
+.game-rows .start-pick,
 .game-rows .say {
   grid-column: 3;
 }
-.game-rows li > .actions {
+.game-rows > li > .actions {
   grid-column: 4;
   justify-content: flex-end;
 }
-.game-rows .pick button.trigger {
+.game-rows .start-pick button.trigger {
   min-height: 2.75rem;
   background: var(--bg);
   overflow-wrap: anywhere;
 }
-.game-rows .pick button.trigger > span {
+.game-rows .start-pick button.trigger > span {
   min-width: 0;
 }
 .game-rows .row-error {
@@ -3460,7 +3460,7 @@ h1:focus:not(:focus-visible) {
 }
 /* A row of a game: the cover at the left, everything else below each other. */
 @media (max-width: 75rem) {
-  .game-rows li:is(li, .match, .ready) {
+  .game-rows > li:is(li, .match, .ready) {
     grid-template-columns: 3.2rem minmax(0, 1fr);
   }
   .game-rows .cover {
@@ -3468,13 +3468,13 @@ h1:focus:not(:focus-visible) {
     align-self: start;
   }
   .game-rows .name,
-  .game-rows .pick,
+  .game-rows .start-pick,
   .game-rows .say,
-  .game-rows li > .actions,
+  .game-rows > li > .actions,
   .game-rows .row-error {
     grid-column: 2;
   }
-  .game-rows li > .actions {
+  .game-rows > li > .actions {
     justify-content: flex-start;
   }
 }

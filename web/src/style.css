@@ -731,8 +731,12 @@ form.toolbar {
   width: 100%;
   max-width: 14rem;
 }
-.about aside > button {
-  justify-self: start;
+/* Narrower, so that two of them fit next to each other. */
+.about aside > .actions {
+  gap: 0.25rem;
+}
+.about aside > .actions button {
+  padding-inline: 0.7rem;
 }
 .facts {
   margin: 0;

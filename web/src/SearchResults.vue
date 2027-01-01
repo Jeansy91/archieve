@@ -12,7 +12,7 @@ const props = defineProps<{
 
 const best = computed(() => props.games[0]);
 const others = computed(() => props.games.slice(1));
-const infoOf = (game: Game) => [game.edition, game.genre, formatSize(game.size)].filter(Boolean).join(", ");
+const infoOf = (game: Game) => [game.edition, game.year, game.genre, formatSize(game.size)].filter(Boolean).join(", ");
 </script>
 
 <template>

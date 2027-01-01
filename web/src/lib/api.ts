@@ -28,6 +28,7 @@ export interface Game {
   /** For example "Gold Edition". */
   edition: string | null;
   genre: string | null;
+  year: number | null;
   /** In bytes. */
   size: number;
   addedAt: string;
@@ -48,7 +49,6 @@ export interface Library {
 export interface GamePage extends Omit<Game, "picture"> {
   description: string | null;
   developer: string | null;
-  year: number | null;
   /** Addresses. The first one is the large picture. */
   pictures: string[];
   /** Nobody has looked up the details yet. */

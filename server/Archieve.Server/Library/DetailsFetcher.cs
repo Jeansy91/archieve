@@ -106,7 +106,8 @@ public class DetailsFetcher(
         game.Description = details.Description;
         game.Genre = details.Genre;
         game.Developer = details.Developer;
-        game.Year = details.Year;
+        // The year in the folder name is meant for exactly this game, a search can find a remake.
+        game.Year ??= details.Year;
         game.DetailsSource = details.Source;
         game.PictureCount = 0;
         foreach (var picture in details.Pictures)

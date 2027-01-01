@@ -64,13 +64,13 @@ public partial class LibraryScanner(
     {
         var root = new DirectoryInfo(folder.Path);
         var found = root.EnumerateDirectories()
-            .Where(d => !d.Name.StartsWith('.') && !SystemFolders.Contains(d.Name))
+            .Where(d => !IsHidden(d.Name) && !SystemFolders.Contains(d.Name))
             .ToDictionary(d => d.Name, d => new FoundGame(
                 d.Name,
                 d.EnumerateFiles("*", GameFiles.Everything).Sum(f => f.Length),
                 d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
 
-        var files = root.EnumerateFiles("*", OwnFiles).Where(f => !f.Name.StartsWith('.')).ToList();
+        var files = root.EnumerateFiles("*", OwnFiles).Where(f => !IsHidden(f.Name)).ToList();
         var pictures = files.Where(f => HasExtension(f, PictureExtensions))
             .OrderBy(f => f.Name).ToLookup(NameWithoutExtension, StringComparer.OrdinalIgnoreCase);
         foreach (var archive in files.Where(f => HasExtension(f, ArchiveExtensions)))
@@ -80,6 +80,9 @@ public partial class LibraryScanner(
         }
         return found;
     }
+
+    // "_Redistributables" and the like belong to the games but are none.
+    private static bool IsHidden(string name) => name[0] is '.' or '_';
 
     private static bool HasExtension(FileInfo file, string[] extensions) =>
         extensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase);
@@ -96,13 +99,20 @@ public partial class LibraryScanner(
 
         foreach (var (key, entry) in found)
         {
+            var (title, edition, year) = NamesFor(entry.Name);
             if (!known.TryGetValue(key, out var game))
             {
-                var (title, edition) = NamesFor(entry.Name);
                 game = new Game { Title = title, Edition = edition, Folder = key, AddedAt = now };
                 db.Games.Add(game);
                 added++;
             }
+            // An earlier version of Archieve read the name differently. Otherwise the edition belongs to the admins.
+            if (game.Title != title)
+            {
+                game.Title = title;
+                game.Edition ??= edition;
+            }
+            game.Year = year ?? game.Year;
             if (game.IsMissing)
                 added++;
             game.IsMissing = false;
@@ -150,16 +160,36 @@ public partial class LibraryScanner(
             game.CoverCheckedAt = null;
     }
 
-    /// <summary>"Gothic_II_(Gold_Edition)" becomes the title "Gothic II" and the edition "Gold Edition".</summary>
-    private static (string Title, string? Edition) NamesFor(string folder)
+    /// <summary>"Gothic II [Gold Edition] (2003)" becomes the title "Gothic II", the edition "Gold Edition" and the year 2003.</summary>
+    private static (string Title, string? Edition, int? Year) NamesFor(string folder)
     {
-        var name = string.Join(' ', folder.Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries));
-        if (EditionAtEnd().Match(name) is { Success: true } match)
-            return (match.Groups["title"].Value, match.Groups["edition"].Value.Trim());
-        return (name.Length > 0 ? name : folder, null);
+        var title = string.Join(' ', folder.Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length == 0)
+            return (folder, null, null);
+
+        var edition = TakeFromEnd(EditionAtEnd());
+        var year = TakeFromEnd(YearAtEnd());
+        // In front of a year, square brackets are always the edition, for example "[Remastered]".
+        if (year is not null)
+            edition ??= TakeFromEnd(EditionAtEnd()) ?? TakeFromEnd(SquareBracketsAtEnd());
+        return (title, edition, year is null ? null : int.Parse(year));
+
+        string? TakeFromEnd(Regex pattern)
+        {
+            if (pattern.Match(title) is not { Success: true } match)
+                return null;
+            title = match.Groups["rest"].Value;
+            return match.Groups["taken"].Value.Trim();
+        }
     }
 
-    // Other brackets, such as a version or a year, stay in the title.
-    [GeneratedRegex(@"^(?<title>.*\S) ?[(\[](?<edition>[^()\[\]]*\b(edition|goty)\b[^()\[\]]*)[)\]]$", RegexOptions.IgnoreCase)]
+    // Other brackets, such as a version, stay in the title.
+    [GeneratedRegex(@"^(?<rest>.*\S) ?[(\[](?<taken>[^()\[\]]*\b(edition|goty)\b[^()\[\]]*)[)\]]$", RegexOptions.IgnoreCase)]
     private static partial Regex EditionAtEnd();
+
+    [GeneratedRegex(@"^(?<rest>.*\S) ?\((?<taken>(19|20)[0-9]{2})\)$")]
+    private static partial Regex YearAtEnd();
+
+    [GeneratedRegex(@"^(?<rest>.*\S) ?\[(?<taken>[^\[\]]*[^\[\]\s][^\[\]]*)\]$")]
+    private static partial Regex SquareBracketsAtEnd();
 }

@@ -5,8 +5,7 @@ namespace Archieve.Server.Library;
 
 /// <summary>Fetches missing covers in the background, because hundreds of them take minutes.</summary>
 public class CoverFetcher(
-    IServiceScopeFactory scopes, DetailsFetcher details, GameMedia media, SteamLimit steamLimit,
-    WishList wishes, ILogger<CoverFetcher> logger) : BackgroundService
+    IServiceScopeFactory scopes, DetailsFetcher details, GameMedia media, WishList wishes, ILogger<CoverFetcher> logger) : BackgroundService
 {
     private readonly SemaphoreSlim _requests = new(0);
     private int _open;
@@ -92,7 +91,7 @@ public class CoverFetcher(
             .OrderBy(g => g.Title).Select(g => g.Id).ToListAsync(ct);
         foreach (var id in games)
         {
-            await steamLimit.WaitForBackgroundAsync(ct);
+            await details.WaitForTurnAsync(ct);
             await details.CoverAsync(id, run, ct);
             if (run.Sources.Count == 0)
                 break;

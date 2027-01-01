@@ -1,0 +1,16 @@
+---
+// Shown on German addresses of pages that exist in English only (the reference), as a flat tint.
+---
+
+<p class="ar-fallback">{Astro.locals.t('i18n.untranslatedContent')}</p>
+
+<style>
+  .ar-fallback {
+    margin-top: 1rem;
+    padding: 0.6rem 0.9rem;
+    width: fit-content;
+    background: var(--ar-tint);
+    color: var(--ar-text);
+    font-size: var(--sl-text-sm);
+  }
+</style>

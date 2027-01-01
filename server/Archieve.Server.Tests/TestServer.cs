@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Archieve.Server.Api;
+using Archieve.Server.Auth;
 using Archieve.Server.Library;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -50,6 +51,13 @@ public sealed class TestServer(
             if (!network)
                 s.ConfigureHttpClientDefaults(c => c.ConfigurePrimaryHttpMessageHandler(() => _web));
         });
+    }
+
+    /// <summary>Test clients mark their requests like the web UI does.</summary>
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Add(OwnRequests.Header, "1");
     }
 
     public async Task<HttpClient> CreateAdminAsync(string name = "Jens")

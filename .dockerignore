@@ -8,3 +8,6 @@ data
 games
 *.md
 client
+website
+docs
+scripts

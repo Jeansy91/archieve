@@ -1,0 +1,29 @@
+# Users and invitations
+
+## Invite somebody
+
+1. Open **Nutzer** (users) in the top bar.
+2. Click **Einladungslink erstellen** and send the link. It is shown only once.
+
+The link is valid for 7 days and for exactly one account. You can withdraw it with **Zurückziehen** as long as nobody has used it.
+
+![Users and open invitations](../screenshots/users-light.webp)
+
+## Rights
+
+| | User | Admin |
+|---|---|---|
+| See, download and install all games | yes | yes |
+| Change their own password and language | yes | yes |
+| Read the folders, edit games, matching, AI | no | yes |
+| Invite, delete and promote others | no | yes |
+
+Everybody sees all games. Admins edit and manage in the browser only, the Windows client does not show these functions.
+
+**Zum Admin machen** makes somebody an admin, **Adminrechte entziehen** takes it back. You cannot delete yourself or take your own rights away.
+
+## Forgotten password
+
+There is no reset yet. Delete the account and send a new invitation. Only the password and the language are lost, because nothing else depends on an account.
+
+If the only admin has forgotten the password: [start over](troubleshooting.md#the-only-admin-has-forgotten-the-password).

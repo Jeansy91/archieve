@@ -1,0 +1,59 @@
+# Windows-Client
+
+Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem installieren, starten und entfernen.
+
+> [!NOTE]
+> Der Client ist eine frühe Version. Getestet wurde bisher vor allem unter Linux. [Melde](https://github.com/Jeansy91/archieve/issues/new/choose) bitte, was auf deinem Windows-PC nicht klappt.
+
+![Ein Spiel im Client, links die installierten Spiele](../../screenshots/client-game-light.webp)
+
+## Installieren
+
+1. Lade die Datei mit der Endung `-setup.exe` aus der [neuesten Version](https://github.com/Jeansy91/archieve/releases/latest).
+2. Starte sie. Sie ist nicht signiert, deshalb warnt Windows: Klicke auf **Weitere Informationen** und **Trotzdem ausführen**.
+3. Gib die Adresse deines Servers ein, zum Beispiel `nas:8080`, und melde dich an.
+
+Bei jeder Version steht auch die SHA-256-Prüfsumme der Datei. Den aktuellen Entwicklungsstand findest du auf GitHub unter **Actions**, **Client**, wenn du dort angemeldet bist.
+
+## Ein Spiel installieren
+
+Öffne seine Seite und klicke auf **Installieren**. Beim ersten Mal wählst du einen Ordner für deine Spiele. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Ordner, die schon da sind, bleiben unberührt.
+
+Gibt es mehrere Versionen, kannst du eine auswählen. Spiele werden nacheinander installiert.
+
+**Platz:** 7z- und ZIP-Archive werden schon beim Laden entpackt, du brauchst also nur den Platz für das fertige Spiel. Der Client prüft vorher, ob er da ist.
+
+**Arbeitsspeicher:** Große 7z-Archive können zum Entpacken bis zu 4 GB freien Arbeitsspeicher brauchen.
+
+## Unterbrochene Downloads
+
+Bricht die Verbindung ab oder schließt du den Client, klicke auf **Fortsetzen**. Es geht nahe der Stelle weiter, an der es aufgehört hat. **Verwerfen** löscht, was schon da ist.
+
+## Spielen
+
+**Spielen** startet das Spiel. Ist nicht klar, welche Datei das tut, fragt der Client einmal. Mit **Startdatei ändern** kannst du das später ändern.
+
+Die Leiste links zeigt alle Spiele auf diesem Computer. Dort startest du sie auch, wenn der Server nicht erreichbar ist.
+
+## Ein Spiel entfernen
+
+**Deinstallieren** löscht den ganzen Ordner des Spiels.
+
+> [!WARNING]
+> Spielstände, die in diesem Ordner liegen, werden mitgelöscht. Kopiere sie vorher, wenn du sie behalten willst.
+
+Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der Datei `.archieve.json`, lass sie also liegen.
+
+## Was er noch nicht kann
+
+- Installierte Spiele aktualisieren. Deinstalliere das Spiel und installiere es neu.
+- Installer ausführen, zum Beispiel die von GOG.
+- Installieren, was ein Spiel braucht, etwa Visual C++ oder DirectX. Meldet ein Spiel, dass etwas fehlt, installiere es von Microsoft.
+
+## Wenn etwas nicht klappt
+
+**Der Server wird nicht gefunden.** Gib die Adresse genau wie im Browser ein, mit dem Port. Mit **Anderer Server** auf der Anmeldeseite änderst du sie.
+
+**Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. **Ordner ändern** auf der Seite eines Spiels wählt einen anderen Ordner für die nächsten Spiele.
+
+**Ein Spiel startet nicht.** Wähle mit **Startdatei ändern** eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.

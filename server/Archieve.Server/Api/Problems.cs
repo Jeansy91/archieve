@@ -5,6 +5,7 @@ public static class Problems
 {
     public static IResult Invalid(string message) => Create(StatusCodes.Status400BadRequest, message);
     public static IResult Unauthorized(string message) => Create(StatusCodes.Status401Unauthorized, message);
+    public static IResult Forbidden(string message) => Create(StatusCodes.Status403Forbidden, message);
     public static IResult NotFound(string message) => Create(StatusCodes.Status404NotFound, message);
     public static IResult Conflict(string message) => Create(StatusCodes.Status409Conflict, message);
     public static IResult Changed(string message) => Create(StatusCodes.Status412PreconditionFailed, message);

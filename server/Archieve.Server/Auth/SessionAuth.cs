@@ -81,16 +81,18 @@ public class SessionAuth(
     public static Guid SessionId(ClaimsPrincipal user) =>
         Guid.Parse(user.FindFirstValue(SessionIdClaim)!);
 
-    private static string? ReadToken(HttpRequest request)
+    /// <summary>The token of an "Authorization: Bearer" header, or null if there is none.</summary>
+    public static string? BearerToken(HttpRequest request)
     {
         const string bearer = "Bearer ";
         var header = request.Headers.Authorization.ToString();
-        if (header.StartsWith(bearer, StringComparison.OrdinalIgnoreCase))
-            return header[bearer.Length..].Trim();
-        return request.Cookies[CookieName];
+        return header.StartsWith(bearer, StringComparison.OrdinalIgnoreCase) ? header[bearer.Length..].Trim() : null;
     }
 
-    // SameSite=Strict keeps other sites from sending requests in the user's name.
+    private static string? ReadToken(HttpRequest request) => BearerToken(request) ?? request.Cookies[CookieName];
+
+    // SameSite=Strict keeps other sites from sending requests in the user's name. It does not look at
+    // the port though, so OwnRequests checks every write as well.
     private static void WriteCookie(HttpContext http, string token, DateTime expires) =>
         http.Response.Cookies.Append(CookieName, token, new CookieOptions
         {

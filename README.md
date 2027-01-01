@@ -1,221 +1,304 @@
-# Archieve
+<p align="center">
+  <br>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/wordmark-dark.svg"><img src="docs/badges/wordmark.svg" height="80" alt="Archieve"></picture>
+  <br><br>
+</p>
 
-Selbstgehostete Spielebibliothek für dich, Familie und Freunde. Der Name verbindet *Archive* und *Achieve*.
+<h3 align="center">A game library for your own collection, with a client that installs and starts the games.</h3>
 
-**Stand:** Etappe 2 von 7. Es gibt Konten, Einladungen und eine Bibliothek, die deinen Spieleordner einliest. Jedes Spiel hat eine eigene Seite mit Beschreibung und Bildern.
+<p align="center">
+  Self-hosted, for you, your family and friends.<br>
+  Archieve reads your games folders, gives every game a page with pictures and a description<br>
+  and keeps all of it next to your games instead of in a database only it can read.
+</p>
 
-## Starten
+<p align="center">
+  <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/docker-dark.svg"><img src="docs/badges/docker.svg" height="56" alt="Run with Docker"></picture></a>
+  &nbsp;
+  <a href="https://jeansy91.github.io/archieve/user/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/manual-dark.svg"><img src="docs/badges/manual.svg" height="56" alt="Read the manual"></picture></a>
+</p>
 
-Du brauchst Docker mit Compose.
+<p align="center">
+  <a href="https://jeansy91.github.io/archieve/">Website</a> &middot;
+  <a href="https://jeansy91.github.io/archieve/admin/">Admin guide</a> &middot;
+  <a href="https://jeansy91.github.io/archieve/user/">User guide</a> &middot;
+  <a href="https://jeansy91.github.io/archieve/de/">Deutsch</a> &middot;
+  <a href="https://github.com/Jeansy91/archieve/wiki">Wiki</a> &middot;
+  <a href="CHANGELOG.md">Changelog</a> &middot;
+  <a href="https://github.com/Jeansy91/archieve/issues/new/choose">Report a bug</a>
+</p>
 
-```bash
+<p align="center">
+  <a href="https://github.com/Jeansy91/archieve/releases/latest"><img src="https://img.shields.io/github/v/release/Jeansy91/archieve?sort=semver&style=flat" alt="Latest release"></a>
+  <a href="https://github.com/Jeansy91/archieve/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Jeansy91/archieve/ci.yml?branch=main&label=CI&style=flat" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Jeansy91/archieve?style=flat" alt="License: AGPL-3.0"></a>
+</p>
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.webp"><img src="docs/screenshots/library-light.webp" width="900" alt="The library: games with covers in leaning rows, sorted by letter"></picture>
+</p>
+
+> [!NOTE]
+> Archieve is below version 1.0. The server is usable, the Windows client is an early version that has been tested mainly on Linux so far. The web app is in German only for now. Read the [changelog](CHANGELOG.md) before you move to a new minor version.
+
+*Archieve*: archive, and achieve.
+
+## Features
+
+<table>
+<tr>
+<td align="center" valign="top" width="50%">
+<br>
+<img src="docs/badges/feature-folders.svg" width="48" height="48" alt="">
+<br><br>
+<b>Your folders stay the truth</b>
+<br><br>
+Covers, texts and a readable <code>game.nfo</code> lie next to each game. Game files are never changed.
+<br><br>
+<a href="docs/admin/games-folder.md">Games folder</a>
+<br><br>
+</td>
+<td align="center" valign="top" width="50%">
+<br>
+<img src="docs/badges/feature-pages.svg" width="48" height="48" alt="">
+<br><br>
+<b>A page for every game</b>
+<br><br>
+Pictures and descriptions from Steam, GOG and Wikipedia, in German or English. You correct what does not fit.
+<br><br>
+<a href="docs/admin/metadata.md">Covers, details and matching</a>
+<br><br>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%">
+<br>
+<img src="docs/badges/feature-client.svg" width="48" height="48" alt="">
+<br><br>
+<b>Install and play</b>
+<br><br>
+The Windows client unpacks while it downloads, continues after interruptions and starts your games.
+<br><br>
+<a href="docs/user/windows-client.md">Windows client</a>
+<br><br>
+</td>
+<td align="center" valign="top" width="50%">
+<br>
+<img src="docs/badges/feature-versions.svg" width="48" height="48" alt="">
+<br><br>
+<b>Versions and updates</b>
+<br><br>
+Several versions side by side, with small updates on top, for Windows, Linux and macOS.
+<br><br>
+<a href="docs/admin/versions.md">Versions and updates</a>
+<br><br>
+</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="50%">
+<br>
+<img src="docs/badges/feature-extras.svg" width="48" height="48" alt="">
+<br><br>
+<b>Soundtracks and manuals</b>
+<br><br>
+Extras get their own page, with a music player and viewers for PDFs, pictures and videos.
+<br><br>
+<a href="docs/admin/extras.md">Extras</a>
+<br><br>
+</td>
+<td align="center" valign="top" width="50%">
+<br>
+<img src="docs/badges/feature-people.svg" width="48" height="48" alt="">
+<br><br>
+<b>For family and friends</b>
+<br><br>
+Invite others with a link. Everybody has an account, only admins edit.
+<br><br>
+<a href="docs/admin/users.md">Users and invitations</a>
+<br><br>
+</td>
+</tr>
+</table>
+
+<details>
+<summary><b>Everything it can do</b></summary>
+<br>
+
+| Topic | Details |
+|---|---|
+| **Formats** | 7z, ZIP and unpacked portable games. Installers and disc images are shown, but cannot be installed yet. |
+| **Folders** | [Any number](docs/admin/games-folder.md#more-folders), with title, edition and year from the name |
+| **GOG** | Games from GOG are recognized by their files |
+| **Covers** | From the folder, SteamGridDB, Steam or GOG, otherwise a drawing |
+| **Descriptions** | [Optionally written by an AI](docs/admin/ai-texts.md) of your choice, compared with the sources before they are saved |
+| **Search** | The best match shown large, filters by genre |
+| **Downloads** | [Continue](docs/user/windows-client.md#interrupted-downloads) in the middle of an archive, unpacked games are sent compressed |
+| **Backup** | The database is [copied every day](docs/admin/backup-and-updates.md) and restored by itself if it is damaged |
+| **Display** | Light and dark |
+
+</details>
+
+## Screenshots
+
+All screenshots show a made-up collection.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/game-light.webp" alt="The page of a game"></td>
+<td width="50%"><img src="docs/screenshots/client-game-light.webp" alt="A game in the client, with the bar of installed games"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/versions-light.webp" alt="Facts and versions of a game"></td>
+<td><img src="docs/screenshots/soundtrack-light.webp" alt="A soundtrack with the player"></td>
+</tr>
+</table>
+
+<details>
+<summary><b>More screenshots</b></summary>
+<br>
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/client-library-dark.webp" alt="The library in the client, dark"></td>
+<td width="50%"><img src="docs/screenshots/search-dark.webp" alt="Search results, dark"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/matching-light.webp" alt="Games whose match is uncertain"></td>
+<td><img src="docs/screenshots/users-light.webp" alt="Users and invitations"></td>
+</tr>
+</table>
+
+</details>
+
+## Quick start
+
+You need a server or NAS with Docker and Compose, on amd64 or arm64.
+
+```sh
 git clone https://github.com/Jeansy91/archieve.git
 cd archieve
-docker compose up -d --build
+mkdir -p games
+docker compose pull
+docker compose up -d
 ```
 
-Öffne dann `http://<dein-server>:8080` und lege dein Admin-Konto an. Mach das gleich nach dem Start: Wer die Seite zuerst öffnet, wird Admin.
+Open `http://<your-server>:8080` and create your admin account.
 
-## Spiele hinzufügen
+> [!IMPORTANT]
+> Do this right after the start. Whoever opens the page first becomes the admin.
 
-Lege deine Spiele in den Ordner `games` neben der `compose.yaml`, jedes Spiel als eigenen Unterordner oder als ZIP- oder 7z-Datei. Der Name des Unterordners oder der Datei wird zum Titel. Klicke dann in der Bibliothek auf **Ordner einlesen**.
+Put a game into `games`, for example as `games/Nordlicht (2019)/v1.0.7z`. Let Archieve, which runs as user 1654, save covers next to your games:
 
-Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `compose.yaml` und starte mit `docker compose up -d` neu:
-
-```
-ARCHIEVE_GAMES_PATH=/mnt/user/spiele
-```
-
-### Weitere Spieleordner
-
-Du kannst beliebig viele Ordner einlesen. Lege dafür neben der `compose.yaml` eine Datei `compose.override.yaml` an, mit einer Zeile pro Ordner:
-
-```yaml
-services:
-  archieve:
-    volumes:
-      - /mnt/user/Games - GoG:/more-games/gog
-      - /mnt/user/Alte Spiele:/more-games/alt
+```sh
+sudo setfacl -R -m u:1654:rwX,d:u:1654:rwX games
 ```
 
-Vor dem Doppelpunkt steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wahl. Ändere diesen Namen später nicht, sonst hält Archieve die Spiele darin für neue. Starte mit `docker compose up -d` neu und lies die Ordner ein. Entfernst du eine Zeile, verschwinden ihre Spiele beim nächsten Einlesen aus der Bibliothek.
+Then click **Ordner einlesen** in the library.
 
-Ob ein Spiel von GOG stammt, erkennt Archieve selbst, egal in welchem Ordner es liegt: an den Installern von GOG und an der Datei `goggame-….info` in installierten Spielen. In eine 7z-Datei schaut es dafür nicht hinein. Installer von GOG zeigt Archieve schon an, installieren kann es sie noch nicht.
+Is your collection somewhere else? Write `ARCHIEVE_GAMES_PATH=/path/to/games` into a file named `.env` and run `docker compose up -d` again. User 1654 needs access, see [write permission](docs/admin/games-folder.md#write-permission).
 
-Unterordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve, etwa `_Redistributables`.
+To install and play, get the [Windows client](docs/user/windows-client.md) from the [latest release](https://github.com/Jeansy91/archieve/releases/latest).
 
-An deinen Spieldateien ändert Archieve nichts. Es legt nur Bilder und die Datei `game.nfo` dazu, siehe [Angaben und Bilder im Spielordner](#angaben-und-bilder-im-spielordner). Dafür muss der Nutzer 1654 die Ordner lesen und darin schreiben dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
-
-### Versionen und Updates
-
-Im Ordner eines Spiels liegt jede Version als 7z, als ZIP oder entpackt in einem Unterordner. Der Name sagt, was es ist:
-
-| Name | Bedeutung |
-| --- | --- |
-| `v1.2.7z` | vollständige Version 1.2 |
-| `v1.1-to-v1.2.7z` | Update, das nur die Änderungen von 1.1 zu 1.2 enthält |
-| `v1.2-linux.7z`, `v1.2-mac.7z` | Version für Linux oder Mac, sonst gilt Windows |
-
-Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Archieve sortiert die Versionen nach ihrer Nummer. Passen die Nummern nicht zusammen, etwa `b7` und `v2.1`, gilt die Version als neu, zu der die Updates führen, sonst die mit dem jüngsten Dateidatum. Admins können die Reihenfolge auf der Seite des Spiels jederzeit selbst festlegen. Unterordner wie `Portal - Soundtrack`, `Installer` und `Crack` gehören nicht zum Spiel. Liegt nur ein ISO oder ein Installer im Ordner, zeigt Archieve das Spiel an, kann es aber noch nicht installieren.
-
-### Namen und Editionen
-
-Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Danach gilt, was in der Datei `game.nfo` steht. Admins können die Edition auf der Seite des Spiels angeben, ändern und entfernen. Benennst du einen Ordner um, erkennt Archieve das Spiel wieder.
-
-### Zuordnung
-
-Jeder Ordner ist ein Spiel. Am besten heißt er `Titel (Jahr)` oder `Titel [Edition] (Jahr)`, zum Beispiel `Portal (2007)`. Archieve sucht dazu den passenden Eintrag bei Steam, GOG oder, wenn kein Shop das Spiel hat, bei Wikidata. Auch deutsche Titel wie „Die Gilde 2“ findet es so. Alles, was aus dem Netz kommt, folgt diesem Eintrag: Cover, Banner, Logo, Screenshots, Genre, Entwickler und Texte.
-
-- **Sicher** ist ein Eintrag, wenn Name und Erscheinungsjahr passen. Gibt es Original und Neuauflage unter demselben Namen, entscheidet das Jahr im Ordnernamen. Findet Archieve nichts Sicheres, probiert es von selbst andere Schreibweisen, etwa mit `3` statt `III` oder ohne Untertitel.
-- **Unsicher** ist alles andere. Dann zeigt Archieve vorläufig die beste Vermutung, die KI schreibt dafür aber keinen Text.
-
-Admins sehen die unsicheren Spiele in der oberen Leiste unter **Zuordnung** und können auch auf der Seite jedes Spiels den Eintrag wählen: aus den Vorschlägen, über die Suche, mit der Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata, oder **kein Eintrag**. Dann sucht Archieve für das Spiel nichts mehr im Netz. Deine Wahl ändert Archieve nie von selbst. Sie steht in der `game.nfo` (`<source match="manual">steam:400</source>`) und übersteht so auch eine neue Datenbank. Du kannst den Eintrag auch dort von Hand ändern.
-
-Wählst du einen anderen Eintrag, entfernt Archieve, was es für den alten geladen hat, und lädt alles neu. Deine eigenen Texte und Bilder bleiben. Welche Bilder es selbst gespeichert hat, merkt es sich in der `game.nfo`. Bei Bildern, von denen es das nicht weiß, etwa aus einer früheren Version, kannst du beim Wählen entscheiden, ob sie ersetzt werden sollen. Ersetzt werden sie nur, wenn der neue Eintrag ein Bild dieser Art hat. Deine Zustimmung gilt nur für die Bilder, die beim Wählen schon da waren. Ein Bild, das du nach dem Speichern verändert hast, bleibt immer.
-
-Benennst du einen Ordner so um, dass sich Titel oder Jahr ändern, sucht Archieve neu, außer du hattest den Eintrag selbst gewählt.
-
-### Angaben und Bilder im Spielordner
-
-Was Archieve über ein Spiel weiß, speichert es im Ordner des Spiels:
+<details>
+<summary><b>Names of folders and files</b></summary>
+<br>
 
 ```
-Gothic II [Gold Edition] (2003)/
-  v2.7.7z
-  game.nfo
-  cover.jpg
-  banner.jpg
-  logo.png
-  Screenshots/
-    01.jpg
+games/
+  Kilometer Null [Gold Edition] (2021)/
+    v1.0.7z                 complete version
+    v1.0-to-v1.1.7z         update
+    v1.1-linux.7z           version for Linux
+    Extras/
+      Soundtrack/
+      Manual/
 ```
 
-Der Ordner hat Vorrang vor der Datenbank. Du kannst also alles von Hand ändern und danach die Ordner neu einlesen:
+More: [games folder](docs/admin/games-folder.md), [versions](docs/admin/versions.md), [extras](docs/admin/extras.md).
 
-- **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Eigene Bilder überschreibt Archieve nie, außer du verlangst es beim Wählen eines anderen Eintrags, siehe [Zuordnung](#zuordnung). In `Screenshots` zählen die ersten zwölf Bilder nach Name.
-- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description` auf Deutsch, `description_en` auf Englisch, beide in Markdown) und deiner Reihenfolge der Versionen. Änderst du eine Beschreibung darin, gilt sie als deine eigene und wird nie überschrieben. In `startfiles` kann stehen, welche Datei das Spiel startet, getrennt nach `windows`, `linux` und `mac`, zum Beispiel `<startfiles><windows>Bin/Game.exe</windows></startfiles>`. Der Pfad gilt ab dem Ordner des installierten Spiels. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
+</details>
 
-Bei einem Spiel, das nur aus einer ZIP- oder 7z-Datei besteht, liegt alles daneben: `Portal.nfo`, `Portal.jpg`, `Portal-banner.jpg`, `Portal-logo.png`, `Portal-screenshot-01.jpg`.
+<details>
+<summary><b>Image tags</b></summary>
+<br>
 
-Darf Archieve in einen Ordner nicht schreiben, funktioniert alles andere weiter. Nach dem Einlesen sagt es dir, wie viele Ordner das betrifft.
+| Tag | Contents |
+|---|---|
+| `latest` | the newest release |
+| `0.1.0` | that exact release |
+| `0.1` | patch releases of 0.1 |
+| `edge` | the current `main` branch |
 
-### Extras
+`ARCHIEVE_VERSION` in `.env` selects the tag. Images are published at `ghcr.io/jeansy91/archieve`.
 
-Soundtracks, Handbücher und Ähnliches legst du im Ordner des Spiels unter `Extras` ab, mit einem Ordner pro Art:
+</details>
 
-```
-Anno 1800 (2019)/
-  v1.0.7z
-  Extras/
-    Soundtrack/
-    Manual/
-    Artbook/
-```
+<details>
+<summary><b>Configuration</b></summary>
+<br>
 
-Es gibt `Soundtrack`, `Manual`, `Guide`, `Artbook`, `Artwork`, `Wallpaper`, `Avatar`, `Poster`, `Map`, `Comic`, `Book`, `Video` und `Other`. Groß- und Kleinschreibung ist bei diesen Ordnern egal. Mehrere von einer Art trennst du mit Unterordnern, etwa `Extras/Soundtrack/Volume I`. Andere Ordner unter `Extras` erscheinen bei **Sonstiges**.
+| Variable | Default | Meaning |
+|---|---|---|
+| `ARCHIEVE_GAMES_PATH` | `./games` | your games folder |
+| `ARCHIEVE_STEAMGRIDDB_KEY` | unset | free key for more covers |
+| `ARCHIEVE_TRUSTED_PROXIES` | unset | needed behind a reverse proxy |
 
-Jedes Spiel mit Extras bekommt dafür eine eigene Seite. Dort kann jeder Nutzer Bilder, PDFs, Musik (`mp3`, `flac`, `wav`, `ogg`, `m4a`) und Videos (`mp4`, `webm`) direkt ansehen und anhören. Alles andere lädt man herunter. Extras gehören nicht zum Spiel und werden nicht mit installiert.
+All of them: [configuration](docs/admin/configuration.md).
 
-Jeder Ordner mit Musik ist ein Album. Titel, Interpret und Reihenfolge kommen aus den Musikdateien, sonst aus den Dateinamen. Als Cover dient ein Bild im selben Ordner (am besten `cover.jpg`) oder das Bild in den Musikdateien.
+</details>
 
-### Cover, Banner und Logo
+<details>
+<summary><b>Access from outside</b></summary>
+<br>
 
-Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:
+Archieve has no HTTPS of its own. Use a VPN or a reverse proxy, see [reverse proxy and HTTPS](docs/admin/reverse-proxy.md) for Caddy, nginx and Traefik.
 
-1. das Cover im Ordner des Spiels
-2. SteamGridDB, wenn du einen Schlüssel einträgst
-3. den Shop, zu dem der [Eintrag](#zuordnung) des Spiels gehört, Steam oder GOG
-4. sonst eine Zeichnung
+</details>
 
-Banner und Logo für die Seite des Spiels holt es bei Steam, sonst bei SteamGridDB.
+<details>
+<summary><b>Updates and backups</b></summary>
+<br>
 
-SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüssel ist kostenlos: Melde dich auf [steamgriddb.com](https://www.steamgriddb.com) an, erstelle ihn in den Einstellungen unter **API** und schreibe ihn in die Datei `.env`:
-
-```
-ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
-```
-
-Passt ein Cover nicht, prüfe zuerst die [Zuordnung](#zuordnung). Sonst lege ein eigenes Bild dazu und lies den Ordner neu ein. Nach dem ersten Einlesen vieler Spiele erscheinen die Cover nach und nach, weil Steam nur wenige Anfragen erlaubt. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten, auch an Wikidata und Wikipedia.
-
-### Beschreibung und Bilder
-
-Archieve holt Genre, Erscheinungsjahr und Bilder vom [Eintrag](#zuordnung) des Spiels und speichert sie im Ordner des Spiels. Beschreibungen sammelt es auf Deutsch und Englisch aus Steam, GOG und Wikipedia (gefunden über Wikidata), soweit sie zu diesem Eintrag passen. Gezeigt wird der aufgeräumte Text der ersten Quelle in dieser Reihenfolge. Das läuft langsam im Hintergrund, etwa zehn Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
-
-Jedes Konto hat eine Sprache für Beschreibungen, Deutsch oder Englisch. Fehlt ein Text in dieser Sprache, zeigt Archieve den anderen. Du wählst sie mit einem Klick auf deinen Namen.
-
-Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Markdown. Die gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Bilder in Markdown zeigt Archieve als Link.
-
-### Texte von einer KI schreiben lassen
-
-Auf Wunsch schreibt eine KI aus den gesammelten Texten eine Beschreibung auf Deutsch und Englisch, für alle Spiele im gleichen Aufbau. Ein Admin trägt dafür im Browser unter **KI** den Anbieter (Claude, OpenAI, Gemini oder „Andere“), den API-Schlüssel und das Modell ein. Einen kostenlosen Schlüssel für Gemini gibt es unter [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
-
-Die KI schreibt nur für Spiele, deren [Zuordnung](#zuordnung) sicher ist oder die du selbst gewählt hast. Die Seite „KI“ zählt, wie viele deshalb fehlen. Passt der gefundene Text trotzdem, klicke beim Spiel auf **Von der KI neu schreiben**. Damit bestätigst du den Eintrag.
-
-An den Anbieter gehen der Titel, die Edition und die Texte von Steam, GOG und Wikipedia, sonst nichts. Das läuft im Hintergrund, ein Spiel nach dem anderen. Jeder Text wird in einem zweiten Schritt gegen die Quellen geprüft und nachgebessert. Das verdoppelt die Anfragen mindestens, und Fehler sind trotzdem möglich. Du kannst jede Beschreibung selbst bearbeiten, dein Text gilt dann und wird nie überschrieben. Ist das Limit beim Anbieter erreicht, etwa das Tageslimit eines kostenlosen Zugangs, macht Archieve Pause und später von selbst weiter.
-
-Der Schlüssel liegt nur in `/data/ai.json`, nicht in der Datenbank und damit nicht in den Sicherungen. Änderst du den Anbieter oder die Adresse, musst du ihn neu eingeben.
-
-Unter „Andere“ trägst du jeden Dienst ein, der die Schnittstelle von OpenAI versteht, auch ein eigenes [Ollama](https://ollama.com) mit der Adresse `http://<host>:11434/v1/`. Es braucht dafür einen Kontext von mindestens 16.000 Tokens, stelle also bei Ollama `OLLAMA_CONTEXT_LENGTH=16384` oder mehr ein. Ohne Grafikkarte dauert ein Spiel lange.
-
-## Nutzer einladen
-
-Unter **Nutzer** erstellst du Einladungslinks für andere. Wer so dazukommt, ist kein Admin: Solche Konten sehen und laden alle Spiele, ändern können sie nur das eigene Passwort und die Sprache der Beschreibungen. Unter **Nutzer** kannst du jedes Konto zum Admin machen und ihm die Rechte wieder nehmen.
-
-Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
-
-## Einstellungen
-
-| Variable | Bedeutung | Standard |
-| --- | --- | --- |
-| `ARCHIEVE_TRUSTED_PROXIES` | Adressen oder Netze deines Reverse Proxys, mit Komma getrennt | leer |
-| `ARCHIEVE_STEAMGRIDDB_KEY` | Schlüssel für Cover von SteamGridDB | leer |
-| `ARCHIEVE_BACKUPS` | Ordner für die Sicherungen der Datenbank | `/data/backups` |
-| `ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE` | Erlaubte Anmeldeversuche pro Adresse und Minute | 10 |
-
-**Zugriff von außen:** Nutze einen Reverse Proxy mit HTTPS oder ein VPN. Trage den Proxy in `ARCHIEVE_TRUSTED_PROXIES` ein. Sonst sieht Archieve alle Nutzer unter derselben Adresse, und sie teilen sich die Anmeldeversuche.
-
-**Daten:** Alles liegt im Volume `archieve-data` unter `/data`. Willst du stattdessen einen eigenen Ordner einbinden, muss er dem Nutzer 1654 gehören, oder du setzt in der `compose.yaml` ein passendes `user:`.
-
-## Sicherung
-
-Die Angaben zu den Spielen stehen in den Spielordnern. Konten und Einladungen stehen nur in der Datenbank. Archieve sichert sie deshalb jeden Tag und behält die letzten sieben Stände. Am besten liegen sie auf einem anderen Laufwerk. Binde dafür einen Ordner in der `compose.override.yaml` ein, in den der Nutzer 1654 schreiben darf:
-
-```yaml
-      - /mnt/user/backup/archieve:/data/backups
+```sh
+git pull
+docker compose pull
+docker compose up -d
 ```
 
-Findet Archieve beim Start eine beschädigte oder gar keine Datenbank, nimmt es die neueste Sicherung und liest die Spielordner neu ein. Die beschädigte Datei bleibt als `archieve.db.damaged` liegen. Du musst dafür also nur neu starten. Die Sicherungen enthalten auch die Prüfwerte der Passwörter, gib sie nicht weiter.
+Accounts are the only thing that exists solely in the database. It is copied every day, best to another drive: [backup and updates](docs/admin/backup-and-updates.md).
 
-Willst du ganz von vorn anfangen, lösche `archieve.db` und die Sicherungen. Nach dem neuen Einrichten liest Archieve alle Spiele wieder aus den Ordnern.
+</details>
 
-## Windows-Client
+## Privacy
 
-Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie der Browser. Bearbeiten und verwalten können Admins nur im Browser, also Ordner einlesen, Spiele bearbeiten und Nutzer verwalten. Auf der Seite eines Spiels kannst du es außerdem installieren, starten und wieder deinstallieren.
+There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG, Wikidata and Wikipedia, and to SteamGridDB if you set a key. An AI gets titles and the texts found only if you set one up. More: [privacy and security](docs/admin/privacy.md).
 
-- **Installieren:** Beim ersten Mal wählst du einen Ordner für deine Spiele. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Gibt es den schon, heißt der neue `Titel (2)`, vorhandene Ordner bleiben unberührt. Bis ein Spiel fertig ist, liegt es im Unterordner `.archieve`. 7z und ZIP werden schon beim Laden entpackt, das Archiv wird nie gespeichert. Du brauchst also nur den Platz für das fertige Spiel, und Archieve prüft vorher, ob er frei ist. Spiele, die entpackt auf dem Server liegen, werden beim Senden komprimiert: Du lädst weniger, und auf dem Server entsteht keine zweite Kopie. Große 7z-Archive, die mit einem großen Wörterbuch gepackt sind, brauchen zum Entpacken ebenso viel freien Arbeitsspeicher, bis zu 4 GB. Kann dein Server (oder ein Proxy davor) keine Teile einer Datei schicken, wird das Archiv erst ganz geladen und braucht so lange zusätzlich Platz.
-- **Unterbrochene Downloads** gehen mit **Fortsetzen** nahe der Stelle weiter, an der sie aufgehört haben, auch nach einem Neustart: bei 7z mitten im Archiv, bei ZIP ab der Datei, bei der sie waren. Manche Teile eines 7z-Archivs beginnen dabei von vorn.
-- **Starten:** Welche Datei das Spiel startet, steht in der `game.nfo` oder Archieve findet sie am Namen. Ist das nicht eindeutig, fragt der Client dich einmal.
-- **Deinstallieren** löscht den ganzen Ordner des Spiels, auch Spielstände, die darin liegen. Archieve löscht nur Ordner, die es selbst angelegt hat. Das erkennt es an der Datei `.archieve.json` darin.
+## Planned
 
-Die Leiste links zeigt alle Spiele auf diesem Computer, auch laufende Downloads. Daraus startest du sie direkt, auch wenn der Server nicht erreichbar ist.
+Updating installed games, dependencies such as Visual C++ and DirectX, running GOG installers, older consoles in the browser and downloads from a GOG account. None of this exists yet, see the [roadmap](docs/architecture.md#roadmap).
 
-Installierte Spiele aktualisieren und Installer von GOG ausführen kann der Client noch nicht.
+## Documentation
 
-Den Installer baut GitHub: Öffne unter **Actions** den neuesten Lauf von **Client** und lade **Archieve-Windows** herunter. Er ist noch nicht signiert, deshalb warnt Windows beim ersten Start. Klicke dann auf **Weitere Informationen** und **Trotzdem ausführen**.
+- [Admin guide](docs/admin/index.md) and [user guide](docs/user/index.md), German in [docs/de](docs/de/admin/index.md)
+- [Architecture](docs/architecture.md)
+- [Changelog](CHANGELOG.md)
 
-## Entwickeln
+## Contributing
 
-| Ordner | Inhalt |
-| --- | --- |
-| `server/` | API in C# mit ASP.NET Core und SQLite |
-| `web/` | Oberfläche in Vue und TypeScript, für Browser und Client |
-| `client/` | Desktop-Client mit Tauri und Rust |
+Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). It also explains the development setup and the tests.
 
-```bash
-cd server && ARCHIEVE_DATA=../data ARCHIEVE_GAMES=../games dotnet run --project Archieve.Server --urls http://localhost:8080
-cd web && npm install && npm run dev
-cd client && npx @tauri-apps/cli@2 dev
-```
+## Security
 
-Tests: `dotnet test --solution Archieve.slnx` in `server/`, `npm run build` in `web/`, danach `cargo test` in `client/`.
-Neue Migration: `dotnet tool restore && dotnet ef migrations add <Name> --project Archieve.Server -o Data/Migrations` in `server/`.
+Please report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+## Support
+
+Archieve is free. If it is useful to you, you can support its development.
+
+<a href="https://ko-fi.com/jeansy91"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/kofi-dark.svg"><img src="docs/badges/kofi.svg" height="56" alt="Support on Ko-fi"></picture></a>
+
+## License
+
+Archieve is licensed under the [GNU Affero General Public License v3.0](LICENSE). Libraries under other licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Archieve is not affiliated with Valve, GOG, SteamGridDB, Wikimedia or any other company named here. It contains no games. Share games only with people who are allowed to use them.

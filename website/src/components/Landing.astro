@@ -3,7 +3,9 @@ import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
 import { Image } from 'astro:assets'
 import Shot from './Shot.astro'
 import { copy, type Lang } from '../landing/copy'
-import { shot } from '../landing/assets'
+import nordlicht from '../assets/hero/nordlicht.webp'
+import moos from '../assets/hero/moos.webp'
+import rost from '../assets/hero/rost.webp'
 import { repoUrl } from '../site.mjs'
 
 interface Props {
@@ -21,13 +23,12 @@ const snippets = [
   { label: c.host.get, text: `git clone ${repoUrl}.git\ncd archieve\nmkdir -p games` },
   { label: c.host.start, text: 'docker compose pull\ndocker compose up -d' },
 ]
-// The hero strips: a narrow upright slice of five screenshots. Decoration only.
+// The hero strips: artwork of three made-up games. Decoration only.
+// `at` keeps the motif in view where a strip crops top and bottom.
 const strips = [
-  { name: 'library', at: '12% 50%' },
-  { name: 'game', at: '18% 40%' },
-  { name: 'soundtrack', at: '30% 50%' },
-  { name: 'library', at: '64% 60%' },
-  { name: 'search', at: '20% 50%' },
+  { src: nordlicht, at: '50% 75%' },
+  { src: moos, at: '50% 60%' },
+  { src: rost, at: '50% 40%' },
 ]
 ---
 
@@ -57,9 +58,7 @@ const strips = [
       <div class="hero-strips" aria-hidden="true">
         {strips.map((s) => (
           <div>
-            {(['light', 'dark'] as const).map((mode) => (
-              <Image class={`only-${mode}`} src={shot(s.name, mode)} alt="" widths={[720, 1200]} sizes="45rem" loading="eager" style={`object-position:${s.at}`} />
-            ))}
+            <Image src={s.src} alt="" widths={[360, 600, 900]} sizes="(min-width: 56rem) 30rem, (min-width: 30rem) 34vw, 11rem" loading="eager" style={`object-position:${s.at}`} />
           </div>
         ))}
       </div>

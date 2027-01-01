@@ -4,14 +4,14 @@ Soundtracks, Handbücher und Ähnliches gehören in den Ordner `Extras` des Spie
 
 ```
 Nordlicht (2019)/
-  v1.2.7z
   Extras/
+    Artbook/
+    Manual/
+      handbuch.pdf
     Soundtrack/
       01 Aufbruch.flac
       cover.jpg
-    Manual/
-      handbuch.pdf
-    Artbook/
+  v1.2.7z
 ```
 
 Extras sind nicht Teil des Spiels und werden beim Installieren nicht mitgeladen. Jedes Spiel mit Extras bekommt eine eigene Seite dafür.

@@ -6,6 +6,10 @@
 :root:has(.landing) .content-panel:first-of-type:not(:has(.landing)) {
   display: none;
 }
+/* Leaning planes may reach past the screen edge; never scroll sideways for that. */
+:root:has(.landing) .main-frame {
+  overflow-x: clip;
+}
 .landing {
   font-size: 1.0625rem;
   line-height: 1.55;
@@ -80,7 +84,7 @@
   border: 2px solid var(--ar-line);
 }
 
-/* ---------- Hero: a folded plane and strips of the app ---------- */
+/* ---------- Hero: a folded plane and strips of game art ---------- */
 .hero {
   display: grid;
   gap: 6px;
@@ -155,57 +159,63 @@
   display: flex;
   gap: 6px;
   height: 14rem;
-  /* Room for the lean: height x tan(8deg). */
-  padding-inline: 1rem;
 }
+/* --bleed-*: how far a strip reaches past the hero, which cuts the outer edges straight.
+   The flex basis adds that much, so the visible widths stay equal. */
 .hero-strips > div {
+  --bleed-start: 0px;
+  --bleed-end: 0px;
   position: relative;
-  flex: 1 1 0;
+  flex: 1 1 calc(var(--bleed-start) + var(--bleed-end));
   min-width: 0;
+  margin-inline: calc(-1 * var(--bleed-start)) calc(-1 * var(--bleed-end));
   overflow: hidden;
+  container-type: size;
   background: var(--ar-surface);
   transform: skewX(var(--ar-lean));
 }
+.hero-strips > :first-child {
+  --bleed-start: 1.5rem;
+}
+.hero-strips > :last-child {
+  --bleed-end: 1.5rem;
+}
+/* Upright in a leaning strip: wider by height x tan(8deg), a little more to be safe. */
 .landing .hero-strips img {
   position: absolute;
   top: 0;
-  left: -2rem;
-  width: calc(100% + 4rem);
+  left: calc(var(--bleed-start) - 8cqh);
+  width: calc(100% - var(--bleed-start) - var(--bleed-end) + 16cqh);
   max-width: none;
   height: 100%;
   margin: 0;
   object-fit: cover;
   transform: skewX(var(--ar-upright));
 }
-.hero-strips > :nth-child(5) {
-  display: none;
-}
 @media (min-width: 56rem) {
   .hero {
     grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
-    gap: 2.5rem;
   }
   .hero-plane {
     display: grid;
     align-content: center;
     min-height: 34rem;
+    /* Keeps the text clear of the leaning edge. */
+    padding-right: 3.75rem;
   }
   /* Only the right edge of the plane leans; the left side is the page edge. */
   .hero-plane::before {
-    right: -0.5rem;
-    left: -3rem;
+    left: -5rem;
     transform: skewX(var(--ar-lean));
   }
   .hero-strips {
     height: auto;
-    padding-inline: 0 2.5rem;
   }
-  .hero-strips > :nth-child(5) {
-    display: block;
+  .hero-strips > :first-child {
+    --bleed-start: 0px;
   }
-  .landing .hero-strips img {
-    left: -3rem;
-    width: calc(100% + 6rem);
+  .hero-strips > :last-child {
+    --bleed-end: 4rem;
   }
 }
 

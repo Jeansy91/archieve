@@ -4,11 +4,11 @@ Jeder Unterordner ist ein Spiel. Auch eine einzelne ZIP- oder 7z-Datei ist ein S
 
 ```
 games/
+  Kilometer Null [Gold Edition] (2021)/
+    data/
+    Kilometer.exe
   Nordlicht (2019)/
     v1.2.7z
-  Kilometer Null [Gold Edition] (2021)/
-    Kilometer.exe
-    data/
   Halbmast (2017).zip
 ```
 

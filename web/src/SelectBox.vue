@@ -5,9 +5,10 @@ import MediaIcon from "./MediaIcon.vue";
 /** A drop-down of our own. Editable, it also takes any text and the options are only suggestions. */
 const props = defineProps<{
   id: string;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; hint?: string }[];
   editable?: boolean;
   required?: boolean;
+  placeholder?: string;
 }>();
 const model = defineModel<string>({ required: true });
 
@@ -24,8 +25,10 @@ const name = ref("");
 
 const shown = computed(() => {
   if (!typed.value) return props.options;
-  const search = model.value.toLowerCase();
-  return props.options.filter((option) => option.label.toLowerCase().includes(search));
+  // Windows users type paths with "\".
+  const plain = (text: string) => text.toLowerCase().replaceAll("\\", "/");
+  const search = plain(model.value);
+  return props.options.filter((option) => plain(option.label).includes(search));
 });
 const expanded = computed(() => open.value && shown.value.length > 0);
 const label = computed(() => props.options.find((option) => option.value === model.value)?.label ?? model.value);
@@ -166,6 +169,8 @@ onUnmounted(() => {
         v-bind="aria"
         :value="model"
         :required="required"
+        :placeholder="placeholder"
+        autocapitalize="off"
         aria-autocomplete="list"
         autocomplete="off"
         spellcheck="false"
@@ -213,6 +218,7 @@ onUnmounted(() => {
         @click="pick(option.value)"
       >
         {{ option.label }}
+        <small v-if="option.hint">{{ option.hint }}</small>
       </li>
     </ul>
   </div>

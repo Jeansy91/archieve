@@ -778,8 +778,14 @@ form.toolbar {
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
-.install label {
+.install .field {
   max-width: 20rem;
+}
+/* Paths can be long. */
+.install .field.program {
+  width: fit-content;
+  min-width: min(20rem, 100%);
+  max-width: 100%;
 }
 .install .actions {
   align-items: center;
@@ -829,8 +835,8 @@ form.toolbar {
 .install .row .split .more > button.symbol {
   width: clamp(1.6rem, 7cqi, 2.5rem);
 }
-/* The menu lies over whatever follows. */
-.install:has(.menu) {
+/* The menu and the lists lie over whatever follows. */
+.install:has(.menu, [role="listbox"]) {
   position: relative;
   z-index: 2;
 }
@@ -1676,7 +1682,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 0;
   list-style: none;
 }
-.starts li {
+.starts ol > li {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: 0.75rem 1rem;
@@ -1684,7 +1690,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 1rem 0;
   border-top: 1px solid var(--line);
 }
-.starts li > .wide {
+.starts ol > li > .wide {
   grid-column: 1 / -1;
 }
 .starts .bar {
@@ -1817,7 +1823,6 @@ label small,
   font-weight: 400;
 }
 input,
-select,
 textarea,
 .select-box button.trigger {
   width: 100%;
@@ -1837,7 +1842,6 @@ textarea {
   resize: vertical;
 }
 .card input,
-.card select,
 .card .select-box button.trigger {
   background: var(--bg);
 }
@@ -1883,7 +1887,9 @@ textarea {
 }
 .select-box li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  column-gap: 0.75rem;
   min-height: 2.75rem;
   padding: 0.35rem 1rem;
   overflow-wrap: anywhere;
@@ -1898,6 +1904,9 @@ textarea {
 .select-box li.active {
   color: var(--on-fold);
   background: var(--fold);
+}
+.select-box li.active small {
+  color: inherit;
 }
 
 /* The plane leans, the label stays upright. */

@@ -23,6 +23,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- The field for a start file suggests the programs of the game while typing, and all drop-downs are Archieve's own
 - Logo no longer shows a small notch above the tip of the star.
 - The list of AI models also opens when a model is already entered, for example on Android phones
 - Matching no longer gets stuck because Wikidata refuses too many requests. Archieve asks more slowly and waits as long as Wikidata says.

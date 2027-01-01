@@ -22,13 +22,14 @@ public class AccountTests
         await using var server = new TestServer();
         Assert.True((await StatusAsync(server.CreateClient()))!.SetupRequired);
 
+        var setup = server.Setup("Eve");
         var admin = await server.CreateAdminAsync();
         var status = await StatusAsync(admin);
         Assert.False(status!.SetupRequired);
         Assert.True(status.User!.IsAdmin);
 
         var second = await server.CreateClient()
-            .PostAsJsonAsync("/api/setup", new Credentials("Eve", TestServer.Password), Ct);
+            .PostAsJsonAsync("/api/setup", setup, Ct);
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
     }
 
@@ -37,7 +38,7 @@ public class AccountTests
     {
         await using var server = new TestServer();
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => server.CreateClient()
-            .PostAsJsonAsync("/api/setup", new Credentials($"Nutzer{i}", TestServer.Password), Ct)));
+            .PostAsJsonAsync("/api/setup", server.Setup($"Nutzer{i}"), Ct)));
         Assert.Single(results, r => r.IsSuccessStatusCode);
     }
 
@@ -49,7 +50,7 @@ public class AccountTests
     public async Task Setup_rejects_bad_input(string? name, string? password)
     {
         await using var server = new TestServer();
-        var response = await server.CreateClient().PostAsJsonAsync("/api/setup", new Credentials(name, password), Ct);
+        var response = await server.CreateClient().PostAsJsonAsync("/api/setup", server.Setup(name, password), Ct);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 

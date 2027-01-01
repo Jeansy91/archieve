@@ -7,7 +7,7 @@ namespace Archieve.Server.Library;
 
 /// <summary>Fetches missing covers in the background, because hundreds of them take minutes.</summary>
 public class CoverFetcher(
-    IServiceScopeFactory scopes, PictureStore covers, TimeProvider time, ILogger<CoverFetcher> logger) : BackgroundService
+    IServiceScopeFactory scopes, PictureStore covers, GameMedia media, TimeProvider time, ILogger<CoverFetcher> logger) : BackgroundService
 {
     private readonly SemaphoreSlim _requests = new(0);
     private int _open;
@@ -32,7 +32,10 @@ public class CoverFetcher(
             await _requests.WaitAsync(ct);
             try
             {
-                Problem = await FetchAsync(ct);
+                var fetching = await FetchAsync(ct);
+                // Last, so that new covers are written too. After that, every folder is complete.
+                var writing = await WriteAsync(ct);
+                Problem = fetching is null ? writing : $"{fetching} {writing}".Trim();
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
@@ -44,6 +47,25 @@ public class CoverFetcher(
                 Interlocked.Decrement(ref _open);
             }
         }
+    }
+
+    private async Task<string?> WriteAsync(CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
+        var failed = 0;
+        foreach (var game in await db.Games.Where(g => !g.IsMissing).OrderBy(g => g.Title).ToListAsync(ct))
+        {
+            if (!await media.UpdateAsync(game, ct: ct))
+                failed++;
+            await db.SaveChangesAsync(ct);
+        }
+        return failed switch
+        {
+            0 => null,
+            1 => "In einem Spielordner kann Archieve Bilder und Angaben nicht speichern. Prüfe, ob es dort schreiben darf.",
+            _ => $"In {failed} Spielordnern kann Archieve Bilder und Angaben nicht speichern. Prüfe, ob es dort schreiben darf.",
+        };
     }
 
     private async Task<string?> FetchAsync(CancellationToken ct)

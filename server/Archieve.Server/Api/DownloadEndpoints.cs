@@ -37,13 +37,18 @@ public static class DownloadEndpoints
         }
     }
 
-    private static async Task<IResult> ChangeOrder(Guid id, VersionOrderChange body, ArchieveDb db, GamePackages packages)
+    private static async Task<IResult> ChangeOrder(
+        Guid id, VersionOrderChange body, ArchieveDb db, GamePackages packages, GameMedia media)
     {
         if (body.Versions is { } order && (order.Count is 0 or > 1000 || order.Any(v => string.IsNullOrEmpty(v) || v.Length > 255)))
             return Problems.Invalid("Diese Reihenfolge ist ungültig.");
         if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
             return UnknownGame();
-        game.VersionOrder = body.Versions;
+        await media.UpdateAsync(game, () =>
+        {
+            game.VersionOrder = body.Versions;
+            return Task.CompletedTask;
+        });
         await db.SaveChangesAsync();
         return await GetVersions(id, db, packages);
     }

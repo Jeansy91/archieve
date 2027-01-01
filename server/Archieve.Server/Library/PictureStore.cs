@@ -1,30 +1,42 @@
 namespace Archieve.Server.Library;
 
-/// <summary>The pictures in the data folder: one cover per game and numbered pictures for its page.</summary>
+/// <summary>The pictures in the data folder: per game one cover, a banner, a logo and numbered pictures. All of it can be fetched again.</summary>
 public class PictureStore(string folder)
 {
     public const long MaxBytes = 10_000_000;
+    public const string Banner = "banner";
+    public const string Logo = "logo";
 
+    public static string ExtensionFor(string type) => type switch
+    {
+        "image/png" => ".png",
+        "image/webp" => ".webp",
+        _ => ".jpg",
+    };
+
+    /// <param name="name">Null for the cover.</param>
     /// <summary>Returns false if the content is not a picture that browsers show.</summary>
-    public async Task<bool> SaveAsync(Guid game, byte[] content, int? number = null)
+    public async Task<bool> SaveAsync(Guid game, byte[] content, string? name = null)
     {
         if (content.LongLength > MaxBytes || TypeOf(content) is null)
             return false;
 
         Directory.CreateDirectory(folder);
         // Written next to the target first, so nobody ever loads half a picture.
-        var temporary = PathFor(game, number) + ".neu";
+        var temporary = PathFor(game, name) + ".neu";
         await File.WriteAllBytesAsync(temporary, content);
-        File.Move(temporary, PathFor(game, number), overwrite: true);
+        File.Move(temporary, PathFor(game, name), overwrite: true);
         return true;
     }
 
-    public (Stream Content, string Type)? Open(Guid game, int? number = null)
+    public bool Has(Guid game, string? name = null) => File.Exists(PathFor(game, name));
+
+    public (Stream Content, string Type)? Open(Guid game, string? name = null)
     {
         FileStream file;
         try
         {
-            file = File.OpenRead(PathFor(game, number));
+            file = File.OpenRead(PathFor(game, name));
         }
         catch (IOException)
         {
@@ -40,8 +52,8 @@ public class PictureStore(string folder)
         return null;
     }
 
-    private string PathFor(Guid game, int? number) =>
-        Path.Combine(folder, number is null ? $"{game}" : $"{game}-{number}");
+    private string PathFor(Guid game, string? name) =>
+        Path.Combine(folder, name is null ? $"{game}" : $"{game}-{name}");
 
     // Judged by content, because a file name can promise anything.
     private static string? TypeOf(ReadOnlySpan<byte> content) => content switch

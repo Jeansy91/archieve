@@ -42,7 +42,8 @@ public partial class GamePackages(GamesFolder folder)
     }
 
     /// <summary>Soundtracks, manuals and the like, which are not needed to play.</summary>
-    public static bool IsExtra(string name) => name[0] is '.' or '_' || GameExtras.IsFolder(name) || NoPartOfTheGame().IsMatch(name);
+    public static bool IsExtra(string name) => name[0] is '.' or '_' || GameExtras.IsFolder(name)
+        || name.Equals(GameMedia.NfoName, StringComparison.OrdinalIgnoreCase) || NoPartOfTheGame().IsMatch(name);
 
     public static bool IsArchive(string name) =>
         Path.GetExtension(name).ToLowerInvariant() is ".7z" or ".zip";

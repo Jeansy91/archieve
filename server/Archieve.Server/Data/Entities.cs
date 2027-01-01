@@ -45,7 +45,7 @@ public class Game
     public string? Edition { get; set; }
 
     /// <summary>Key of the subfolder or archive, see <see cref="Library.GamesFolder"/>. A scan recognises the game by it.</summary>
-    public required string Folder { get; init; }
+    public required string Folder { get; set; }
 
     /// <summary>The versions as an admin sorted them, newest first. Null: Archieve sorts.</summary>
     public List<string>? VersionOrder { get; set; }
@@ -66,6 +66,15 @@ public class Game
     /// <summary>Where the stored cover came from, or null if there is none. Changes with the picture.</summary>
     public string? CoverSource { get; set; }
 
+    /// <summary>The same for the wide picture of the game's page.</summary>
+    public string? BannerSource { get; set; }
+
+    /// <summary>The same for the lettering of the game.</summary>
+    public string? LogoSource { get; set; }
+
+    /// <summary>When banner and logo were looked up online.</summary>
+    public DateTime? ArtCheckedAt { get; set; }
+
     /// <summary>When the cover was looked up online, so that a miss is not repeated at every start.</summary>
     public DateTime? CoverCheckedAt { get; set; }
 
@@ -81,6 +90,12 @@ public class Game
 
     /// <summary>How many numbered pictures are stored for the game's page.</summary>
     public int PictureCount { get; set; }
+
+    /// <summary>Where they came from, or null if there are none. Changes with the pictures.</summary>
+    public string? PicturesSource { get; set; }
+
+    /// <summary>Which state of "game.nfo" the database knows, see <see cref="Library.GameMedia"/>.</summary>
+    public string? NfoVersion { get; set; }
 
     /// <summary>Where the details above came from, or null if there are none.</summary>
     public string? DetailsSource { get; set; }

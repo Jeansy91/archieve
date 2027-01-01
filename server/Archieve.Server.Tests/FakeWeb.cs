@@ -29,7 +29,7 @@ public sealed class FakeWeb : HttpMessageHandler
         if (Failures.TryGetValue(uri.Host, out var failure))
             return Task.FromResult(new HttpResponseMessage(failure));
         if (!_pages.TryGetValue(uri.Host + uri.AbsolutePath, out var page))
-            return Task.FromResult(uri.AbsolutePath.EndsWith(".jpg") || uri.Host == "www.steamgriddb.com"
+            return Task.FromResult(uri.AbsolutePath.EndsWith(".jpg") || uri.AbsolutePath.EndsWith(".png") || uri.Host == "www.steamgriddb.com"
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : Json("{}"));
         return Task.FromResult(page == "bild"

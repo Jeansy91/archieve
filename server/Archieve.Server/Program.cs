@@ -29,17 +29,22 @@ var services = builder.Services;
 
 var dataDir = Path.GetFullPath(builder.Configuration["ARCHIEVE_DATA"] ?? "data");
 Directory.CreateDirectory(dataDir);
+var database = Path.Combine(dataDir, "archieve.db");
+var backupDir = Path.GetFullPath(builder.Configuration["ARCHIEVE_BACKUPS"] is { Length: > 0 } chosen ? chosen : Path.Combine(dataDir, "backups"));
 var connection = new SqliteConnectionStringBuilder
 {
-    DataSource = Path.Combine(dataDir, "archieve.db"),
+    DataSource = database,
     ForeignKeys = true,
 }.ToString();
 
 services.AddDbContext<ArchieveDb>(o => o.UseSqlite(connection));
 services.AddSingleton(TimeProvider.System);
+services.AddSingleton(s => new Backups(database, backupDir, s.GetRequiredService<TimeProvider>(), s.GetRequiredService<ILogger<Backups>>()));
+services.AddHostedService(s => s.GetRequiredService<Backups>());
 services.AddSingleton(new GamesFolder(
     Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games"),
     builder.Configuration["ARCHIEVE_MORE_GAMES"] is { Length: > 0 } more ? Path.GetFullPath(more) : null));
+services.AddSingleton<GameMedia>();
 services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
 services.AddSingleton<GamePackages>();
@@ -56,6 +61,8 @@ AddCoverSource<SteamStore>();
 // Steam comes first here, because its texts are in German.
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
+services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamStore>());
+services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());
 services.AddSingleton<DetailsFetcher>();
 services.AddHostedService<DetailsBackground>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
@@ -92,6 +99,7 @@ services.Configure<ForwardedHeadersOptions>(o =>
 
 var app = builder.Build();
 
+var restored = Backups.RestoreIfNeeded(database, backupDir, app.Services.GetRequiredService<ILogger<Backups>>());
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
@@ -132,8 +140,24 @@ api.MapFallback(() => Results.NotFound());
 // Every other address belongs to the web UI, which has its own router.
 app.MapFallbackToFile("index.html");
 
+// The copy may be a day old. The folders know what happened to the games since.
+if (restored)
+    app.Lifetime.ApplicationStarted.Register(() => _ = ScanAfterRestoreAsync());
+
 await app.RunAsync();
 return 0;
+
+async Task ScanAfterRestoreAsync()
+{
+    try
+    {
+        await app.Services.GetRequiredService<LibraryScanner>().ScanAsync();
+    }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+    {
+        app.Logger.LogWarning(e, "A games folder cannot be read.");
+    }
+}
 
 void AddCoverSource<T>() where T : class, ICoverSource
 {

@@ -160,7 +160,7 @@ function escape() {
       <form class="link" role="search" @submit.prevent="search">
         <label>
           Titel oder Adresse bei Steam, GOG oder Wikipedia
-          <input v-model="query" placeholder="Titel oder Adresse bei Steam, GOG oder Wikipedia" maxlength="500" />
+          <input v-model="query" placeholder="Titel oder Adresse bei Steam, GOG oder Wikipedia" maxlength="200" />
         </label>
         <button class="quiet">Suchen</button>
       </form>

@@ -5,6 +5,8 @@
   --line: #515d8c;
   --text: #fff3e2;
   --muted: #b3bad8;
+  /* A small line below an entry of a menu. */
+  --hint: #b3bad8;
   --fold: #ff8a5c;
   --on-fold: #131a33;
   --deep: #ff4f64;
@@ -31,6 +33,7 @@
     --line: #a48c5e;
     --text: #1f3a5f;
     --muted: #56607a;
+    --hint: #465673;
     --fold: #e8633f;
     --on-fold: #101c33;
     --deep: #b8332a;
@@ -202,7 +205,7 @@ nav a.router-link-exact-active {
   background: var(--fold);
 }
 .account li small {
-  color: var(--hit);
+  color: var(--hint);
 }
 .account li > a:is(:hover, :focus-visible) small {
   color: inherit;
@@ -3116,9 +3119,6 @@ button.danger::before {
 .error {
   color: var(--danger) !important;
 }
-.topbar-box + .error {
-  padding: 0.5rem var(--gutter) 0;
-}
 .success {
   color: var(--ok) !important;
 }
@@ -3284,6 +3284,10 @@ button.danger::before {
   }
 }
 /* Places without gutters of their own. */
+.topbar-box + .status-note {
+  --side: var(--gutter);
+  margin-block: 0.5rem;
+}
 .library > .status-note {
   --side: var(--gutter);
   margin-block: 0.5rem 1.5rem;

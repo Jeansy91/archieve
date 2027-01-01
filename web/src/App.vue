@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import InstalledBar from "./InstalledBar.vue";
 import MusicPlayer from "./MusicPlayer.vue";
+import StatusNote from "./StatusNote.vue";
 import TopBar from "./TopBar.vue";
 import { useAction } from "./lib/action";
 import { inClient } from "./lib/client";
@@ -63,7 +64,7 @@ async function changeServer() {
       </main>
       <template v-else>
         <TopBar v-if="session.user" :busy="busy" @sign-out="run(signOut)" />
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
         <RouterView v-slot="{ Component }">
           <!-- The library stays alive, so that going back leads to the same place in it, but only until signing out. -->
           <KeepAlive :include="session.user ? 'LibraryView' : []">

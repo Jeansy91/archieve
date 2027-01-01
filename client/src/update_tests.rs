@@ -270,13 +270,13 @@ async fn the_order_of_the_server_counts() {
 async fn a_deletion_list_removes_what_it_names() {
     for is_archive in [false, true] {
         let setup = installed(&[
-            ("Data/Gone.txt", b"weg"),
+            ("data/Gone.txt", b"weg"),
             ("data/stays.txt", b"da"),
             ("sub/only.txt", b"weg"),
             ("again.txt", b"alt"),
         ])
         .await;
-        let list = "\u{feff}data/gone.txt\r\n\r\nsub\\only.txt\nagain.txt\nnirgends.txt\n";
+        let list = "\u{feff}Data/gone.txt\r\n\r\nsub\\only.txt\nagain.txt\nnirgends.txt\n";
         step(
             &setup,
             "1",
@@ -288,10 +288,7 @@ async fn a_deletion_list_removes_what_it_names() {
         assert_updated(&setup, "2");
         assert_eq!(
             tree(&setup.game_folder()),
-            expected(&[("Data/stays.txt", "da"), ("again.txt", "neu da")])
-                .into_iter()
-                .map(|(path, text)| (path.replace("Data/stays", "data/stays"), text))
-                .collect::<BTreeMap<_, _>>()
+            expected(&[("data/stays.txt", "da"), ("again.txt", "neu da")])
         );
         assert!(!setup.game_folder().join("sub").exists());
         assert!(!setup.game_folder().join(DELETION_LIST).exists());

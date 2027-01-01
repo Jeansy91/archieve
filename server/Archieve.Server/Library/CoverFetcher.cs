@@ -7,7 +7,7 @@ namespace Archieve.Server.Library;
 
 /// <summary>Fetches missing covers in the background, because hundreds of them take minutes.</summary>
 public class CoverFetcher(
-    IServiceScopeFactory scopes, CoverStore covers, TimeProvider time, ILogger<CoverFetcher> logger) : BackgroundService
+    IServiceScopeFactory scopes, PictureStore covers, TimeProvider time, ILogger<CoverFetcher> logger) : BackgroundService
 {
     private readonly SemaphoreSlim _requests = new(0);
     private int _open;

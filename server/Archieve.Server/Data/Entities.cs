@@ -58,4 +58,17 @@ public class Game
 
     /// <summary>When the cover was looked up online, so that a miss is not repeated at every start.</summary>
     public DateTime? CoverCheckedAt { get; set; }
+
+    public string? Description { get; set; }
+    public string? Genre { get; set; }
+    public string? Developer { get; set; }
+    public int? Year { get; set; }
+
+    /// <summary>How many numbered pictures are stored for the game's page.</summary>
+    public int PictureCount { get; set; }
+
+    /// <summary>Where the details above came from, or null if there are none.</summary>
+    public string? DetailsSource { get; set; }
+
+    public DateTime? DetailsCheckedAt { get; set; }
 }

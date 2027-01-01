@@ -56,28 +56,33 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
 }
 
 /// <summary>The catalogue behind the GOG shop. Public, but GOG does not document it.</summary>
-public class GogCatalog(HttpClient http) : ICoverSource
+public partial class GogCatalog(HttpClient http) : ICoverSource, IDetailsSource
 {
     private record Answer(List<Product>? Products);
-    private record Product(string Id, string Title, string? CoverVertical);
+    private record Product(
+        string Id, string Title, string? CoverVertical, List<Genre>? Genres, List<string>? Developers, string? ReleaseDate);
+    private record Genre(string Name);
 
     public string Name => "GOG";
 
-    public async Task<Cover?> FindAsync(string title, CancellationToken ct)
+    public async Task<Cover?> FindAsync(string title, CancellationToken ct) =>
+        await SearchAsync(title, ct) is { CoverVertical: { } address } product
+        && await http.GetPictureAsync(address, "gog-statics.com", ct) is { } picture
+            ? new Cover($"gog:{product.Id}", picture)
+            : null;
+
+    private async Task<Product?> SearchAsync(string title, CancellationToken ct)
     {
         var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
         var answer = await http.GetFromJsonAsync<Answer>(
             $"https://catalog.gog.com/v1/catalog?limit=20&query=like:{term}&order=desc:score&productType=in:game,pack"
             + "&countryCode=DE&locale=de-DE&currencyCode=EUR", ct);
-        return TitleMatch.Best(title, answer?.Products ?? [], p => p.Title) is { CoverVertical: { } address } product
-            && await http.GetPictureAsync(address, "gog-statics.com", ct) is { } picture
-                ? new Cover($"gog:{product.Id}", picture)
-                : null;
+        return TitleMatch.Best(title, answer?.Products ?? [], p => p.Title);
     }
 }
 
 /// <summary>The search behind the Steam shop. Public, but Valve does not document it.</summary>
-public class SteamStore(HttpClient http) : ICoverSource
+public partial class SteamStore(HttpClient http) : ICoverSource, IDetailsSource
 {
     private record Answer(List<App>? Items);
     private record App(long Id, string Name);
@@ -88,10 +93,7 @@ public class SteamStore(HttpClient http) : ICoverSource
 
     public async Task<Cover?> FindAsync(string title, CancellationToken ct)
     {
-        var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
-        var answer = await http.GetFromJsonAsync<Answer>(
-            $"https://store.steampowered.com/api/storesearch/?term={term}&l=german&cc=DE", ct);
-        if (TitleMatch.Best(title, answer?.Items ?? [], a => a.Name) is not { } app)
+        if (await SearchAsync(title, ct) is not { } app)
             return null;
 
         var picture = await http.GetPictureAsync(
@@ -106,6 +108,14 @@ public class SteamStore(HttpClient http) : ICoverSource
                 picture = await http.GetPictureAsync(header, "steamstatic.com", ct);
         }
         return picture is null ? null : new Cover($"steam:{app.Id}", picture);
+    }
+
+    private async Task<App?> SearchAsync(string title, CancellationToken ct)
+    {
+        var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
+        var answer = await http.GetFromJsonAsync<Answer>(
+            $"https://store.steampowered.com/api/storesearch/?term={term}&l=german&cc=DE", ct);
+        return TitleMatch.Best(title, answer?.Items ?? [], a => a.Name);
     }
 }
 
@@ -122,5 +132,17 @@ public static class PictureDownload
             return null;
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsByteArrayAsync(ct);
+    }
+
+    /// <summary>The first few pictures that can be loaded.</summary>
+    public static async Task<List<byte[]>> GetPicturesAsync(
+        this HttpClient http, IEnumerable<string> addresses, string site, CancellationToken ct)
+    {
+        const int max = 4;
+        var pictures = new List<byte[]>();
+        foreach (var address in addresses.Take(max))
+            if (await http.GetPictureAsync(address, site, ct) is { } picture)
+                pictures.Add(picture);
+        return pictures;
     }
 }

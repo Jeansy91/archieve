@@ -32,11 +32,29 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("CoverSource")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Description")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("DetailsCheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DetailsSource")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Developer")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Folder")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Genre")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsMissing")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PictureCount")
                         .HasColumnType("INTEGER");
 
                     b.Property<long>("Size")
@@ -45,6 +63,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 

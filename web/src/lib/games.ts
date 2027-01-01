@@ -46,4 +46,16 @@ export function tileRows(groups: LetterGroup[], columns: number): Tile[][] {
   return rows;
 }
 
+const sizeFormat = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 3 });
+
+export function formatSize(bytes: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (bytes >= 999.5 && unit < units.length - 1) {
+    bytes /= 1000;
+    unit++;
+  }
+  return `${sizeFormat.format(bytes)} ${units[unit]}`;
+}
+
 export const countGames = (n: number) => (n === 1 ? "1 Spiel" : `${n} Spiele`);

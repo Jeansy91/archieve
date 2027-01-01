@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from "vue";
 import GamePicture from "../GamePicture.vue";
 import { useAction } from "../lib/action";
 import { api, type Library } from "../lib/api";
@@ -21,6 +21,8 @@ const columns = ref(1);
 const rows = computed(() => tileRows(groups.value, columns.value));
 const observer = new ResizeObserver(([entry]) => {
   const width = entry!.contentRect.width;
+  // Nobody is looking: the page is kept in the background.
+  if (!width) return;
   columns.value = Math.max(2, Math.floor(width / (width < 700 ? 110 : 150)));
 });
 watch(wall, (now, before) => {
@@ -34,11 +36,12 @@ async function refresh() {
   library.value = await api.library();
   if (library.value.coversLoading) timer = window.setTimeout(() => refresh().catch(() => {}), 3000);
 }
-onMounted(() => run(refresh));
-onUnmounted(() => {
+onActivated(() => run(refresh));
+onDeactivated(() => {
   clearTimeout(timer);
-  observer.disconnect();
+  message.value = "";
 });
+onUnmounted(() => observer.disconnect());
 
 const scan = () => {
   message.value = "";
@@ -78,10 +81,10 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
         <ul v-for="(row, i) in rows" :key="i">
           <li v-for="tile in row" :id="'letter' in tile ? `buchstabe-${tile.letter}` : undefined" :key="'letter' in tile ? tile.letter : tile.game.id">
             <h2 v-if="'letter' in tile">{{ tile.letter }}</h2>
-            <template v-else>
+            <RouterLink v-else :to="{ name: 'game', params: { id: tile.game.id } }">
               <GamePicture :game="tile.game" />
               <p :title="tile.game.title"><span>{{ tile.game.title }}</span></p>
-            </template>
+            </RouterLink>
           </li>
         </ul>
       </div>

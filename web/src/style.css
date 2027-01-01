@@ -181,6 +181,7 @@ nav a.router-link-exact-active {
 }
 .account ul.open {
   display: block;
+  border-color: var(--text);
 }
 .account li > :is(a, button) {
   display: flex;
@@ -200,7 +201,8 @@ nav a.router-link-exact-active {
   color: var(--on-fold);
   background: var(--fold);
 }
-.account li > a:is(:hover, :focus-visible) small {
+.account li small {
+  font-weight: 450;
   color: inherit;
 }
 .account li > :focus-visible {
@@ -251,7 +253,8 @@ nav a.router-link-exact-active {
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--surface);
-    border-bottom: 1px solid var(--line);
+    /* The page below has nearly the same colour. */
+    border-bottom: 3px solid var(--text);
   }
   .topbar nav.open {
     display: block;
@@ -276,11 +279,12 @@ nav a.router-link-exact-active {
   .topbar nav a {
     position: relative;
     max-width: none;
+    color: var(--text);
     white-space: normal;
   }
   .topbar nav button {
     font-weight: 600;
-    color: var(--muted);
+    color: var(--text);
   }
   .topbar nav a.admin-link {
     display: flex;
@@ -288,7 +292,7 @@ nav a.router-link-exact-active {
     white-space: normal;
     padding: 0.35rem var(--gutter);
     font-weight: 600;
-    color: var(--muted);
+    color: var(--text);
   }
   .topbar nav button::before,
   .topbar nav a.admin-link::before {
@@ -334,11 +338,14 @@ nav a.router-link-exact-active {
   .topbar nav .account li > :is(a, button) {
     align-items: flex-start;
     padding-inline: calc(var(--gutter) + 1rem) var(--gutter);
-    color: var(--muted);
+    color: var(--text);
     background: none;
   }
-  .topbar nav .account li > a:hover {
-    color: var(--text);
+  @media (hover: hover) {
+    .topbar nav .menu-group :is(a, button):not(:disabled):hover {
+      color: var(--on-fold);
+      background: var(--fold);
+    }
   }
 }
 

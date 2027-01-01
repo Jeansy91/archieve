@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from "vue";
 import { useAction } from "../lib/action";
 import { api, ApiError, type AiProvider, type AiSettings } from "../lib/api";
 import { session } from "../lib/session";
+import SelectBox from "../SelectBox.vue";
 
 const providers: Record<AiProvider, { name: string; model: string; keys?: string; hint?: string }> = {
   gemini: {
@@ -24,6 +25,12 @@ const form = reactive({ provider: "" as AiProvider | "", address: "", model: "",
 const models = ref<string[]>([]);
 const saved = ref("");
 
+const providerOptions = [
+  { value: "", label: "Keiner" },
+  ...Object.entries(providers).map(([value, provider]) => ({ value, label: provider.name })),
+];
+const modelOptions = computed(() => models.value.map((model) => ({ value: model, label: model })));
+
 const chosen = computed(() => (form.provider ? providers[form.provider] : null));
 const address = () => (form.provider === "other" ? form.address.trim() : null);
 /** The server keeps its key only for the same provider and address. */
@@ -41,7 +48,8 @@ function fill(settings: AiSettings) {
   form.key = "";
 }
 
-function chooseProvider() {
+function chooseProvider(provider: string) {
+  form.provider = provider as AiProvider | "";
   const known = form.provider === (stored.value?.provider ?? "");
   form.model = known ? (stored.value?.model ?? "") : (chosen.value?.model ?? "");
   form.address = stored.value?.address ?? "";
@@ -148,13 +156,11 @@ const pause = computed(() => {
     <section class="card">
       <h2>Anbieter</h2>
       <form v-if="stored" @submit.prevent="save" @input="saved = ''">
-        <label>
-          Anbieter
-          <select v-model="form.provider" @change="chooseProvider">
-            <option value="">Keiner</option>
-            <option v-for="(provider, id) in providers" :key="id" :value="id">{{ provider.name }}</option>
-          </select>
-        </label>
+        <!-- Not inside the label: a click on an entry of the list would activate it. -->
+        <div class="field">
+          <label for="ai-provider">Anbieter</label>
+          <SelectBox id="ai-provider" :model-value="form.provider" :options="providerOptions" @update:model-value="chooseProvider" />
+        </div>
         <small v-if="!form.provider && stored.hasKey">Beim Speichern wird der gespeicherte Schlüssel gelöscht.</small>
         <template v-if="chosen">
           <label v-if="form.provider === 'other'">
@@ -177,16 +183,20 @@ const pause = computed(() => {
               {{ chosen.hint }}
             </small>
           </label>
-          <label>
-            Modell
-            <input v-model="form.model" list="ai-models" autocomplete="off" spellcheck="false" required />
-            <datalist id="ai-models">
-              <option v-for="model in models" :key="model" :value="model"></option>
-            </datalist>
+          <div class="field">
+            <label for="ai-model">Modell</label>
+            <SelectBox
+              id="ai-model"
+              v-model="form.model"
+              :options="modelOptions"
+              editable
+              required
+              @update:model-value="saved = ''"
+            />
             <small v-if="models.length">
-              {{ models.length === 1 ? "1 Modell geladen" : `${models.length} Modelle geladen` }}. Leere das Feld, um alle zu sehen.
+              {{ models.length === 1 ? "1 Modell geladen." : `${models.length} Modelle geladen.` }}
             </small>
-          </label>
+          </div>
           <div class="actions">
             <button type="button" class="quiet" :disabled="busy" @click="loadModels">Modelle laden</button>
           </div>

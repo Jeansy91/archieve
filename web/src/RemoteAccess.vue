@@ -48,9 +48,8 @@ onUnmounted(() => void unlisten?.then((stop) => stop()));
       <div>
         <h2 id="remote-title">Installationen aus dem Web erlauben</h2>
         <p id="remote-text">
-          Du kannst dann im Browser oder am Handy Spiele auf diesem PC installieren. Archieve
-          {{ system === "windows" ? "startet dafür mit Windows und wartet neben der Uhr" : "startet dafür mit dem System und läuft weiter" }},
-          auch wenn du das Fenster schließt.
+          Du kannst dann im Browser oder am Handy Spiele auf diesem PC installieren. Damit sie auch nach einem
+          Neustart ankommen, wird dabei auch „{{ system === "windows" ? "Mit Windows starten" : "Mit dem System starten" }}“ eingeschaltet.
           Dein Server erfährt dafür den Namen dieses PCs, deine Spieleordner und die installierten Spiele. Im Web siehst nur du sie.
         </p>
       </div>

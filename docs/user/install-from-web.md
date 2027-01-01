@@ -8,7 +8,9 @@ Start installing a game on your PC from any browser, for example from your phone
 2. Choose at least one [install folder](windows-client.md#install-folders).
 3. Open **Einstellungen** (settings) at the top of the client and switch on **Installationen aus dem Web erlauben**.
 
-From then on, Archieve starts together with Windows and waits next to the clock. Closing the window does not end it: for that, right-click the icon and choose **Beenden**. If you switch it off again, Archieve no longer starts by itself, and the PC disappears from the web.
+The switch also turns on **Mit Windows starten** (start with Windows), so that installations arrive after a restart too. That is [a setting of its own](windows-client.md#start-close-and-quit): it stays on when you switch the installations off. You can turn it off, then installations wait until you open Archieve.
+
+If you switch the installations off, the PC disappears from the web.
 
 The switch counts for this one PC and this one server.
 

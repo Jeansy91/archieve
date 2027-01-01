@@ -4,6 +4,7 @@ import { useAction } from "../lib/action";
 import { api, ApiError, type AiProvider, type AiSettings } from "../lib/api";
 import { session } from "../lib/session";
 import SelectBox from "../SelectBox.vue";
+import StatusNote from "../StatusNote.vue";
 
 const providers: Record<AiProvider, { name: string; model: string; keys?: string; hint?: string }> = {
   gemini: {
@@ -137,7 +138,7 @@ const pause = computed(() => {
 
     <section v-if="stored?.provider" class="card" aria-label="Stand">
       <h2>Stand</h2>
-      <p v-if="stored.problem" class="error problem" role="alert">{{ stored.problem }}</p>
+      <StatusNote v-if="stored.problem" kind="error">{{ stored.problem }}</StatusNote>
       <p>
         {{ stored.written }} {{ stored.written === 1 ? "Spiel" : "Spiele" }} beschrieben,
         {{ stored.waiting }} {{ stored.waiting === 1 ? "wartet" : "warten" }} noch
@@ -201,12 +202,12 @@ const pause = computed(() => {
             <button type="button" class="quiet" :disabled="busy" @click="loadModels">Modelle laden</button>
           </div>
         </template>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <p v-if="saved" class="success" role="status">{{ saved }}</p>
+        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
+        <StatusNote v-if="saved" kind="success">{{ saved }}</StatusNote>
         <button :disabled="busy">Speichern</button>
       </form>
-      <p v-else-if="error" class="error" role="alert">{{ error }}</p>
-      <p v-else role="status">Einstellungen werden geladen …</p>
+      <StatusNote v-else-if="error" kind="error">{{ error }}</StatusNote>
+      <StatusNote v-else kind="loading">Einstellungen werden geladen …</StatusNote>
     </section>
   </main>
 </template>

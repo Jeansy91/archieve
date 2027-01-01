@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import FoldArt from "../FoldArt.vue";
+import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api } from "../lib/api";
 import { leaveServer, session, signedIn } from "../lib/session";
@@ -79,7 +80,7 @@ const submit = () =>
           />
           <small v-if="isNew">Mindestens 10 Zeichen</small>
         </label>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
         <button :disabled="busy">{{ text.button }}</button>
       </form>
       <p v-if="session.server" class="server">

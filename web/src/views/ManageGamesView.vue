@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import ReleaseBar from "../ReleaseBar.vue";
 import SelectBox from "../SelectBox.vue";
+import StatusNote from "../StatusNote.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { api, ApiError, type ManagedGame, type Release } from "../lib/api";
 import { collator, hasWords } from "../lib/games";
@@ -165,6 +166,14 @@ async function need(game: ManagedGame) {
 const confirming = reactive(new Set<string>());
 const rowErrors = reactive(new Map<string, string>());
 const done = ref("");
+
+/** What to tell when the view has nothing to show. */
+const nothing = computed(() => {
+  if (query.value.trim()) return { kind: "empty", icon: "search", title: "Kein Treffer", text: "Prüfe die Schreibweise oder sieh in den anderen Ansichten nach." } as const;
+  if (games.value.length) return { kind: "success", icon: "check", title: "Alles erledigt", text: "In dieser Ansicht wartet kein Spiel auf dich." } as const;
+  return { kind: "empty", icon: "folder", title: "Noch keine Spiele", text: "Lege Spiele in den Spieleordner und lies ihn in der Übersicht ein." } as const;
+});
+
 const heading = useTemplateRef("heading");
 
 /** The rows that are shown, in their order. */
@@ -298,8 +307,8 @@ onUnmounted(() => {
         bis sie zugeordnet und installierbar sind.
       </p>
     </header>
-    <p v-if="manage.error" class="error" role="alert">{{ manage.error }}</p>
-    <p v-else-if="!manage.data" role="status">Wird geladen …</p>
+    <StatusNote v-if="manage.error" kind="error" large>{{ manage.error }}</StatusNote>
+    <StatusNote v-else-if="!manage.data" kind="loading" large>Wird geladen …</StatusNote>
     <template v-else>
       <div class="tabs" role="group" aria-label="Ansicht">
         <button v-for="t in tabs" :key="t.key" type="button" class="tab" :aria-pressed="tab === t.key" @click="go(t.key)">
@@ -315,8 +324,8 @@ onUnmounted(() => {
           </button>
         </div>
       </div>
-      <p v-if="tab === 'zuordnung' && manage.data.problem" class="error problem" role="alert">{{ manage.data.problem }}</p>
-      <p v-if="done" class="success" role="status">{{ done }}</p>
+      <StatusNote v-if="tab === 'zuordnung' && manage.data.problem" kind="error">{{ manage.data.problem }}</StatusNote>
+      <StatusNote v-if="done" kind="success">{{ done }}</StatusNote>
 
       <section v-for="section in sections" :key="section.key" class="block" :aria-labelledby="`section-${section.key}`">
         <div class="bulk">
@@ -371,7 +380,7 @@ onUnmounted(() => {
                   Auswählen
                 </button>
               </div>
-              <p v-if="rowErrors.has(game.id)" class="row-error error" role="alert">{{ rowErrors.get(game.id) }}</p>
+              <StatusNote v-if="rowErrors.has(game.id)" class="row-error" kind="error">{{ rowErrors.get(game.id) }}</StatusNote>
             </template>
 
             <template v-else-if="section.kind === 'start'">
@@ -425,9 +434,9 @@ onUnmounted(() => {
           </li>
         </ul>
       </section>
-      <p v-if="!sections.length" role="status">
-        {{ query.trim() ? "Kein Treffer in dieser Ansicht." : games.length ? "Hier ist alles erledigt." : "Im Spieleordner liegt noch kein Spiel." }}
-      </p>
+      <StatusNote v-if="!sections.length" :kind="nothing.kind" :icon="nothing.icon" :title="nothing.title" role="status">
+        {{ nothing.text }}
+      </StatusNote>
       <ReleaseBar :note="note" :busy="busy.size > 0" @undo="takeBack" />
     </template>
   </main>

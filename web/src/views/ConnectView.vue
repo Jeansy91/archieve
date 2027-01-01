@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import FoldArt from "../FoldArt.vue";
+import StatusNote from "../StatusNote.vue";
 import { client } from "../lib/client";
 
 const router = useRouter();
@@ -34,7 +35,7 @@ async function connect() {
           Adresse
           <input v-model="address" required autofocus spellcheck="false" autocapitalize="off" placeholder="nas:8080" />
         </label>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
         <button :disabled="busy">{{ busy ? "Verbinde …" : "Verbinden" }}</button>
       </form>
     </div>

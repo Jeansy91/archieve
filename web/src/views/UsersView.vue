@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import StatusNote from "../StatusNote.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type Invite, type User } from "../lib/api";
 import { session } from "../lib/session";
@@ -55,7 +56,7 @@ const remove = (user: User) =>
 <template>
   <main class="page">
     <h1>Nutzer</h1>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
 
     <section class="card">
       <ul class="rows">

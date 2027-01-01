@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, type ComponentPublicInstance } from "vue";
 import MediaIcon from "./MediaIcon.vue";
 import MediaViewer from "./MediaViewer.vue";
+import StatusNote from "./StatusNote.vue";
 import type { PictureKind } from "./lib/api";
 import { pictureKindList, type PictureOffer } from "./lib/matching";
 
@@ -148,7 +149,9 @@ const label = (o: { offer: PictureOffer; number: number }) => {
       </div>
     </div>
     <small v-if="limit > 1 && available.length && !own">Die Zahl zeigt die Reihenfolge, in der du wählst. Höchstens {{ limit }} Bilder.</small>
-    <p v-if="!available.length" role="status">{{ loading ? "Angebote werden gesucht …" : "Keine gefunden." }}</p>
+    <StatusNote v-if="!available.length" :kind="loading ? 'loading' : 'empty'" icon="search" role="status">
+      {{ loading ? "Angebote werden gesucht …" : "Keine gefunden." }}
+    </StatusNote>
     <ul v-else :ref="observe" class="offers" :data-kind="kind">
       <li v-for="o in visible" :key="o.offer.id">
         <button

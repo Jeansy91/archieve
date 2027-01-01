@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onUnmounted, ref, watch } from "vue";
 import MediaViewer from "./MediaViewer.vue";
+import StatusNote from "./StatusNote.vue";
 import { extraAddress, previewAddress, type ExtraFile } from "./lib/api";
 import { playing } from "./lib/renewal";
 
@@ -25,7 +26,9 @@ onUnmounted(stopped);
     <template #actions>
       <button class="quiet" @click="emit('download', file)">Herunterladen</button>
     </template>
-    <p v-if="broken === file.path" role="alert">Diese Datei lässt sich nicht anzeigen. Lade sie herunter, um sie zu öffnen.</p>
+    <StatusNote v-if="broken === file.path" kind="problem" role="alert">
+      Diese Datei lässt sich nicht anzeigen. Lade sie herunter, um sie zu öffnen.
+    </StatusNote>
     <img v-else-if="file.view === 'image'" :src="previewAddress(id, file, true)" :alt="file.name" @error="broken = file.path" />
     <video
       v-else-if="file.view === 'video'"

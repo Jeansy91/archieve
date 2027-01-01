@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef } from "vue";
 import InstallRow from "../InstallRow.vue";
+import StatusNote from "../StatusNote.vue";
 import { isActive, remote, watchInstalls } from "../lib/installs";
 
 watchInstalls();
@@ -27,8 +28,8 @@ async function changed(id: string) {
 <template>
   <main class="page remote-page">
     <h1 ref="heading" tabindex="-1">Installationen</h1>
-    <p v-if="remote.error" class="error" role="alert">{{ remote.error }}</p>
-    <p v-else-if="!remote.loaded" role="status">Wird geladen …</p>
+    <StatusNote v-if="remote.error" kind="error" large>{{ remote.error }}</StatusNote>
+    <StatusNote v-else-if="!remote.loaded" kind="loading" large>Wird geladen …</StatusNote>
     <template v-else>
       <section v-for="section in sections" :key="section.title">
         <h2 v-if="section.title">{{ section.title }}</h2>
@@ -36,9 +37,10 @@ async function changed(id: string) {
           <InstallRow v-for="install in section.installs" :key="install.id" :install="install" :changed="changed" />
         </ul>
       </section>
-      <p v-if="!sections.length">
-        Hier ist noch nichts. Öffne ein Spiel in der <RouterLink to="/">Bibliothek</RouterLink> und wähle, auf welchem PC es installiert werden soll.
-      </p>
+      <StatusNote v-if="!sections.length" kind="empty" icon="download" title="Noch keine Installationen">
+        Öffne ein Spiel in der Bibliothek und wähle, auf welchem PC es installiert werden soll.
+        <template #actions><RouterLink class="button" to="/">Zur Bibliothek</RouterLink></template>
+      </StatusNote>
     </template>
     <p><RouterLink to="/pcs">Meine PCs</RouterLink></p>
   </main>

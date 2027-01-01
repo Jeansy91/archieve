@@ -9,6 +9,7 @@ import MediaIcon from "../MediaIcon.vue";
 import MediaViewer from "../MediaViewer.vue";
 import PictureStrip from "../PictureStrip.vue";
 import RemoteInstall from "../RemoteInstall.vue";
+import StatusNote from "../StatusNote.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage, type GameVersion, type GameVersions, type MatchLink } from "../lib/api";
@@ -118,7 +119,7 @@ onMounted(() =>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" :is-ready="game.isReady !== false" />
           <RemoteInstall v-else :id="id" :size="game.size" :versions="content" :is-ready="game.isReady !== false" />
           <div v-if="game.isReady === false && !inClient" class="doubt">
-            <p class="problem">Dieses Spiel ist noch nicht freigegeben.</p>
+            <StatusNote kind="problem">Dieses Spiel ist noch nicht freigegeben.</StatusNote>
           </div>
           <div v-if="game.description" class="description">
             <FoldedText :text="game.description" :lang="game.descriptionLanguage ?? undefined">
@@ -128,12 +129,16 @@ onMounted(() =>
             </FoldedText>
             <p v-if="origin?.other" class="origin">{{ origin.other }}</p>
           </div>
-          <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
-          <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
-          <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <StatusNote v-else-if="searching" kind="loading">Beschreibung wird gesucht …</StatusNote>
+          <StatusNote v-else-if="game.detailsPending" kind="empty">
+            Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.
+          </StatusNote>
+          <StatusNote v-else kind="empty" icon="text">Zu diesem Spiel gibt es noch keine Beschreibung.</StatusNote>
           <PictureStrip v-if="shots.length" :pictures="shots" @view="view" />
           <MediaViewer v-if="viewing !== null && shots[viewing]" v-model:index="viewing" :names="shots.map((s) => s.name)" :thumbs="shots.map((s) => s.address)" @close="viewing = null">
-            <p v-if="broken === shots[viewing]!.address" role="alert">Dieses Bild lässt sich nicht anzeigen. Versuche es später noch einmal.</p>
+            <StatusNote v-if="broken === shots[viewing]!.address" kind="problem" role="alert">
+              Dieses Bild lässt sich nicht anzeigen. Versuche es später noch einmal.
+            </StatusNote>
             <img v-else class="own-size" :src="shots[viewing]!.address" :alt="shots[viewing]!.name" @error="broken = shots[viewing]!.address" />
           </MediaViewer>
           <ExtrasTeaser :id="id" />
@@ -171,8 +176,10 @@ onMounted(() =>
       </div>
     </template>
     <div v-else-if="error" class="page">
-      <p class="error" role="alert">{{ error }}</p>
-      <RouterLink to="/">Alle Spiele</RouterLink>
+      <StatusNote kind="error" large>
+        {{ error }}
+        <template #actions><RouterLink to="/">Alle Spiele</RouterLink></template>
+      </StatusNote>
     </div>
   </main>
 </template>

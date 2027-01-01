@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, reactive, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
+import StatusNote from "./StatusNote.vue";
 import { api, ApiError, type Wish, type WishHit, type WishSearch } from "./lib/api";
 import { session } from "./lib/session";
 
@@ -113,12 +114,12 @@ async function add(hit: WishHit) {
       </label>
       <button class="quiet">Suchen</button>
     </form>
-    <p v-if="searching" role="status">Wird gesucht …</p>
-    <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
+    <StatusNote v-if="searching" kind="loading">Wird gesucht …</StatusNote>
+    <StatusNote v-if="searchError" kind="error">{{ searchError }}</StatusNote>
 
     <template v-if="found">
-      <p v-if="found.problem" class="problem" role="alert">{{ found.problem }}</p>
-      <p v-if="!found.hits.length" role="status">Nichts gefunden.</p>
+      <StatusNote v-if="found.problem" role="alert" kind="problem">{{ found.problem }}</StatusNote>
+      <StatusNote v-if="!found.hits.length" kind="empty" icon="search" role="status">Nichts gefunden.</StatusNote>
       <ul v-else class="candidates">
         <li v-for="hit in found.hits" :key="hit.source">
           <img v-if="hit.picture && !broken.has(hit.picture)" :src="hit.picture" alt="" loading="lazy" @error="broken.add(hit.picture)" />
@@ -139,8 +140,8 @@ async function add(hit: WishHit) {
               Abgelehnt<template v-if="wishOf(hit)?.reason">: {{ wishOf(hit)!.reason }}</template>
             </p>
             <p v-else-if="offer(hit) === 'done'">Schon erfüllt</p>
-            <p v-if="done?.source === hit.source" class="success" role="status">{{ done.text }}</p>
-            <p v-if="errors.has(hit.source)" class="error" role="alert">{{ errors.get(hit.source) }}</p>
+            <StatusNote v-if="done?.source === hit.source" kind="success">{{ done.text }}</StatusNote>
+            <StatusNote v-if="errors.has(hit.source)" kind="error">{{ errors.get(hit.source) }}</StatusNote>
             <div class="actions">
               <button
                 v-if="offer(hit) === 'wish' || offer(hit) === 'join'"

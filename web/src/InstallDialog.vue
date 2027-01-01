@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import ModalDialog from "./ModalDialog.vue";
 import SelectBox from "./SelectBox.vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersion } from "./lib/api";
 import { client } from "./lib/client";
@@ -76,7 +77,7 @@ const waiting = computed(() => props.busy || choosing.busy.value);
         <span>Installieren in</span>
         <p>{{ folderText }}</p>
       </div>
-      <p v-if="unreachable" class="error" role="status">Dieser Ordner ist gerade nicht erreichbar. Ist das Laufwerk verbunden?</p>
+      <StatusNote v-if="unreachable" role="status" kind="error">Dieser Ordner ist gerade nicht erreichbar. Ist das Laufwerk verbunden?</StatusNote>
       <RouterLink to="/einstellungen">Ordner verwalten</RouterLink>
     </template>
     <template v-else>
@@ -84,7 +85,7 @@ const waiting = computed(() => props.busy || choosing.busy.value);
       <button type="button" class="quiet" :disabled="waiting" @click="choose">Ordner wählen</button>
     </template>
 
-    <p v-if="error || choosing.error.value" class="error" role="alert">{{ error || choosing.error.value }}</p>
+    <StatusNote v-if="error || choosing.error.value" kind="error">{{ error || choosing.error.value }}</StatusNote>
 
     <template #actions>
       <button

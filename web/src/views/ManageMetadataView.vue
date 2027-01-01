@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import FoldedText from "../FoldedText.vue";
+import StatusNote from "../StatusNote.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, ApiError, type GamePage, type ManagedGame, type MatchLink, type WritingStatus } from "../lib/api";
 import { originOf, sourcesOf } from "../lib/description";
@@ -139,6 +140,12 @@ const writingNote = computed(() => {
   if (!written.value) return "";
   return props.game.hasOwnDescription ? "Der neue Text ist fertig. Angezeigt wird weiter dein eigener." : "Der neue Text ist da.";
 });
+const writingKind = computed(() => {
+  const state = writing.value?.state;
+  if (state === "failed") return "error";
+  if (state === "writing") return "loading";
+  return state === "paused" ? "empty" : "success";
+});
 onMounted(() => {
   // Without an answer the button just stays away.
   api.ai().then((ai) => (hasAi.value = !!ai.provider), () => {});
@@ -168,7 +175,7 @@ onMounted(() => {
       </span>
       <button id="change-match" type="button" class="quiet" @click="openMatch">{{ unsure ? "Auswählen" : "Ändern" }}</button>
     </div>
-    <p v-if="savedNote" class="success" role="status">{{ savedNote }}</p>
+    <StatusNote v-if="savedNote" kind="success">{{ savedNote }}</StatusNote>
   </section>
 
   <section class="block" aria-labelledby="details">
@@ -181,8 +188,8 @@ onMounted(() => {
       </label>
       <button class="quiet" :disabled="busy || edition.trim() === (game.edition ?? '')">Speichern</button>
     </form>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="editionSaved" class="success" role="status">Gespeichert.</p>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
+    <StatusNote v-if="editionSaved" kind="success">Gespeichert.</StatusNote>
 
     <h3>Beschreibung</h3>
     <DescriptionEditor v-if="describing" :game="game" @changed="(saved) => emit('changed', saved)" @close="closeEditor" />
@@ -194,9 +201,11 @@ onMounted(() => {
       </FoldedText>
       <p v-if="origin?.other" class="origin">{{ origin.other }}</p>
     </div>
-    <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
-    <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
-    <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+    <StatusNote v-else-if="searching" kind="loading">Beschreibung wird gesucht …</StatusNote>
+    <StatusNote v-else-if="game.detailsPending" kind="empty">
+      Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.
+    </StatusNote>
+    <StatusNote v-else kind="empty" icon="text">Zu diesem Spiel gibt es noch keine Beschreibung.</StatusNote>
     <div class="describing">
       <div v-if="!describing && !searching" class="actions">
         <button id="change-description" class="quiet" @click="describing = true">
@@ -219,16 +228,15 @@ onMounted(() => {
           </span>
         </button>
       </div>
-      <p
+      <StatusNote
         v-if="writingNote"
         :key="writing?.state"
-        class="writing-note"
-        :class="{ failed: writing?.state === 'failed' }"
+        :kind="writingKind"
         :role="writing?.state === 'failed' ? 'alert' : 'status'"
       >
         {{ writingNote }}
-      </p>
-      <p v-if="rewriting.error.value" class="error" role="alert">{{ rewriting.error.value }}</p>
+      </StatusNote>
+      <StatusNote v-if="rewriting.error.value" kind="error">{{ rewriting.error.value }}</StatusNote>
     </div>
   </section>
 </template>

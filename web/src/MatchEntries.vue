@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
+import StatusNote from "./StatusNote.vue";
 import { api, ApiError, type Candidate, type Candidates } from "./lib/api";
 import { maxEntries } from "./lib/matching";
 import { session } from "./lib/session";
@@ -50,8 +51,8 @@ async function search() {
       <h2 id="entries-title">Welche Einträge sind dieses Spiel?</h2>
       <p>Markiere alle richtigen, auch von mehreren Plattformen. Höchstens {{ maxEntries }}.</p>
     </div>
-    <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
-    <p v-if="!entries.length">Nichts gefunden.</p>
+    <StatusNote v-if="problem" role="alert" kind="problem">{{ problem }}</StatusNote>
+    <StatusNote v-if="!entries.length" kind="empty" icon="search">Nichts gefunden.</StatusNote>
     <ul v-else class="entry-rows">
       <li v-for="c in entries" :key="c.source" :class="{ on: marked.includes(c.source) }">
         <button
@@ -88,8 +89,8 @@ async function search() {
         <button v-if="canSearchAutomatically" type="button" class="quiet" @click="emit('automatic')">Automatisch suchen</button>
       </form>
       <small id="search-hint">Titel und Ordner des Spiels ändern sich durch die Suche nicht.</small>
-      <p v-if="searching" role="status">Wird gesucht …</p>
-      <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
+      <StatusNote v-if="searching" kind="loading">Wird gesucht …</StatusNote>
+      <StatusNote v-if="searchError" kind="error">{{ searchError }}</StatusNote>
     </div>
   </section>
 </template>

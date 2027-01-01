@@ -1094,10 +1094,10 @@ button.icon:hover:not(:disabled) {
   --shape: 3 / 4;
 }
 .pictures > .opening {
-  aspect-ratio: 21 / 8;
-  /* Half of what the lean adds on each side: tan(8deg) * 8/21 / 2. */
+  aspect-ratio: 16 / 5;
+  /* Half of what the lean adds on each side: tan(8deg) * 5/16 / 2. */
   width: auto !important;
-  margin: 0 2.7%;
+  margin: 0 2.2%;
 }
 .pictures ul {
   display: grid;

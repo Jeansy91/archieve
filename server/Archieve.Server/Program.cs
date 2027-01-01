@@ -39,6 +39,7 @@ services.AddDbContext<ArchieveDb>(o => o.UseSqlite(connection));
 services.AddSingleton(TimeProvider.System);
 services.AddSingleton(new GamesFolder(Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games")));
 services.AddSingleton<LibraryScanner>();
+services.AddSingleton<GameFiles>();
 services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();
 services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
@@ -117,6 +118,7 @@ api.MapGet("/health", () => Results.Ok());
 AccountEndpoints.Map(api);
 AdminEndpoints.Map(api);
 LibraryEndpoints.Map(api);
+DownloadEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.

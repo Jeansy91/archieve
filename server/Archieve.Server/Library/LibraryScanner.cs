@@ -31,14 +31,6 @@ public partial class LibraryScanner(
         from extension in PictureExtensions
         select name + extension, StringComparer.OrdinalIgnoreCase);
 
-    // Links inside a game are not followed: they could lead in circles.
-    private static readonly EnumerationOptions AllFiles = new()
-    {
-        RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
-        AttributesToSkip = FileAttributes.ReparsePoint,
-    };
-
     private static readonly EnumerationOptions OwnFiles = new()
     {
         IgnoreInaccessible = true,
@@ -75,7 +67,7 @@ public partial class LibraryScanner(
             .Where(d => !d.Name.StartsWith('.') && !SystemFolders.Contains(d.Name))
             .ToDictionary(d => d.Name, d => new FoundGame(
                 d.Name,
-                d.EnumerateFiles("*", AllFiles).Sum(f => f.Length),
+                d.EnumerateFiles("*", GameFiles.Everything).Sum(f => f.Length),
                 d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
 
         var files = root.EnumerateFiles("*", OwnFiles).Where(f => !f.Name.StartsWith('.')).ToList();

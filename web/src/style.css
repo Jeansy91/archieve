@@ -1288,8 +1288,8 @@ button.icon:hover:not(:disabled) {
   color: var(--hit);
 }
 
-/* Books, videos and pictures: leaning planes with upright content. */
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child {
+/* Books, videos, pictures and thumbnails: leaning planes with upright content. */
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child {
   display: block;
   width: 100%;
   padding: 0;
@@ -1297,16 +1297,16 @@ button.icon:hover:not(:disabled) {
   background: var(--surface);
   transform: skewX(var(--lean));
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child::before {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child::before {
   content: none;
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:focus-visible {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child:focus-visible {
   outline-offset: -3px;
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:hover {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child:hover {
   filter: brightness(1.12);
 }
-:is(.books, .videos, .pictures) :is(img, canvas, video) {
+:is(.books, .videos, .pictures, .thumbs) :is(img, canvas, video) {
   display: block;
   height: 100%;
   object-fit: cover;
@@ -1379,7 +1379,8 @@ button.icon:hover:not(:disabled) {
 }
 /* tan(8deg) * 10/16 = 9% */
 .videos video,
-.pictures img {
+.pictures img,
+.thumbs img {
   width: 110%;
   margin-left: -5%;
 }
@@ -1680,8 +1681,67 @@ input[type="range"]::-moz-range-thumb {
   min-height: 0;
   object-fit: contain;
 }
+/* Enlarged, a small picture would only be blurry. */
+.stage > img.own-size {
+  object-fit: scale-down;
+}
 .stage > p {
   padding: var(--gutter);
+}
+/* The picture takes what the row below leaves, however large it is itself. */
+.stage:has(+ .thumbs) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.thumbs {
+  --thumb: 4.5rem;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: safe center;
+  gap: 0.4rem;
+  margin: 0;
+  /* Room for the focus outline and for what the lean adds: tan(8deg) / 2 = 7% */
+  padding: 0.6rem calc(var(--thumb) * 0.071 + 0.4rem);
+  list-style: none;
+  background: var(--surface);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.thumbs li {
+  flex: none;
+  height: var(--thumb);
+  aspect-ratio: 16 / 10;
+}
+.thumbs li > button:first-child {
+  position: relative;
+  height: 100%;
+}
+.thumbs li > button:first-child:focus-visible {
+  outline-offset: 2px;
+}
+.thumbs button:not([aria-current]) img {
+  opacity: 0.55;
+}
+.thumbs button:not([aria-current]):is(:hover, :focus-visible) img {
+  opacity: 1;
+}
+/* A frame and a bar, so that the current one does not depend on brightness alone. */
+.thumbs button[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: solid var(--hit);
+  border-width: 2px 2px 0.45rem;
+}
+@media (max-width: 32rem), (max-height: 34rem) {
+  .thumbs {
+    --thumb: 3rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thumbs {
+    scroll-behavior: smooth;
+  }
 }
 .pdf {
   display: flex;

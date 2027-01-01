@@ -6,6 +6,7 @@ import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MarkdownText from "../MarkdownText.vue";
 import MatchPicker from "../MatchPicker.vue";
+import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
@@ -81,6 +82,13 @@ function matched(page: GamePage) {
   // Another entry has other texts, so the AI may be asked again.
   queued.value = false;
   closeMatch();
+}
+
+const starting = ref(false);
+async function closeStarts() {
+  starting.value = false;
+  await nextTick();
+  document.getElementById("change-starts")?.focus();
 }
 
 const sourceNames: Record<string, string> = { steam: "Steam", gog: "GOG", wikipedia: "Wikipedia" };
@@ -173,7 +181,8 @@ onMounted(() =>
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
           <MatchPicker v-if="matching" :id="id" :title="game.title" @saved="matched" @cancel="closeMatch" />
-          <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching" class="doubt">
+          <StartEntries v-if="starting" :id="id" :game="game" :versions="versions ?? []" @saved="(page) => (game = page)" @close="closeStarts" />
+          <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching && !starting" class="doubt">
             <p class="problem">Archieve ist nicht sicher, ob das das richtige Spiel ist.</p>
             <div class="actions">
               <button class="quiet" @click="openMatch">Zuordnung prüfen</button>
@@ -185,7 +194,7 @@ onMounted(() =>
             @changed="(saved) => (game = saved)"
             @close="describing = false"
           />
-          <div v-else-if="game.description && !matching" class="description">
+          <div v-else-if="game.description && !matching && !starting" class="description">
             <MarkdownText :text="game.description" :lang="game.descriptionLanguage ?? undefined" />
             <div v-if="origin" class="origin">
               <p v-if="origin.other">{{ origin.other }}</p>
@@ -196,10 +205,10 @@ onMounted(() =>
               </p>
             </div>
           </div>
-          <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
-          <p v-else-if="game.detailsPending && !matching">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
-          <p v-else-if="!matching">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
-          <div v-if="manages && !describing && !searching && !matching" class="actions">
+          <p v-else-if="searching && !starting" role="status">Beschreibung wird gesucht …</p>
+          <p v-else-if="game.detailsPending && !matching && !starting">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
+          <p v-else-if="!matching && !starting">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <div v-if="manages && !describing && !searching && !matching && !starting" class="actions">
             <button class="quiet" @click="describing = true">
               {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
             </button>
@@ -261,7 +270,10 @@ onMounted(() =>
               {{ game.edition ? "Edition ändern" : "Edition angeben" }}
             </button>
             <button v-if="versionNames.length > 1" class="quiet" @click="sorting = true">Versionen sortieren</button>
-            <button v-if="!describing && !searching && !matching" id="change-match" class="quiet" @click="openMatch">
+            <button v-if="!describing && !searching && !matching && !starting" id="change-starts" class="quiet" @click="starting = true">
+              Startdateien
+            </button>
+            <button v-if="!describing && !searching && !matching && !starting" id="change-match" class="quiet" @click="openMatch">
               Zuordnung ändern
             </button>
           </div>

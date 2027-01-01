@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-refresh-starts"
+description = "Enables the refresh_starts command without any pre-configured scope."
+commands.allow = ["refresh_starts"]
+
+[[permission]]
+identifier = "deny-refresh-starts"
+description = "Denies the refresh_starts command without any pre-configured scope."
+commands.deny = ["refresh_starts"]

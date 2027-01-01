@@ -39,6 +39,16 @@ public class Invite
     public DateTime ExpiresAt { get; init; }
 }
 
+/// <summary>One way to start a game, for example the expansion or the map editor.</summary>
+/// <param name="System">"windows", "linux" or "mac".</param>
+/// <param name="Path">Relative to the installed game, with "/".</param>
+/// <param name="Name">Null: the UI shows the name of the file.</param>
+public record StartEntry(string System, string Path, string? Name = null, string? Arguments = null)
+{
+    public const int MaxName = 60;
+    public const int MaxArguments = 1000;
+}
+
 /// <summary>A game in one of the games folders. Each subfolder is one game.</summary>
 public class Game
 {
@@ -54,14 +64,11 @@ public class Game
     /// <summary>The versions as an admin sorted them, newest first. Null: Archieve sorts.</summary>
     public List<string>? VersionOrder { get; set; }
 
-    /// <summary>The file that starts the game on Windows, relative with "/". Null: none chosen.</summary>
-    public string? StartFileWindows { get; set; }
-
-    /// <summary>The same for Linux.</summary>
-    public string? StartFileLinux { get; set; }
-
-    /// <summary>The same for macOS.</summary>
-    public string? StartFileMac { get; set; }
+    /// <summary>
+    /// What can be started, the first entry of each system is the default. Always replaced as a whole, never
+    /// changed in place.
+    /// </summary>
+    public List<StartEntry> StartEntries { get; set; } = [];
 
     public long Size { get; set; }
 

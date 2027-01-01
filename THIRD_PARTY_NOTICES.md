@@ -6,7 +6,7 @@ Archieve is licensed under the [GNU Affero General Public License v3.0](LICENSE)
 
 - [ASP.NET Core and Entity Framework Core](https://github.com/dotnet) (MIT), [SQLite](https://sqlite.org) (public domain)
 - [NetVips](https://github.com/kleisauke/net-vips) (MIT) with [libvips](https://github.com/libvips/libvips) (LGPL) and the libraries it contains, packaged under LGPL-3.0-or-later as separate files installed unchanged from NuGet
-- [Audio Tools Library](https://github.com/Zeugma440/atldotnet) (MIT), [ZstdSharp](https://github.com/oleg-st/ZstdSharp) (MIT), [Anthropic SDK for C#](https://github.com/anthropics/anthropic-sdk-csharp) (Apache-2.0)
+- [Audio Tools Library](https://github.com/Zeugma440/atldotnet) (MIT), [ZstdSharp](https://github.com/oleg-st/ZstdSharp) (MIT), [SharpCompress](https://github.com/adamhathcock/sharpcompress) (MIT), [Anthropic SDK for C#](https://github.com/anthropics/anthropic-sdk-csharp) (Apache-2.0)
 
 ## Web app, also in the client
 

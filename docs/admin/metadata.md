@@ -69,17 +69,23 @@ An XML file with title, edition, year, genre, developer and descriptions. Some e
 | `title`, `edition`, `year`, `genre`, `developer` | as shown on the page |
 | `description`, `description_en` | German and English text in Markdown. If you change it, it counts as your own and is never overwritten. |
 | `source` | the entry, for example `<source match="manual">steam:400</source>` |
-| `startfiles` | which file starts the game, see below |
+| `startfiles` | which files start the game, see below |
 
 An empty element means "there is none". If an element is missing, Archieve keeps what it knows. Elements of your own are kept. If there already is a `game.nfo` of another program, Archieve leaves it alone.
 
-### Which file starts the game
+### Which files start the game
 
-The client usually finds it by its name, otherwise it asks once. You can set it for everybody:
+The client usually finds the file by its name, otherwise it asks once. With **Startdateien** on the game's page, admins set it for everybody. A game can have several of them, for example for an expansion or a map editor.
+
+Each entry has a file and, if you like, a name and start parameters. Archieve suggests the programs it finds in the newest version. The first entry is the default: **Spielen** starts it. The client offers the others in a menu next to it. Windows, Linux and Mac each have their own list.
+
+In `game.nfo` it looks like this:
 
 ```xml
 <startfiles>
   <windows>Bin/Game.exe</windows>
+  <windows name="The Expansion" arguments="-window">Bin/Expansion.exe</windows>
+  <windows name="Map editor">Tools/Editor.exe</windows>
 </startfiles>
 ```
 

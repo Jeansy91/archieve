@@ -21,6 +21,13 @@ export interface GameUpdate {
   begun: boolean;
 }
 
+/** A named way to start an installed game. */
+export interface InstalledEntry {
+  name: string | null;
+  path: string;
+  arguments: string | null;
+}
+
 /** A game on this computer, or one on its way there. */
 export interface InstalledGame {
   id: string;
@@ -33,6 +40,8 @@ export interface InstalledGame {
   error: string | null;
   /** What starts it. Null if the user has to choose. */
   program: string | null;
+  /** The ways to start it that the server knows, the default first. */
+  entries: InstalledEntry[];
   /** Changes with the picture. Null if there is none. */
   picture: number | null;
   update: GameUpdate | null;
@@ -72,7 +81,11 @@ export const client = {
   /** The files that could start the game, best guess first. */
   programsOf: (id: string) => invoke<string[]>("programs_of", { id }),
   chooseProgram: (id: string, program: string) => invoke<void>("choose_program", { id, program }),
-  start: (id: string) => invoke<void>("start", { id }),
+  /** Without an entry the default starts. */
+  start: (id: string, entry?: Pick<InstalledEntry, "path" | "arguments">) =>
+    invoke<void>("start", { id, entry: entry ? { path: entry.path, arguments: entry.arguments } : null }),
+  /** Asks the server for the ways to start an installed game. */
+  refreshStarts: (id: string) => invoke<void>("refresh_starts", { id }),
 };
 
 // Windows spells the address of the client's own protocol differently.

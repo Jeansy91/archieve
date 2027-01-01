@@ -106,7 +106,7 @@ fn is_program(name: &str) -> bool {
 pub type Wait = Box<dyn FnOnce() + Send>;
 
 /// Starts the program in its own folder, where most games expect to be.
-pub fn start(program: &Path) -> io::Result<Wait> {
+pub fn start(program: &Path, arguments: Option<&str>) -> io::Result<Wait> {
     let folder = program.parent().ok_or(io::ErrorKind::NotFound)?;
     #[cfg(unix)]
     {
@@ -115,14 +115,20 @@ pub fn start(program: &Path) -> io::Result<Wait> {
         let mode = fs::metadata(program)?.permissions().mode();
         fs::set_permissions(program, fs::Permissions::from_mode(mode | 0o100))?;
     }
-    let result = quiet(&mut Command::new(program))
-        .current_dir(folder)
-        .spawn();
+    let mut command = Command::new(program);
+    if let Some(arguments) = arguments {
+        // Windows programs take their command line apart themselves.
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::raw_arg(&mut command, arguments);
+        #[cfg(not(windows))]
+        command.args(split(arguments));
+    }
+    let result = quiet(&mut command).current_dir(folder).spawn();
     #[cfg(windows)]
     {
         const ELEVATION_REQUIRED: i32 = 740;
         if matches!(&result, Err(e) if e.raw_os_error() == Some(ELEVATION_REQUIRED)) {
-            return elevated(program, folder);
+            return elevated(program, arguments, folder);
         }
     }
     let mut child = result?;
@@ -131,9 +137,37 @@ pub fn start(program: &Path) -> io::Result<Wait> {
     }))
 }
 
+/// Takes arguments apart as a shell would, but nothing is ever run or expanded. Quotes group,
+/// and a backslash escapes outside of single quotes. An unclosed quote runs to the end.
+#[cfg(any(not(windows), test))]
+fn split(line: &str) -> Vec<String> {
+    let mut arguments = Vec::new();
+    let mut argument: Option<String> = None;
+    let mut quote = None;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if quote != Some('\'') => {
+                let escaped = chars.next().unwrap_or('\\');
+                argument.get_or_insert_default().push(escaped);
+            }
+            _ if quote == Some(c) => quote = None,
+            '"' | '\'' if quote.is_none() => {
+                quote = Some(c);
+                // "" is an argument as well.
+                argument.get_or_insert_default();
+            }
+            _ if quote.is_none() && c.is_whitespace() => arguments.extend(argument.take()),
+            _ => argument.get_or_insert_default().push(c),
+        }
+    }
+    arguments.extend(argument);
+    arguments
+}
+
 /// Only the shell can ask the user for administrator rights.
 #[cfg(windows)]
-fn elevated(program: &Path, folder: &Path) -> io::Result<Wait> {
+fn elevated(program: &Path, arguments: Option<&str>, folder: &Path) -> io::Result<Wait> {
     use std::os::windows::{
         ffi::OsStrExt,
         io::{AsRawHandle, FromRawHandle, OwnedHandle},
@@ -156,6 +190,7 @@ fn elevated(program: &Path, folder: &Path) -> io::Result<Wait> {
     let wide = |text: &std::ffi::OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
     let (file, folder) = (wide(program.as_os_str()), wide(folder.as_os_str()));
     let verb = wide("runas".as_ref());
+    let parameters = arguments.map(|a| wide(a.as_ref()));
     // SAFETY: all fields of this C structure may be zero.
     let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
     info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
@@ -163,6 +198,9 @@ fn elevated(program: &Path, folder: &Path) -> io::Result<Wait> {
     info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
     info.lpVerb = verb.as_ptr();
     info.lpFile = file.as_ptr();
+    if let Some(parameters) = &parameters {
+        info.lpParameters = parameters.as_ptr();
+    }
     info.lpDirectory = folder.as_ptr();
     info.nShow = SW_SHOWNORMAL;
     // SAFETY: the strings end in zero and live until the call returns. The shell asks for COM,
@@ -263,6 +301,24 @@ mod tests {
             obvious(&found, "Crash Bandicoot"),
             Some(name("Crash Bandicoot"))
         );
+    }
+
+    #[test]
+    fn arguments_are_taken_apart_without_a_shell() {
+        let cases: [(&str, &[&str]); 9] = [
+            ("", &[]),
+            ("  -window \t -w 800 ", &["-window", "-w", "800"]),
+            (r#"-name "a b" 'c d'"#, &["-name", "a b", "c d"]),
+            (r#"--dir="My Games"/x"#, &["--dir=My Games/x"]),
+            (r#""" ''"#, &["", ""]),
+            (r#"a\ b \"c "d\"e""#, &["a b", "\"c", "d\"e"]),
+            (r#"'a\b "c"' "it's""#, &[r#"a\b "c""#, "it's"]),
+            (r#"-a "open end  "#, &["-a", "open end  "]),
+            (r"$HOME *.txt; x\", &["$HOME", "*.txt;", "x\\"]),
+        ];
+        for (line, expected) in cases {
+            assert_eq!(split(line), expected, "{line}");
+        }
     }
 
     #[test]

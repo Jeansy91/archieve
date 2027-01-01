@@ -28,8 +28,8 @@ public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? Cove
 public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
     bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, string? Logo,
-    bool IsGog, bool DetailsPending, StartFiles StartFiles, string DescriptionLanguage, string? DescriptionBy,
-    string? DescriptionSources, Descriptions Descriptions, MatchInfo Match);
+    bool IsGog, bool DetailsPending, StartFiles StartFiles, List<StartEntry> StartEntries, string DescriptionLanguage,
+    string? DescriptionBy, string? DescriptionSources, Descriptions Descriptions, MatchInfo Match);
 
 /// <summary>Which entry online the game is, see <see cref="Game.DetailsSource"/> and <see cref="Game.MatchState"/>.</summary>
 public record MatchInfo(string? Source, string? State, string? Address, string? Name);
@@ -38,11 +38,13 @@ public record Descriptions(DescriptionText De, DescriptionText En);
 
 public record DescriptionText(string? Text, bool IsOwn);
 
-/// <summary>Which file starts the game on each system, relative with "/", or null.</summary>
+/// <summary>The default start file of each system, relative with "/", or null.</summary>
 public record StartFiles(string? Windows, string? Linux, string? Mac);
 
-/// <param name="Path">Empty or null removes it.</param>
-public record StartFileChange(string? Path);
+public record StartEntryChange(string? Path, string? Name = null, string? Arguments = null);
+
+/// <param name="Entries">All entries of one system, the default first. Empty removes them.</param>
+public record StartEntriesChange(List<StartEntryChange?>? Entries);
 
 /// <param name="Edition">Empty or null removes it.</param>
 public record EditionChange(string? Edition);
@@ -68,7 +70,9 @@ public static class LibraryEndpoints
                 SendPicture(http, pictures.Open(id, name))).RequireAuthorization();
         api.MapPut("/games/{id:guid}/edition", ChangeEdition).RequireAuthorization(SessionAuth.AdminPolicy);
         api.MapPut("/games/{id:guid}/description", ChangeDescription).RequireAuthorization(SessionAuth.AdminPolicy);
-        api.MapPut("/games/{id:guid}/start-files/{system}", ChangeStartFile).RequireAuthorization(SessionAuth.AdminPolicy);
+        api.MapPut("/games/{id:guid}/start-files/{system}", ChangeStartFiles).RequireAuthorization(SessionAuth.AdminPolicy);
+        api.MapGet("/games/{id:guid}/start-files/{system}/candidates", GetStartCandidates)
+            .RequireAuthorization(SessionAuth.AdminPolicy);
         api.MapPost("/library/scan", Scan).RequireAuthorization(SessionAuth.AdminPolicy);
     }
 
@@ -141,24 +145,55 @@ public static class LibraryEndpoints
         });
     }
 
-    private static async Task<IResult> ChangeStartFile(
-        Guid id, string system, StartFileChange body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media)
+    private static async Task<IResult> ChangeStartFiles(
+        Guid id, string system, StartEntriesChange? body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media)
     {
-        Action<Game, string?>? set = system switch
-        {
-            "windows" => (g, value) => g.StartFileWindows = value,
-            "linux" => (g, value) => g.StartFileLinux = value,
-            "mac" => (g, value) => g.StartFileMac = value,
-            _ => null,
-        };
-        if (set is null)
-            return Problems.NotFound("Dieses System gibt es nicht. Möglich sind windows, linux und mac.");
-        if (!GameFiles.TryStartFile(body.Path, out var path))
-            return Problems.Invalid("Gib den Pfad der Startdatei relativ zum Spiel an, zum Beispiel Bin/Game.exe. "
-                + "Nicht erlaubt sind Doppelpunkte, Angaben wie \"..\" und mehr als 1000 Zeichen.");
+        const int max = 50;
+        if (!GamePackages.Systems.Contains(system))
+            return UnknownSystem();
+        if (body?.Entries is not { } changes || changes.Any(c => c is null))
+            return Problems.Invalid("Diese Liste der Startdateien ist ungültig.");
+        if (changes.Count > max)
+            return Problems.Invalid($"Du kannst höchstens {max} Startdateien pro System angeben.");
 
-        return await ChangeAsync(id, principal, db, media, g => set(g, path));
+        var entries = new List<StartEntry>();
+        foreach (var change in changes)
+        {
+            if (!GameFiles.TryStartFile(change!.Path, out var path) || path is null)
+                return Problems.Invalid("Gib den Pfad der Startdatei relativ zum Spiel an, zum Beispiel Bin/Game.exe. "
+                    + "Nicht erlaubt sind Doppelpunkte, Angaben wie \"..\" und mehr als 1000 Zeichen.");
+            var name = change.Name?.Trim();
+            if (name?.Length > StartEntry.MaxName || name?.Any(char.IsControl) == true)
+                return Problems.Invalid($"Der Name darf höchstens {StartEntry.MaxName} Zeichen lang sein und keine Steuerzeichen enthalten.");
+            var arguments = change.Arguments?.Trim();
+            if (arguments?.Length > StartEntry.MaxArguments || arguments?.Any(char.IsControl) == true)
+                return Problems.Invalid("Die Startparameter dürfen höchstens 1.000 Zeichen lang sein und keine Steuerzeichen enthalten.");
+            entries.Add(new StartEntry(
+                system, path, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(arguments) ? null : arguments));
+        }
+
+        return await ChangeAsync(id, principal, db, media,
+            g => g.StartEntries = [.. g.StartEntries.Where(e => e.System != system), .. entries]);
     }
+
+    private static async Task<IResult> GetStartCandidates(Guid id, string system, ArchieveDb db, StartCandidates candidates)
+    {
+        if (!GamePackages.Systems.Contains(system))
+            return UnknownSystem();
+        if (await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
+        try
+        {
+            return Results.Ok(candidates.Find(game, system));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return DownloadEndpoints.Unreadable();
+        }
+    }
+
+    private static IResult UnknownSystem() =>
+        Problems.NotFound("Dieses System gibt es nicht. Möglich sind windows, linux und mac.");
 
     private static async Task<IResult> ChangeAsync(
         Guid id, ClaimsPrincipal principal, ArchieveDb db, GameMedia media, Action<Game> change)
@@ -192,10 +227,13 @@ public static class LibraryEndpoints
             g.LogoSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Logo}?v={Version(g.LogoSource)}",
             g.IsGog,
             g.DetailsCheckedAt is null,
-            new StartFiles(g.StartFileWindows, g.StartFileLinux, g.StartFileMac),
+            new StartFiles(DefaultStart(g, "windows"), DefaultStart(g, "linux"), DefaultStart(g, "mac")),
+            [.. g.StartEntries.OrderBy(e => Array.IndexOf(GamePackages.Systems, e.System))],
             shownLanguage, g.DescriptionBy, g.DescriptionSources, descriptions,
             new MatchInfo(g.DetailsSource, g.MatchState, g.MatchAddress ?? GameMatcher.AddressOf(g.DetailsSource), g.MatchName));
     }
+
+    private static string? DefaultStart(Game g, string system) => g.StartEntries.FirstOrDefault(e => e.System == system)?.Path;
 
     private static IEnumerable<string> PictureAddresses(Game g) =>
         Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.PicturesSource!)}")

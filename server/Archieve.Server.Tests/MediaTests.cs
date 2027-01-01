@@ -66,8 +66,8 @@ public class MediaTests
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/edition", new EditionChange("Kuchen <Edition>"), Ct);
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/description", new DescriptionChange("# Mein Text\n\nmit *Markdown*"), Ct);
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/versions/order", new VersionOrderChange(["b7", "v1.0"]), Ct);
-        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/windows", new StartFileChange(@"Bin\Portal.exe"), Ct);
-        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartFileChange("portal.sh"), Ct);
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/windows", new StartEntriesChange([new(@"Bin\Portal.exe")]), Ct);
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartEntriesChange([new("portal.sh")]), Ct);
         page = await PageAsync(admin, page.Id);
 
         var folder = Path.Combine(server.Games, "Portal (2007)");
@@ -135,7 +135,7 @@ public class MediaTests
         var (admin, page) = await AddPortalAsync(server);
         var nfo = Path.Combine(server.Games, "Portal (2007)", "game.nfo");
         foreach (var system in new[] { "windows", "linux", "mac" })
-            await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/{system}", new StartFileChange($"{system}.bin"), Ct);
+            await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/{system}", new StartEntriesChange([new($"{system}.bin")]), Ct);
 
         async Task<StartFiles> EditAsync(Action<XElement> edit)
         {
@@ -165,7 +165,7 @@ public class MediaTests
         Assert.Equal(new StartFiles("Bin/Other.exe", null, "mac.bin"), files);
 
         // Writing again keeps what others added.
-        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartFileChange("run.sh"), Ct);
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartEntriesChange([new("run.sh")]), Ct);
         Assert.Equal("run.sh", XDocument.Load(nfo).Root!.Element("startfiles")!.Element("linux")!.Value);
     }
 

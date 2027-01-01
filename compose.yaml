@@ -1,7 +1,7 @@
 services:
   archieve:
     build: .
-    image: archieve
+    image: ghcr.io/jeansy91/archieve:${ARCHIEVE_VERSION:-latest}
     ports:
       - "8080:8080"
     volumes:
@@ -10,13 +10,13 @@ services:
       - ${ARCHIEVE_GAMES_PATH:-./games}:/games
       # More folders with games: one line each, with a name of your choice after /more-games/.
       # - /mnt/user/Games - GoG:/more-games/gog
-      # Daily copies of the database. Better on another drive, see README.
+      # Daily copies of the database. Better on another drive, see docs/admin/backup-and-updates.md.
       # - /mnt/user/backup/archieve:/data/backups
     environment:
       # Only needed behind a reverse proxy: its address or network, comma-separated.
       # ARCHIEVE_TRUSTED_PROXIES: 172.16.0.0/12
       TZ: Europe/Berlin
-      # Free key for automatic covers, see README.
+      # Free key for automatic covers, see docs/admin/metadata.md.
       ARCHIEVE_STEAMGRIDDB_KEY: ${ARCHIEVE_STEAMGRIDDB_KEY:-}
     restart: unless-stopped
 

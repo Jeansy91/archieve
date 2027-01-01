@@ -1,0 +1,33 @@
+# Bibliothek
+
+![Die Bibliothek](../../screenshots/library-light.webp)
+
+Die Bibliothek zeigt jedes Spiel mit Bild, nach Buchstaben sortiert. Die Buchstaben am Rand springen an die richtige Stelle. Hell oder dunkel folgt der Einstellung deines Systems.
+
+## Suchen und filtern
+
+Tippe in **Spiel suchen**. Der beste Treffer erscheint groß, Enter öffnet ihn. Auch Editionen werden gefunden, und Umlaute darfst du weglassen.
+
+![Suchergebnisse](../../screenshots/search-light.webp)
+
+Die Reihe mit den Genres filtert die Bibliothek. Spiele mit unbekanntem Genre stehen unter **Ohne Genre**.
+
+## Die Seite eines Spiels
+
+![Die Seite eines Spiels](../../screenshots/game-light.webp)
+
+Sie zeigt Beschreibung, Bilder, Angaben und die vorhandenen Versionen mit dem System, für das sie sind. Ältere stecken hinter **Ältere Versionen**. Unter der Beschreibung steht, woher sie kommt.
+
+Fehlt der Text in deiner Sprache, siehst du den anderen. Die Sprache wählst du in [deinem Konto](account.md).
+
+**Installieren: Noch nicht möglich** heißt, dass nur ein Installer oder Disc-Abbild da ist. Damit kann Archieve noch nicht umgehen.
+
+## Extras
+
+Manche Spiele haben einen Soundtrack, ein Handbuch, ein Artbook oder Ähnliches. Du findest sie unten auf der Seite des Spiels.
+
+- **Musik** läuft in der Leiste am unteren Rand und spielt weiter, während du dich umsiehst. Einzelne Titel oder ein ganzes Album als ZIP kannst du herunterladen.
+- **Dokumente, Bilder und Videos** öffnen sich direkt in Archieve.
+- Alles andere lässt sich herunterladen.
+
+![Ein Soundtrack mit dem Player](../../screenshots/soundtrack-light.webp)

@@ -1,0 +1,21 @@
+---
+// One screenshot in both colour modes; the page shows the one that matches.
+import { Image } from 'astro:assets'
+import { shot } from '../landing/assets'
+
+interface Props {
+  name: string
+  alt: string
+  widths: number[]
+  sizes: string
+  class?: string
+  loading?: 'lazy' | 'eager'
+}
+const { name, class: cls = '', loading = 'lazy', ...rest } = Astro.props
+---
+
+{
+  (['light', 'dark'] as const).map((mode) => (
+    <Image class:list={[cls, `only-${mode}`]} src={shot(name, mode)} loading={loading} {...rest} />
+  ))
+}

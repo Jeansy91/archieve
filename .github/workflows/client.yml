@@ -8,6 +8,8 @@ on:
     # Windows costs twice the minutes, so changes to the pages alone do not build an installer.
     paths: [client/**, .github/workflows/client.yml]
   workflow_dispatch:
+  # ci.yml builds the installer for a release with this.
+  workflow_call:
 
 permissions:
   contents: read

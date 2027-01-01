@@ -1,0 +1,207 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro'
+import { Image } from 'astro:assets'
+import Shot from './Shot.astro'
+import { copy, type Lang } from '../landing/copy'
+import { shot } from '../landing/assets'
+import { repoUrl } from '../site.mjs'
+
+interface Props {
+  lang: Lang
+}
+const { lang } = Astro.props
+const c = copy[lang]
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const prefix = lang === 'de' ? '/de' : ''
+const doc = (slug: string) => `${base}${prefix}/${slug}/`
+const wide = { widths: [360, 720, 1100, 1440, 2200], sizes: '(min-width: 72rem) 68rem, 94vw' }
+const half = { widths: [360, 720, 1100, 1440], sizes: '(min-width: 56rem) 36rem, 94vw' }
+const code = (t: string) => t.split('`')
+const snippets = [
+  { label: c.host.get, text: `git clone ${repoUrl}.git\ncd archieve\nmkdir -p games` },
+  { label: c.host.start, text: 'docker compose pull\ndocker compose up -d' },
+]
+// The hero strips: a narrow upright slice of five screenshots. Decoration only.
+const strips = [
+  { name: 'library', at: '12% 50%' },
+  { name: 'game', at: '18% 40%' },
+  { name: 'soundtrack', at: '30% 50%' },
+  { name: 'library', at: '64% 60%' },
+  { name: 'search', at: '20% 50%' },
+]
+---
+
+<StarlightPage
+  frontmatter={{
+    title: c.title,
+    description: c.description,
+    template: 'splash',
+    tableOfContents: false,
+    pagefind: false,
+    head: [{ tag: 'meta', attrs: { name: 'landing', content: '1' } }],
+  }}
+>
+  <div class="landing not-content">
+    <section class="hero">
+      <div class="hero-plane">
+        <div>
+          <h1 id="_top">{c.headline}</h1>
+          <p class="lead">{c.lead}</p>
+          <p class="cta">
+            <a class="btn primary" href={doc('admin/installation')}><span>{c.setUp}</span></a>
+            <a class="btn" href={repoUrl} rel="noopener"><span>{c.github}</span></a>
+          </p>
+          <p class="ui-note">{c.uiNote}</p>
+        </div>
+      </div>
+      <div class="hero-strips" aria-hidden="true">
+        {strips.map((s) => (
+          <div>
+            {(['light', 'dark'] as const).map((mode) => (
+              <Image class={`only-${mode}`} src={shot(s.name, mode)} alt="" widths={[720, 1200]} sizes="45rem" loading="eager" style={`object-position:${s.at}`} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <figure class="wide-shot">
+      <div class="backed">
+        <Shot name="library" alt={c.shotAlt} class="frame" {...wide} />
+      </div>
+      <figcaption>{c.shotNote}</figcaption>
+    </figure>
+
+    <section class="split folders">
+      <div>
+        <h2>{c.folders.title}</h2>
+        <p>{c.folders.text}</p>
+        <p><a class="more" href={doc('admin/games-folder')}>{c.folders.more}</a></p>
+      </div>
+      <figure class="tree">
+        <figcaption>{c.folders.treeLabel}</figcaption>
+        <ul>
+          {c.folders.tree.map(([name, note, depth]) => (
+            <li class:list={[{ child: depth > 0 }]}>
+              <code translate="no">{name}</code>
+              {note && <span>{note}</span>}
+            </li>
+          ))}
+        </ul>
+      </figure>
+    </section>
+
+    <section class="pages">
+      <div class="head">
+        <h2>{c.pages.title}</h2>
+        <p>{c.pages.text}</p>
+      </div>
+      <Shot name="game" alt={c.pages.gameAlt} class="frame" {...wide} />
+      <div class="trio">
+        <Shot name="search" alt={c.pages.searchAlt} class="frame" {...half} />
+        <Shot name="matching" alt={c.pages.matchingAlt} class="frame" {...half} />
+        <Shot name="ai" alt={c.pages.aiAlt} class="frame" {...half} />
+      </div>
+      <p>{c.pages.matching}</p>
+      <p><a class="more" href={doc('admin/metadata')}>{c.pages.more}</a></p>
+    </section>
+
+    <section class="client">
+      <div class="head">
+        <h2>{c.client.title}</h2>
+      </div>
+      <div class="pair">
+        <Shot name="client-library" alt={c.client.libraryAlt} class="frame" {...half} />
+        <Shot name="client-game" alt={c.client.gameAlt} class="frame" {...half} />
+      </div>
+      <dl class="planes">
+        {c.client.items.map(([t, d]) => (<div><dt>{t}</dt><dd>{d}</dd></div>))}
+      </dl>
+      <p class="note">{c.client.note}</p>
+      <p><a class="more" href={doc('user/windows-client')}>{c.client.more}</a></p>
+    </section>
+
+    <section class="split versions">
+      <div>
+        <h2>{c.versions.title}</h2>
+        <p>{c.versions.text}</p>
+        <dl class="names">
+          {c.versions.names.map(([t, d]) => (<div><dt translate="no">{t}</dt><dd>{d}</dd></div>))}
+        </dl>
+        <p><a class="more" href={doc('admin/versions')}>{c.versions.more}</a></p>
+      </div>
+      <div class="stack">
+        <Shot name="versions" alt={c.versions.versionsAlt} class="frame" {...half} />
+        <Shot name="soundtrack" alt={c.versions.soundtrackAlt} class="frame" {...half} />
+      </div>
+    </section>
+
+    <section class="split people">
+      <div>
+        <h2>{c.people.title}</h2>
+        <p>{c.people.text}</p>
+        <p><a class="more" href={doc('admin/users')}>{c.people.more}</a></p>
+      </div>
+      <div>
+        <Shot name="users" alt={c.people.usersAlt} class="frame" {...half} />
+      </div>
+    </section>
+
+    <section class="small">
+      <div class="card">
+        <h2>{c.privacy.title}</h2>
+        <p>{c.privacy.text}</p>
+        <p><a class="more" href={doc('admin/privacy')}>{c.privacy.more}</a></p>
+      </div>
+      <div class="card planned">
+        <h2>{c.planned.title}</h2>
+        <p>{c.planned.text}</p>
+        <ul>
+          {c.planned.items.map((i) => <li>{i}</li>)}
+        </ul>
+      </div>
+    </section>
+
+    <section class="host">
+      <div>
+        <h2>{c.host.title}</h2>
+        <p>{c.host.text}</p>
+        <p><a class="more" href={doc('admin/installation')}>{c.host.more}</a></p>
+      </div>
+      <div class="snippets">
+        {snippets.map((s) => (
+          <div>
+            <p>{s.label}</p>
+            <div class="snippet">
+              <button type="button" class="copy" data-copy-label={c.host.copy} data-copied-label={c.host.copied}>{c.host.copy}</button>
+              <pre tabindex="0"><code>{s.text}</code></pre>
+            </div>
+          </div>
+        ))}
+        <p class="after">{code(c.host.after).map((t, i) => (i % 2 ? <code>{t}</code> : t))}</p>
+      </div>
+    </section>
+
+    <section class="guides">
+      <h2>{c.guides.title}</h2>
+      {
+        [
+          { slug: 'admin', head: c.guides.admin, links: c.guides.adminLinks },
+          { slug: 'user', head: c.guides.user, links: c.guides.userLinks },
+        ].map((g) => (
+          <div class="guide">
+            <h3><a href={doc(g.slug)}>{g.head[0]}</a></h3>
+            <p>{g.head[1]}</p>
+            <ul>
+              {g.links.map(([slug, label]) => <li><a href={doc(slug)}>{label}</a></li>)}
+            </ul>
+          </div>
+        ))
+      }
+    </section>
+  </div>
+</StarlightPage>
+
+<script>
+  import '../scripts/landing'
+</script>

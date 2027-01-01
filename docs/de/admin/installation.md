@@ -1,0 +1,84 @@
+# Installation
+
+## Was du brauchst
+
+- Einen Server oder ein NAS mit Docker und dem Compose-Plugin (`docker compose`), mit amd64 oder arm64
+- Einen Ordner mit deinen Spielen
+- Für den Client: Windows 10 oder 11, 64 Bit
+
+## Starten
+
+```sh
+git clone https://github.com/Jeansy91/archieve.git
+cd archieve
+mkdir -p games
+docker compose pull
+docker compose up -d
+```
+
+Öffne `http://<dein-server>:8080` und lege dein Konto an.
+
+> [!IMPORTANT]
+> Mach das gleich nach dem Start. Wer die Seite zuerst öffnet, wird Admin.
+
+## Spiele hinzufügen
+
+Lege ein Spiel in den Ordner `games`. Wie sein Ordner heißen sollte, steht unter [Spieleordner](games-folder.md). Liegen deine Spiele woanders, siehe [vorhandenen Ordner verwenden](#vorhandenen-ordner-verwenden).
+
+Archieve läuft im Container als Nutzer 1654. Erlaube ihm, Cover und Angaben neben deine Spiele zu legen:
+
+```sh
+sudo setfacl -R -m u:1654:rwX,d:u:1654:rwX games
+```
+
+Das gilt auch für Spiele, die du später in den Ordner kopierst. Fehlt `setfacl` oder wird es nicht unterstützt, siehe [Schreibrecht](games-folder.md#schreibrecht).
+
+Klicke dann in der Bibliothek auf **Ordner einlesen**.
+
+## Vorhandenen Ordner verwenden
+
+Lege neben der `compose.yaml` eine Datei `.env` an:
+
+```sh
+ARCHIEVE_GAMES_PATH=/mnt/user/spiele
+```
+
+Mit `docker compose up -d` gilt die Änderung. Der Nutzer 1654 muss den Ordner lesen und sollte darin schreiben dürfen, siehe [Schreibrecht](games-folder.md#schreibrecht).
+
+## Image-Tags
+
+| Tag | Inhalt |
+|---|---|
+| `latest` | die neueste Version |
+| `0.1.0` | genau diese Version |
+| `0.1` | Fehlerkorrekturen zu 0.1 |
+| `edge` | der aktuelle Stand von `main` |
+| `sha-1a2b3c4` | ein bestimmter Commit |
+
+`ARCHIEVE_VERSION` in der `.env` wählt den Tag. Das Image heißt `ghcr.io/jeansy91/archieve`.
+
+## Anderer Port
+
+Der Port ist die erste Zahl unter `ports` in der `compose.yaml`. Damit deine Änderungen nicht in dieser Datei stehen, lege eine `compose.override.yaml` an:
+
+```yaml
+services:
+  archieve:
+    ports: !override
+      - "9000:8080"
+```
+
+## Selbst bauen
+
+```sh
+docker compose up -d --build
+```
+
+Das baut das Image aus den Dateien im Ordner, statt es herunterzuladen.
+
+## Wie es weitergeht
+
+- [Ordner benennen](games-folder.md) und einlesen
+- [Andere einladen](users.md)
+- [Windows-Client installieren](../user/windows-client.md)
+- [Sicherungen auf ein anderes Laufwerk legen](backup-and-updates.md#sicherungen-auf-ein-anderes-laufwerk-legen)

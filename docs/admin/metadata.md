@@ -1,0 +1,96 @@
+# Covers, details and matching
+
+Archieve looks up each game and loads a cover, banner, logo, screenshots, genre, developer and descriptions. It saves all of that in the game's folder.
+
+## Matching
+
+Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry.
+
+- **Certain:** the name and the year fit.
+- **Uncertain:** everything else. Archieve shows its best guess for now.
+
+Admins find uncertain games under **Zuordnung** (matching) in the top bar. On the page of any game, **Zuordnung ändern** does the same. You can choose:
+
+- one of the suggestions
+- a result of the search
+- the address of a page at Steam, GOG, Wikipedia or Wikidata
+- **kein Eintrag** (no entry): Archieve then looks nothing up for this game
+
+Archieve never changes your choice by itself. If you choose another entry, it removes what it loaded for the old one. Your own texts and pictures stay.
+
+![Uncertain games with their suggestions](../screenshots/matching-light.webp)
+
+## Covers
+
+Archieve takes the first one it finds:
+
+1. the cover in the game's folder
+2. SteamGridDB, if you have set a key
+3. Steam or GOG
+4. otherwise a drawing
+
+SteamGridDB has the largest choice, also for old games. The key is free: sign in at [steamgriddb.com](https://www.steamgriddb.com), create it in the preferences under **API** and put it into `.env`:
+
+```sh
+ARCHIEVE_STEAMGRIDDB_KEY=your-key
+```
+
+Then run `docker compose up -d`.
+
+After you have added many games, covers appear little by little, because Steam allows only a few requests. Details take about one minute for ten games.
+
+## What lies in the folder
+
+```
+Kilometer Null [Gold Edition] (2021)/
+  v2.7.7z
+  game.nfo
+  cover.jpg
+  banner.jpg
+  logo.png
+  Screenshots/
+    01.jpg
+```
+
+For a game that is a single archive, everything lies next to it: `Halbmast.nfo`, `Halbmast.jpg`, `Halbmast-banner.jpg`, `Halbmast-logo.png`, `Halbmast-screenshot-01.jpg`.
+
+The folder comes before the database. You can change everything by hand and then read the folders in again.
+
+### Your own pictures
+
+Put a picture with the same name into the folder, as `.jpg`, `.png` or `.webp` up to 10 MB. `folder.jpg` counts as a cover too. In `Screenshots`, the first twelve by name are used. Archieve does not replace your pictures, unless you agree to it when you choose another entry.
+
+### game.nfo
+
+An XML file with title, edition, year, genre, developer and descriptions. Some elements you may want to change:
+
+| Element | Meaning |
+|---|---|
+| `title`, `edition`, `year`, `genre`, `developer` | as shown on the page |
+| `description`, `description_en` | German and English text in Markdown. If you change it, it counts as your own and is never overwritten. |
+| `source` | the entry, for example `<source match="manual">steam:400</source>` |
+| `startfiles` | which file starts the game, see below |
+
+An empty element means "there is none". If an element is missing, Archieve keeps what it knows. Elements of your own are kept. If there already is a `game.nfo` of another program, Archieve leaves it alone.
+
+### Which file starts the game
+
+The client usually finds it by its name, otherwise it asks once. You can set it for everybody:
+
+```xml
+<startfiles>
+  <windows>Bin/Game.exe</windows>
+</startfiles>
+```
+
+The path starts in the folder of the installed game. `linux` and `mac` work the same way.
+
+## Descriptions
+
+Archieve collects German and English texts from Steam, GOG and Wikipedia, as far as they belong to the entry, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
+
+With **Beschreibung bearbeiten**, admins write their own text in Markdown. The one that was found is kept and can be brought back at any time. An [AI](ai-texts.md) can write uniform texts from the sources.
+
+## Edition
+
+**Edition angeben** on the game's page sets, changes or removes the edition.

@@ -1,0 +1,37 @@
+/* Theme tokens, the values of web/src/style.css; keep them in sync. "Falz": flat planes in the
+   logo colours that lean like the folded A. <html data-theme="light|dark">, set by
+   public/theme-init.js. Every text colour meets WCAG AA on the surface it is used on. */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ar-bg: #131a33;
+  --ar-surface: #1c2547;
+  --ar-line: #515d8c;
+  --ar-text: #fff3e2;
+  --ar-muted: #b3bad8;
+  --ar-fold: #ff8a5c;
+  --ar-on-fold: #131a33;
+  --ar-deep: #ff4f64;
+  --ar-on-deep: #131a33;
+  --ar-focus: #ff8a5c;
+  /* Behind inline code and the current menu item. */
+  --ar-tint: #2a355f;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ar-bg: #f7ead0;
+  --ar-surface: #fff8ea;
+  --ar-line: #a48c5e;
+  --ar-text: #1f3a5f;
+  --ar-muted: #56607a;
+  --ar-fold: #e8633f;
+  --ar-on-fold: #101c33;
+  --ar-deep: #b8332a;
+  --ar-on-deep: #fff6e6;
+  --ar-focus: #1f3a5f;
+  --ar-tint: #efdcb4;
+}
+:root {
+  --ar-lean: -8deg;
+  --ar-upright: 8deg;
+}

@@ -432,6 +432,15 @@ form.toolbar {
 .filters button {
   flex: none;
 }
+/* All genres: not one of them, so it looks like the heading of the row. */
+.filters > button.quiet {
+  font-weight: 800;
+  font-stretch: 120%;
+}
+.filters > button.quiet::before {
+  background: var(--surface);
+  border-color: var(--fold);
+}
 .filters button[aria-pressed="true"],
 .choice button[aria-pressed="true"] {
   color: var(--on-fold);

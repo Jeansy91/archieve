@@ -21,6 +21,19 @@ Nordlicht (2019)/
 
 Version 1.2 für Windows besteht hier aus der vollständigen Version 1.0 und zwei Updates. Der Client lädt alle drei und spielt sie der Reihe nach ein.
 
+## Was in ein Update gehört
+
+Ein Update enthält ganze Dateien: alles, was seit der Version davor neu ist oder sich geändert hat, in denselben Ordnern wie im Spiel. Jedes Update muss lückenlos an das vorige anschließen, sonst lädt der Client die vollständige Version.
+
+Hat die neue Version manche Dateien nicht mehr, lege ganz oben in das Update eine Textdatei mit dem Namen `.archieve-deleted.txt`, mit einer Datei pro Zeile:
+
+```
+data/old-level.pak
+bin/helper.dll
+```
+
+Sie ist ein UTF-8-Text mit Pfaden ab dem Ordner des Spiels. Nenne nur Dateien, keine Ordner, Platzhalter oder Kommentare. Leere Ordner verschwinden von selbst. Ist eine Zeile ungültig, spielt der Client das Update nicht ein. Vollständige Versionen brauchen keine solche Liste.
+
 ## Reihenfolge
 
 Archieve sortiert nach der Nummer, `v1.10` ist also neuer als `v1.9`. Passen die Nummern nicht zusammen, etwa `b7` und `v2.1`, gilt die Version als neu, zu der die Updates führen, sonst die mit dem jüngsten Dateidatum.
@@ -32,4 +45,4 @@ Admins können die Reihenfolge auf der Seite des Spiels mit **Versionen sortiere
 Unterordner wie `Installer` oder `Nordlicht - Soundtrack` lässt Archieve aus. Lege Soundtracks und Handbücher unter [`Extras`](extras.md) ab, dann lassen sie sich in Archieve öffnen.
 
 > [!NOTE]
-> Der Client installiert die Version, die du wählst. Ein schon installiertes Spiel zu aktualisieren ist geplant. Bis dahin deinstalliere es und installiere es neu. Achte auf Spielstände, die im Ordner des Spiels liegen.
+> Der Client installiert die Version, die du wählst, und [aktualisiert installierte Spiele](../user/windows-client.md#ein-spiel-aktualisieren) auf Wunsch auf die neueste.

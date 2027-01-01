@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Windows client
+
+- Updates installed games, with small updates or the complete version, and loads and writes only what is needed
+- Keeps files that you have added or changed when updating
+- Updates can [list files to delete](docs/admin/versions.md#what-an-update-contains), also when a game is installed from several packages
+
 ## [0.1.0] - 2027-01-01
 
 The first public version.

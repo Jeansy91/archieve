@@ -36,9 +36,8 @@ Archives are unpacked while they are downloaded and never stored. The client has
 
 None of this exists yet:
 
-1. Update installed games
-2. Dependencies such as Visual C++ and DirectX
-3. Run GOG installers, with scripts for install, start and uninstall
-4. Older consoles in the browser, up to about PlayStation and Nintendo 64
-5. Download purchases from a GOG account
-6. Clients for Linux and macOS
+1. Dependencies such as Visual C++ and DirectX
+2. Run GOG installers, with scripts for install, start and uninstall
+3. Older consoles in the browser, up to about PlayStation and Nintendo 64
+4. Download purchases from a GOG account
+5. Clients for Linux and macOS

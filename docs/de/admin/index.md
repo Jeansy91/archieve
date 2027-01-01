@@ -30,5 +30,5 @@ Archieve ist ein einzelner Docker-Container mit einer eigenen kleinen Datenbank.
 | | |
 |---|---|
 | **Fertig** | Bibliothek im Browser, Konten, Cover und Beschreibungen, Extras mit Player und Betrachter, Versionen und Updates auf dem Server |
-| **Früh** | Der Windows-Client: Spiele installieren, starten und entfernen. Bisher ist er vor allem unter Linux getestet. |
-| **Geplant** | Installierte Spiele aktualisieren, GOG-Installer ausführen, Abhängigkeiten wie Visual C++ und DirectX, ältere Konsolen im Browser, Verbindung mit einem GOG-Konto. Nichts davon gibt es schon. |
+| **Früh** | Der Windows-Client: Spiele installieren, aktualisieren, starten und entfernen. Bisher ist er vor allem unter Linux getestet. |
+| **Geplant** | GOG-Installer ausführen, Abhängigkeiten wie Visual C++ und DirectX, ältere Konsolen im Browser, Verbindung mit einem GOG-Konto. Nichts davon gibt es schon. |

@@ -21,6 +21,19 @@ Nordlicht (2019)/
 
 Here, version 1.2 for Windows consists of the complete version 1.0 and two updates. The client downloads all three and applies them in order.
 
+## What an update contains
+
+An update holds whole files: everything that is new or has changed since the version before, in the same folders as in the game. Every update has to follow the one before without a gap, otherwise the client loads the complete version.
+
+If the new version no longer has some files, put a text file named `.archieve-deleted.txt` at the top level of the update, with one file per line:
+
+```
+data/old-level.pak
+bin/helper.dll
+```
+
+It is UTF-8 text with paths relative to the game's folder. Write files only: no folders, wildcards or comments. Empty folders disappear by themselves. If a line is invalid, the client does not apply the update. Complete versions need no such list.
+
 ## Order
 
 Archieve sorts by number, so `v1.10` is newer than `v1.9`. If the numbers do not fit together, such as `b7` and `v2.1`, the version that the updates lead to is the newest, otherwise the one with the latest file date.
@@ -32,4 +45,4 @@ Admins can set the order themselves on the game's page with **Versionen sortiere
 Subfolders such as `Installer` or `Nordlicht - Soundtrack` are left out. Put soundtracks and manuals into [`Extras`](extras.md), then they can be opened in Archieve.
 
 > [!NOTE]
-> The client installs the version you choose. Updating a game that is already installed is planned. Until then, remove it and install it again. Mind save games that lie in the game's folder.
+> The client installs the version you choose, and [updates installed games](../user/windows-client.md#update-a-game) to the newest one when the user wants to.

@@ -164,7 +164,7 @@ Willst du ganz von vorn anfangen, lösche `archieve.db` und die Sicherungen. Nac
 
 ## Windows-Client
 
-Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie der Browser. Auf der Seite eines Spiels kannst du es außerdem installieren, starten und wieder deinstallieren.
+Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie der Browser. Bearbeiten und verwalten können Admins nur im Browser, also Ordner einlesen, Spiele bearbeiten und Nutzer verwalten. Auf der Seite eines Spiels kannst du es außerdem installieren, starten und wieder deinstallieren.
 
 - **Installieren:** Beim ersten Mal wählst du einen Ordner für deine Spiele. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Gibt es den schon, heißt der neue `Titel (2)`, vorhandene Ordner bleiben unberührt. Bis ein Spiel fertig ist, liegt es im Unterordner `.archieve`. Bei 7z und ZIP brauchst du vorübergehend Platz für das Archiv und das entpackte Spiel.
 - **Unterbrochene Downloads** gehen mit **Fortsetzen** dort weiter, wo sie aufgehört haben, auch nach einem Neustart.

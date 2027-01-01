@@ -8,7 +8,7 @@ import { useAction } from "./lib/action";
 import { inClient } from "./lib/client";
 import { installed } from "./lib/installed";
 import { stop } from "./lib/player";
-import { leaveServer, session, signOut } from "./lib/session";
+import { leaveServer, manages, session, signOut } from "./lib/session";
 
 const router = useRouter();
 const { busy, error, run } = useAction();
@@ -53,7 +53,7 @@ async function changeServer() {
           <RouterLink to="/" class="brand"><AppLogo />Archieve</RouterLink>
           <nav>
             <RouterLink to="/">Bibliothek</RouterLink>
-            <RouterLink v-if="session.user.isAdmin" to="/nutzer">Nutzer</RouterLink>
+            <RouterLink v-if="manages" to="/nutzer">Nutzer</RouterLink>
             <RouterLink to="/konto">{{ session.user.name }}</RouterLink>
             <button class="quiet" :disabled="busy" @click="run(signOut)">Abmelden</button>
           </nav>

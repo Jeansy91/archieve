@@ -11,7 +11,7 @@ import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
 import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
-import { session } from "../lib/session";
+import { manages } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
 
@@ -116,7 +116,7 @@ onMounted(() =>
           <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
           <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
-          <div v-if="session.user?.isAdmin && !describing && !searching" class="actions">
+          <div v-if="manages && !describing && !searching" class="actions">
             <button class="quiet" @click="describing = true">
               {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
             </button>
@@ -165,7 +165,7 @@ onMounted(() =>
             @saved="(saved) => ((content = saved), (sorting = false))"
             @cancel="sorting = false"
           />
-          <div v-else-if="session.user?.isAdmin" class="actions">
+          <div v-else-if="manages" class="actions">
             <button class="quiet" @click="edit">
               {{ game.edition ? "Edition ändern" : "Edition angeben" }}
             </button>

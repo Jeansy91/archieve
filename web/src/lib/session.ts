@@ -1,4 +1,4 @@
-import { reactive } from "vue";
+import { computed, reactive } from "vue";
 import { api, type User } from "./api";
 import { client, inClient } from "./client";
 
@@ -9,6 +9,9 @@ export const session = reactive({
   setupRequired: false,
   user: null as User | null,
 });
+
+/** Admins edit and manage in the browser only. The client is for playing. */
+export const manages = computed(() => !inClient && !!session.user?.isAdmin);
 
 /** Does nothing in the client as long as no server was chosen. */
 export async function loadSession() {

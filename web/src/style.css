@@ -1644,6 +1644,10 @@ input[type="range"]::-moz-range-thumb {
   min-height: 0;
   object-fit: contain;
 }
+/* Enlarged, a small picture would only be blurry. */
+.stage > img.own-size {
+  object-fit: scale-down;
+}
 .stage > p {
   padding: var(--gutter);
 }

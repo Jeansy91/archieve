@@ -36,6 +36,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A title that the search of GOG cannot handle no longer holds up the other games
 - Titles with a dash, such as "Name - Subtitle", are found at Steam, and unrelated games from GOG no longer show up when matching
 - All gameplay pictures are loaded in full size, not only the first. Small ones already there are replaced, your own and chosen pictures stay.
+- The large view of gameplay pictures no longer enlarges small ones, which only made them blurry
 
 ## [0.1.0] - 2027-01-01
 

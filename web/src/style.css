@@ -314,6 +314,10 @@ nav a.router-link-exact-active {
   background: var(--surface);
 }
 .wall p span {
+  display: grid;
+  transform: skewX(calc(-1 * var(--tilt)));
+}
+.wall p strong {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -323,7 +327,20 @@ nav a.router-link-exact-active {
   line-height: 1.15;
   hyphens: auto;
   overflow-wrap: anywhere;
-  transform: skewX(calc(-1 * var(--tilt)));
+}
+.wall p small {
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wall p.edition strong {
+  -webkit-line-clamp: 1;
+}
+.wall a:hover small,
+.wall a:focus-visible small {
+  color: inherit;
 }
 .wall li:has(h2) {
   background: var(--deep);
@@ -464,6 +481,9 @@ nav a.router-link-exact-active {
   display: block;
   width: 100%;
   max-width: 14rem;
+}
+.about aside > button {
+  justify-self: start;
 }
 .facts {
   margin: 0;

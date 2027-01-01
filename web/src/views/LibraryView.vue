@@ -83,7 +83,12 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
             <h2 v-if="'letter' in tile">{{ tile.letter }}</h2>
             <RouterLink v-else :to="{ name: 'game', params: { id: tile.game.id } }">
               <GamePicture :game="tile.game" />
-              <p :title="tile.game.title"><span>{{ tile.game.title }}</span></p>
+              <p :class="{ edition: tile.game.edition }" :title="[tile.game.title, tile.game.edition].filter(Boolean).join(', ')">
+                <span>
+                  <strong>{{ tile.game.title }}</strong>
+                  <small v-if="tile.game.edition">{{ tile.game.edition }}</small>
+                </span>
+              </p>
             </RouterLink>
           </li>
         </ul>

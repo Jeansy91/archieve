@@ -19,20 +19,22 @@ export interface LetterGroup {
   games: Game[];
 }
 
-/** The games whose title contains every word of the query, by first letter. "#" holds the rest and comes first. */
+const nameOf = (game: Game) => (game.edition ? `${game.title} ${game.edition}` : game.title);
+
+/** The games whose title and edition contain every word of the query, by first letter. "#" holds the rest and comes first. */
 export function groupGames(games: Game[], query: string): LetterGroup[] {
   const words = plain(query).split(/\s+/);
   const groups = new Map<string, Game[]>();
   for (const game of games) {
-    const title = plain(game.title);
-    if (!words.every((word) => title.includes(word))) continue;
+    const name = plain(nameOf(game));
+    if (!words.every((word) => name.includes(word))) continue;
     const letter = letterOf(game.title);
     const group = groups.get(letter);
     if (group) group.push(game);
     else groups.set(letter, [game]);
   }
   return [...groups]
-    .map(([letter, found]) => ({ letter, games: found.sort((a, b) => collator.compare(a.title, b.title)) }))
+    .map(([letter, found]) => ({ letter, games: found.sort((a, b) => collator.compare(nameOf(a), nameOf(b))) }))
     .sort((a, b) => (a.letter < b.letter ? -1 : 1));
 }
 

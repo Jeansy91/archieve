@@ -28,6 +28,10 @@ ARCHIEVE_GAMES_PATH=/mnt/user/spiele
 
 Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Ordner beim nächsten Einlesen, verschwindet das Spiel aus der Bibliothek. Ist er wieder da, taucht es wieder auf.
 
+### Editionen
+
+Steht die Edition am Ende des Ordnernamens in Klammern, etwa `Gothic II (Gold Edition)`, erkennt Archieve sie beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
+
 ### Cover
 
 Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:

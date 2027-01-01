@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Archieve.Server.Api;
 
 /// <param name="Cover">Address of the picture, or null. It changes with the picture, so browsers can keep it.</param>
-public record GameInfo(Guid Id, string Title, long Size, DateTime AddedAt, string? Cover);
+public record GameInfo(Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover);
 
 /// <param name="CoversLoading">More covers are on their way, so it is worth asking again.</param>
 /// <param name="CoverProblem">For admins only.</param>
@@ -18,10 +18,13 @@ public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? Cove
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
 public record GamePage(
-    Guid Id, string Title, long Size, DateTime AddedAt, string? Cover, string? Description, string? Genre,
+    Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description, string? Genre,
     string? Developer, int? Year, List<string> Pictures, bool DetailsPending);
 
-/// <summary>The games: everyone signed in may see them, admins may scan the folder.</summary>
+/// <param name="Edition">Empty or null removes it.</param>
+public record EditionChange(string? Edition);
+
+/// <summary>The games: everyone signed in may see them, admins may scan the folder and name editions.</summary>
 public static class LibraryEndpoints
 {
     public static void Map(RouteGroupBuilder api)
@@ -33,6 +36,7 @@ public static class LibraryEndpoints
             SendPicture(http, pictures.Open(id))).RequireAuthorization();
         api.MapGet("/games/{id:guid}/pictures/{number:int}", (Guid id, int number, HttpContext http, PictureStore pictures) =>
             SendPicture(http, pictures.Open(id, number))).RequireAuthorization();
+        api.MapPut("/games/{id:guid}/edition", ChangeEdition).RequireAuthorization(SessionAuth.AdminPolicy);
         api.MapPost("/library/scan", Scan).RequireAuthorization(SessionAuth.AdminPolicy);
     }
 
@@ -43,7 +47,7 @@ public static class LibraryEndpoints
         var loading = fetcher.IsBusy;
         var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
         return new LibraryInfo(
-            [.. games.Select(g => new GameInfo(g.Id, g.Title, g.Size, g.AddedAt, CoverAddress(g)))],
+            [.. games.Select(g => new GameInfo(g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g)))],
             loading,
             principal.IsInRole(SessionAuth.AdminPolicy) ? fetcher.Problem : null);
     }
@@ -59,8 +63,20 @@ public static class LibraryEndpoints
         return await GetGame(id, db);
     }
 
+    private static async Task<IResult> ChangeEdition(Guid id, EditionChange body, ArchieveDb db)
+    {
+        const int max = 60;
+        var edition = body.Edition?.Trim();
+        if (edition?.Length > max || edition?.Any(char.IsControl) == true)
+            return Problems.Invalid($"Die Edition darf höchstens {max} Zeichen lang sein.");
+
+        var value = string.IsNullOrEmpty(edition) ? null : edition;
+        await db.Games.Where(g => g.Id == id).ExecuteUpdateAsync(s => s.SetProperty(g => g.Edition, value));
+        return await GetGame(id, db);
+    }
+
     private static GamePage PageOf(Game g) => new(
-        g.Id, g.Title, g.Size, g.AddedAt, CoverAddress(g), g.Description, g.Genre, g.Developer, g.Year,
+        g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.Description, g.Genre, g.Developer, g.Year,
         [.. Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.DetailsSource!)}")],
         g.DetailsCheckedAt is null);
 

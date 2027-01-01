@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Archieve.Server.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,7 +12,7 @@ public record FoundGame(long Size, FileInfo? Cover);
 public record ScanResult(int Added, int Missing, int Total);
 
 /// <summary>Brings the database in line with the games folder.</summary>
-public class LibraryScanner(
+public partial class LibraryScanner(
     GamesFolder folder, PictureStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
     ILogger<LibraryScanner> logger)
 {
@@ -81,7 +82,8 @@ public class LibraryScanner(
         {
             if (!known.TryGetValue(name, out var game))
             {
-                game = new Game { Title = TitleFor(name), Folder = name, AddedAt = now };
+                var (title, edition) = NamesFor(name);
+                game = new Game { Title = title, Edition = edition, Folder = name, AddedAt = now };
                 db.Games.Add(game);
                 added++;
             }
@@ -132,9 +134,16 @@ public class LibraryScanner(
             game.CoverCheckedAt = null;
     }
 
-    private static string TitleFor(string folder)
+    /// <summary>"Gothic_II_(Gold_Edition)" becomes the title "Gothic II" and the edition "Gold Edition".</summary>
+    private static (string Title, string? Edition) NamesFor(string folder)
     {
-        var title = string.Join(' ', folder.Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries));
-        return title.Length > 0 ? title : folder;
+        var name = string.Join(' ', folder.Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries));
+        if (EditionAtEnd().Match(name) is { Success: true } match)
+            return (match.Groups["title"].Value, match.Groups["edition"].Value.Trim());
+        return (name.Length > 0 ? name : folder, null);
     }
+
+    // Other brackets, such as a version or a year, stay in the title.
+    [GeneratedRegex(@"^(?<title>.*\S) ?[(\[](?<edition>[^()\[\]]*\b(edition|goty)\b[^()\[\]]*)[)\]]$", RegexOptions.IgnoreCase)]
+    private static partial Regex EditionAtEnd();
 }

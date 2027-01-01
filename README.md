@@ -80,7 +80,7 @@ Gothic II [Gold Edition] (2003)/
 Der Ordner hat Vorrang vor der Datenbank. Du kannst also alles von Hand ändern und danach die Ordner neu einlesen:
 
 - **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Vorhandene Bilder überschreibt Archieve nie. In `Screenshots` zählen die ersten zwölf Bilder nach Name.
-- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description` auf Deutsch, `description_en` auf Englisch, beide in Markdown) und deiner Reihenfolge der Versionen. Änderst du eine Beschreibung darin, gilt sie als deine eigene und wird nie überschrieben. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
+- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description` auf Deutsch, `description_en` auf Englisch, beide in Markdown) und deiner Reihenfolge der Versionen. Änderst du eine Beschreibung darin, gilt sie als deine eigene und wird nie überschrieben. In `startfiles` kann stehen, welche Datei das Spiel startet, getrennt nach `windows`, `linux` und `mac`, zum Beispiel `<startfiles><windows>Bin/Game.exe</windows></startfiles>`. Der Pfad gilt ab dem Ordner des installierten Spiels. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
 
 Bei einem Spiel, das nur aus einer ZIP- oder 7z-Datei besteht, liegt alles daneben: `Portal.nfo`, `Portal.jpg`, `Portal-banner.jpg`, `Portal-logo.png`, `Portal-screenshot-01.jpg`.
 
@@ -168,7 +168,16 @@ Willst du ganz von vorn anfangen, lösche `archieve.db` und die Sicherungen. Nac
 
 ## Windows-Client
 
-Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie der Browser. Spiele installieren und starten kann er noch nicht.
+Der Client verbindet sich mit deinem Server und zeigt dieselbe Bibliothek wie der Browser. Bearbeiten und verwalten können Admins nur im Browser, also Ordner einlesen, Spiele bearbeiten und Nutzer verwalten. Auf der Seite eines Spiels kannst du es außerdem installieren, starten und wieder deinstallieren.
+
+- **Installieren:** Beim ersten Mal wählst du einen Ordner für deine Spiele. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Gibt es den schon, heißt der neue `Titel (2)`, vorhandene Ordner bleiben unberührt. Bis ein Spiel fertig ist, liegt es im Unterordner `.archieve`. Bei 7z und ZIP brauchst du vorübergehend Platz für das Archiv und das entpackte Spiel.
+- **Unterbrochene Downloads** gehen mit **Fortsetzen** dort weiter, wo sie aufgehört haben, auch nach einem Neustart.
+- **Starten:** Welche Datei das Spiel startet, steht in der `game.nfo` oder Archieve findet sie am Namen. Ist das nicht eindeutig, fragt der Client dich einmal.
+- **Deinstallieren** löscht den ganzen Ordner des Spiels, auch Spielstände, die darin liegen. Archieve löscht nur Ordner, die es selbst angelegt hat. Das erkennt es an der Datei `.archieve.json` darin.
+
+Die Leiste links zeigt alle Spiele auf diesem Computer, auch laufende Downloads. Daraus startest du sie direkt, auch wenn der Server nicht erreichbar ist.
+
+Installierte Spiele aktualisieren und Installer von GOG ausführen kann der Client noch nicht.
 
 Den Installer baut GitHub: Öffne unter **Actions** den neuesten Lauf von **Client** und lade **Archieve-Windows** herunter. Er ist noch nicht signiert, deshalb warnt Windows beim ersten Start. Klicke dann auf **Weitere Informationen** und **Trotzdem ausführen**.
 

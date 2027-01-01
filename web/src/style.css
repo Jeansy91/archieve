@@ -650,6 +650,39 @@ form.toolbar {
   gap: 2rem;
   align-content: start;
 }
+/* Client: install, start and uninstall on the page of a game. */
+.install {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: start;
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.install label {
+  max-width: 20rem;
+}
+.install .actions {
+  align-items: center;
+}
+.install .where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.done {
+  width: calc(100% - 0.5rem);
+  height: 0.9rem;
+  margin-left: 0.25rem;
+  background: var(--surface);
+  border-bottom: 2px solid var(--line);
+  transform: skewX(var(--lean));
+}
+.done > div {
+  height: 100%;
+  background: var(--fold);
+}
+
 .markdown {
   display: grid;
   gap: 1rem;
@@ -1527,6 +1560,7 @@ label small {
   font-weight: 400;
 }
 input,
+select,
 textarea {
   width: 100%;
   min-height: 3rem;
@@ -1544,7 +1578,8 @@ textarea {
   line-height: 1.5;
   resize: vertical;
 }
-.card input {
+.card input,
+.card select {
   background: var(--bg);
 }
 
@@ -1665,4 +1700,244 @@ button.danger::before {
 }
 .link label {
   flex: 1 1 18rem;
+}
+
+/* Client: the games on this computer, in a bar at the left. The page next to it scrolls as always. */
+.frame,
+.frame-page {
+  display: contents;
+}
+.frame.barred {
+  display: grid;
+  grid-template-columns: 17.5rem minmax(0, 1fr);
+}
+/* The window is wider than the page now, so some rules have to ask for the width of the page. */
+.barred > .frame-page {
+  display: block;
+  container-type: inline-size;
+}
+.inst {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: 100dvh;
+  padding-top: 1.1rem;
+  background: var(--surface);
+}
+.inst h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 1.25rem;
+  font-size: 1.15rem;
+}
+.inst h2 small {
+  font-weight: 600;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+.inst input {
+  width: auto;
+  min-height: 2.5rem;
+  margin: 0.9rem 1.25rem 0.8rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+  background: var(--bg);
+}
+.inst ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 0 0.5rem;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  list-style: none;
+}
+.inst li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-right: 0.9rem;
+}
+.inst li:has([aria-current])::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.7rem 0 -2rem;
+  background: var(--fold);
+  transform: skewX(var(--lean));
+}
+.inst li:has([aria-current]),
+.inst li:has([aria-current]) small {
+  color: var(--on-fold);
+}
+.inst .row {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.38rem 0.35rem 0.38rem 1.25rem;
+  text-decoration: none;
+}
+.inst a.row:hover b {
+  text-decoration: underline;
+}
+.inst .row:focus-visible {
+  outline-offset: -3px;
+}
+.inst [aria-current]:focus-visible,
+.inst li:has([aria-current]) button:focus-visible {
+  outline-color: var(--on-fold);
+}
+.inst .cover {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.inst .text {
+  flex: 1;
+  min-width: 0;
+}
+.inst b {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inst .text small {
+  display: block;
+  font-size: 0.85rem;
+  line-height: 1.3;
+}
+.inst li.running small {
+  color: var(--ok);
+}
+.inst li.failed small {
+  color: var(--danger);
+}
+/* On the marked row those colours would not be readable. */
+.inst li:has([aria-current]) .text small {
+  color: var(--on-fold);
+}
+.inst .done {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin: 0.3rem 0 0;
+  background: var(--line);
+  border: 0;
+  transform: none;
+}
+.inst .done > span {
+  display: block;
+  height: 100%;
+  background: var(--fold);
+}
+.inst li:has([aria-current]) .done > span {
+  background: var(--on-fold);
+}
+/* Out of sight until needed, but always there for the keyboard. */
+.inst li button.icon {
+  position: relative;
+  width: 2.25rem;
+  min-height: 2.25rem;
+  opacity: 0;
+}
+.inst li:hover button.icon,
+.inst li:focus-within button.icon,
+.inst li:has([aria-current]) button.icon,
+.inst.offline li button.icon {
+  opacity: 1;
+}
+.inst li:has([aria-current]) button.icon:not(:disabled) {
+  color: var(--on-fold);
+}
+.inst > p {
+  padding: 0.75rem 1.25rem;
+}
+.inst > .none {
+  color: var(--muted);
+}
+.inst > .error {
+  max-height: 40dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border-top: 5px solid var(--deep);
+}
+/* A narrow window: pictures only. Names stay for screen readers and as tooltips. */
+@media (max-width: 60rem) {
+  .frame.barred {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+  .inst h2,
+  .inst b,
+  .inst .text small,
+  .inst > .none {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .inst input {
+    display: none;
+  }
+  .inst li {
+    padding-right: 0.5rem;
+  }
+  .inst .row {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding: 0.38rem 0 0.38rem 0.75rem;
+  }
+  .inst .text {
+    flex: none;
+    width: 2.5rem;
+  }
+  /* Without words, a line tells what is going on. */
+  .inst li.running .cover,
+  .inst li.failed .cover {
+    border-bottom: 4px solid var(--ok);
+  }
+  .inst li.failed .cover {
+    border-color: var(--danger);
+  }
+  /* The bar is too narrow for a message, so it reaches over the page. */
+  .inst > .error {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 18rem;
+    background: var(--surface);
+  }
+}
+@container (max-width: 48rem) {
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 60rem) {
+  .player {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.5rem;
+  }
+  .player .progress {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .volume {
+    display: none;
+  }
 }

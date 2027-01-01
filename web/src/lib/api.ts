@@ -125,6 +125,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The client's commands fail with a text for the user. */
+export const told = <T>(call: Promise<T>) =>
+  call.catch((e) => {
+    throw new ApiError(String(e), 0);
+  });
+
 /** Null if the server cannot be reached. */
 async function send(method: string, path: string, body?: unknown) {
   if (inClient) return client.request(method, path, body);
@@ -220,13 +226,7 @@ export async function extraPart(id: string, file: ExtraFile, begin: number, end:
 
 /** Saves something the server offers. Returns where the client put it. A browser shows that itself. */
 async function download(path: string, name: string): Promise<string | null> {
-  if (inClient) {
-    try {
-      return await client.download(path, name);
-    } catch (e) {
-      throw new ApiError(String(e), 0);
-    }
-  }
+  if (inClient) return told(client.download(path, name));
   const link = document.createElement("a");
   link.href = path;
   link.download = name;

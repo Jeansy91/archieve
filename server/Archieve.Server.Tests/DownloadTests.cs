@@ -23,6 +23,7 @@ public class DownloadTests
     {
         var admin = await server.CreateAdminAsync();
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
+        await TestServer.WaitForBackgroundAsync(admin);
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
         var game = Assert.Single((await member.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games);
         return (member, $"/api/games/{game.Id}");

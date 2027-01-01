@@ -2,14 +2,16 @@
 import { computed, onMounted, ref } from "vue";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
+import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MarkdownText from "../MarkdownText.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
+import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
-import { session } from "../lib/session";
+import { manages } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
 
@@ -43,7 +45,8 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     ["Herkunft", isGog ? "GOG" : ""],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
-    ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
+    // The client says this next to its install button.
+    ["Installieren", !inClient && versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
   ];
@@ -102,6 +105,7 @@ onMounted(() =>
       </div>
       <div class="about">
         <div>
+          <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
           <DescriptionEditor
             v-if="describing"
             :game="game"
@@ -112,7 +116,7 @@ onMounted(() =>
           <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
           <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
-          <div v-if="session.user?.isAdmin && !describing && !searching" class="actions">
+          <div v-if="manages && !describing && !searching" class="actions">
             <button class="quiet" @click="describing = true">
               {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
             </button>
@@ -161,7 +165,7 @@ onMounted(() =>
             @saved="(saved) => ((content = saved), (sorting = false))"
             @cancel="sorting = false"
           />
-          <div v-else-if="session.user?.isAdmin" class="actions">
+          <div v-else-if="manages" class="actions">
             <button class="quiet" @click="edit">
               {{ game.edition ? "Edition ändern" : "Edition angeben" }}
             </button>

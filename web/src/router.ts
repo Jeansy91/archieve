@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { inClient } from "./lib/client";
-import { loadSession, session } from "./lib/session";
+import { loadSession, manages, session } from "./lib/session";
 import AccountView from "./views/AccountView.vue";
 import ConnectView from "./views/ConnectView.vue";
 import CredentialsView from "./views/CredentialsView.vue";
@@ -40,6 +40,6 @@ router.beforeEach(async (to) => {
   if (to.name === "connect") return { name: "library" };
   if (session.setupRequired) return to.name === "setup" || { name: "setup" };
   if (!session.user) return (to.meta.open && to.name !== "setup") || { name: "login" };
-  if (to.meta.open || (to.meta.admin && !session.user.isAdmin)) return { name: "library" };
+  if (to.meta.open || (to.meta.admin && !manages.value)) return { name: "library" };
   return true;
 });

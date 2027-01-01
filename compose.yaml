@@ -8,6 +8,8 @@ services:
       - archieve-data:/data
       # Your games, one subfolder per game. Archieve only reads them.
       - ${ARCHIEVE_GAMES_PATH:-./games}:/games:ro
+      # More folders with games: one line each, with a name of your choice after /more-games/.
+      # - /mnt/user/Games - GoG:/more-games/gog:ro
     environment:
       # Only needed behind a reverse proxy: its address or network, comma-separated.
       # ARCHIEVE_TRUSTED_PROXIES: 172.16.0.0/12

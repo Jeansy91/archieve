@@ -35,7 +35,7 @@ public class Invite
     public DateTime ExpiresAt { get; init; }
 }
 
-/// <summary>A game in the games folder. Each subfolder is one game.</summary>
+/// <summary>A game in one of the games folders. Each subfolder is one game.</summary>
 public class Game
 {
     public Guid Id { get; init; } = Guid.CreateVersion7();
@@ -44,13 +44,17 @@ public class Game
     /// <summary>For example "Gold Edition". Admins can change it, a scan does not.</summary>
     public string? Edition { get; set; }
 
-    /// <summary>Name of the subfolder or archive. A scan recognises the game by it.</summary>
+    /// <summary>Key of the subfolder or archive, see <see cref="Library.GamesFolder"/>. A scan recognises the game by it.</summary>
     public required string Folder { get; init; }
 
     /// <summary>The versions as an admin sorted them, newest first. Null: Archieve sorts.</summary>
     public List<string>? VersionOrder { get; set; }
 
     public long Size { get; set; }
+
+    /// <summary>A scan found files from GOG, see <see cref="Library.GogCheck"/>.</summary>
+    public bool IsGog { get; set; }
+
     public DateTime AddedAt { get; init; }
 
     /// <summary>

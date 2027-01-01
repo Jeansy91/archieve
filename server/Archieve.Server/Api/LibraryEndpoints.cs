@@ -20,10 +20,12 @@ public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? Cove
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
 /// <param name="Description">Markdown.</param>
 /// <param name="HasOwnDescription">An admin wrote the description.</param>
+/// <param name="IsGog">Its files come from GOG.</param>
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
 public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
-    bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, bool DetailsPending);
+    bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures,
+    bool IsGog, bool DetailsPending);
 
 /// <param name="Edition">Empty or null removes it.</param>
 public record EditionChange(string? Edition);
@@ -102,6 +104,7 @@ public static class LibraryEndpoints
         g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.OwnDescription ?? g.Description,
         g.OwnDescription is not null, g.Genre, g.Developer, g.Year,
         [.. PictureAddresses(g)],
+        g.IsGog,
         g.DetailsCheckedAt is null);
 
     private static IEnumerable<string> PictureAddresses(Game g) =>
@@ -131,8 +134,8 @@ public static class LibraryEndpoints
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(e, "The games folder cannot be read.");
-            return Problems.Conflict("Der Spieleordner ist nicht lesbar. Prüfe, ob er eingebunden ist und Archieve ihn lesen darf.");
+            logger.LogWarning(e, "A games folder cannot be read.");
+            return Problems.Conflict("Ein Spieleordner ist nicht lesbar. Prüfe, ob er eingebunden ist und Archieve ihn lesen darf.");
         }
     }
 }

@@ -37,7 +37,9 @@ var connection = new SqliteConnectionStringBuilder
 
 services.AddDbContext<ArchieveDb>(o => o.UseSqlite(connection));
 services.AddSingleton(TimeProvider.System);
-services.AddSingleton(new GamesFolder(Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games")));
+services.AddSingleton(new GamesFolder(
+    Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games"),
+    builder.Configuration["ARCHIEVE_MORE_GAMES"] is { Length: > 0 } more ? Path.GetFullPath(more) : null));
 services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
 services.AddSingleton<GamePackages>();

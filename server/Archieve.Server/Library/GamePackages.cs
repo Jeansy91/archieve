@@ -32,7 +32,7 @@ public partial class GamePackages(GamesFolder folder)
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
-    /// <param name="game">Name of the game's folder or archive.</param>
+    /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
     /// <param name="order">See <see cref="Data.Game.VersionOrder"/>.</param>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
     public GameContent Read(string game, List<string>? order)
@@ -49,9 +49,9 @@ public partial class GamePackages(GamesFolder folder)
 
     private List<GamePackage> PackagesOf(string game)
     {
-        var path = Path.Combine(folder.Path, game);
+        var path = folder.PathOf(game);
         if (new FileInfo(path) is { Exists: true } single)
-            return [new GamePackage(game, null, null, "windows", true, single.Length, single.LastWriteTimeUtc)];
+            return [new GamePackage(single.Name, null, null, "windows", true, single.Length, single.LastWriteTimeUtc)];
 
         var root = new DirectoryInfo(path);
         var archives = root.EnumerateFiles("*", OwnEntries)

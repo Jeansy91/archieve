@@ -4,15 +4,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Library;
 
-public record GamesFolder(string Path);
-
 /// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
 /// <param name="Cover">A picture the admin put into the game's folder or next to its archive.</param>
-public record FoundGame(string Name, long Size, FileInfo? Cover);
+/// <param name="IsGog">See <see cref="GogCheck"/>.</param>
+public record FoundGame(string Name, long Size, FileInfo? Cover, bool IsGog);
 
 public record ScanResult(int Added, int Missing, int Total);
 
-/// <summary>Brings the database in line with the games folder.</summary>
+/// <summary>Brings the database in line with the games folders.</summary>
 public partial class LibraryScanner(
     GamesFolder folder, PictureStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
     ILogger<LibraryScanner> logger)
@@ -40,7 +39,7 @@ public partial class LibraryScanner(
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     /// <summary>Returns null if a scan is already running.</summary>
-    /// <exception cref="IOException">The games folder cannot be read. Nothing was changed.</exception>
+    /// <exception cref="IOException">A games folder cannot be read. Nothing was changed.</exception>
     /// <exception cref="UnauthorizedAccessException">See above.</exception>
     public async Task<ScanResult?> ScanAsync()
     {
@@ -49,7 +48,7 @@ public partial class LibraryScanner(
         try
         {
             // Measuring many large folders takes a while, so it happens before the database is touched.
-            var result = await SaveAsync(await Task.Run(ReadFolder));
+            var result = await SaveAsync(await Task.Run(ReadFolders));
             fetcher.Start();
             return result;
         }
@@ -59,16 +58,28 @@ public partial class LibraryScanner(
         }
     }
 
-    /// <summary>The games by the name of their folder or archive.</summary>
-    private Dictionary<string, FoundGame> ReadFolder()
+    /// <summary>The games by their key, see <see cref="GamesFolder"/>.</summary>
+    private Dictionary<string, FoundGame> ReadFolders()
     {
-        var root = new DirectoryInfo(folder.Path);
+        return folder.All()
+            .SelectMany(root => ReadFolder(root.Path).Select(game => (Key: root.Prefix + game.Key, game.Value)))
+            .ToDictionary(game => game.Key, game => game.Value);
+    }
+
+    private static Dictionary<string, FoundGame> ReadFolder(string path)
+    {
+        var root = new DirectoryInfo(path);
         var found = root.EnumerateDirectories()
             .Where(d => !IsHidden(d.Name) && !SystemFolders.Contains(d.Name))
-            .ToDictionary(d => d.Name, d => new FoundGame(
-                d.Name,
-                d.EnumerateFiles("*", GameFiles.Everything).Sum(f => f.Length),
-                d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
+            .ToDictionary(d => d.Name, d =>
+            {
+                var content = d.EnumerateFiles("*", GameFiles.Everything).ToList();
+                return new FoundGame(
+                    d.Name,
+                    content.Sum(f => f.Length),
+                    d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name),
+                    GogCheck.IsGog(content));
+            });
 
         var files = root.EnumerateFiles("*", OwnFiles).Where(f => !IsHidden(f.Name)).ToList();
         var pictures = files.Where(f => HasExtension(f, PictureExtensions))
@@ -76,7 +87,7 @@ public partial class LibraryScanner(
         foreach (var archive in files.Where(f => HasExtension(f, ArchiveExtensions)))
         {
             var name = NameWithoutExtension(archive);
-            found.Add(archive.Name, new FoundGame(name, archive.Length, pictures[name].FirstOrDefault()));
+            found.Add(archive.Name, new FoundGame(name, archive.Length, pictures[name].FirstOrDefault(), GogCheck.IsGog([archive])));
         }
         return found;
     }
@@ -117,6 +128,7 @@ public partial class LibraryScanner(
                 added++;
             game.IsMissing = false;
             game.Size = entry.Size;
+            game.IsGog = entry.IsGog;
             if (game.DetailsSource is null)
                 game.DetailsCheckedAt = null;
             await UpdateCoverAsync(game, entry.Cover);

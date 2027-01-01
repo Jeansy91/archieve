@@ -9,3 +9,4 @@ data/
 .DS_Store
 .env
 /games/
+/compose.override.yaml

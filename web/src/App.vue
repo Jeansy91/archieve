@@ -2,7 +2,9 @@
 import { ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppLogo from "./AppLogo.vue";
+import MusicPlayer from "./MusicPlayer.vue";
 import { useAction } from "./lib/action";
+import { stop } from "./lib/player";
 import { leaveServer, session, signOut } from "./lib/session";
 
 const router = useRouter();
@@ -14,6 +16,7 @@ router.onError(() => (offline.value = true));
 watch(
   () => session.user,
   (user) => {
+    if (!user) stop();
     if (!user && session.loaded) router.push({ name: "login" });
   },
 );
@@ -52,5 +55,6 @@ async function changeServer() {
         <component :is="Component" :key="$route.path" />
       </KeepAlive>
     </RouterView>
+    <MusicPlayer />
   </template>
 </template>

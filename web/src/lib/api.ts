@@ -1,4 +1,4 @@
-import { client, inClient, pictureAddress } from "./client";
+import { client, inClient, fileAddress } from "./client";
 
 export interface User {
   id: string;
@@ -76,6 +76,37 @@ export interface GameVersions {
   isSortedByHand: boolean;
 }
 
+export interface ExtraFile {
+  /** Relative to the game's folder. */
+  path: string;
+  name: string;
+  /** The folders below the kind, for example an album. */
+  group: string;
+  /** Null if it can only be downloaded. */
+  view: "image" | "pdf" | "audio" | "video" | null;
+  size: number;
+  version: string;
+}
+
+/** What a music file says about itself. */
+export interface Song {
+  path: string;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  disc: number | null;
+  number: number | null;
+  /** 0 if unknown. */
+  seconds: number;
+  hasPicture: boolean;
+}
+
+/** Soundtracks, manuals and the like. */
+export interface GameExtra {
+  kind: string;
+  files: ExtraFile[];
+}
+
 export interface ScanResult {
   added: number;
   missing: number;
@@ -124,7 +155,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
-const pictureOrNull = (path: string | null) => path && pictureAddress(path);
+const pictureOrNull = (path: string | null) => path && fileAddress(path);
 
 async function library(): Promise<Library> {
   const found = await request<Library>("GET", "/library");
@@ -134,7 +165,7 @@ async function library(): Promise<Library> {
 
 async function page(method: string, path: string, body?: unknown): Promise<GamePage> {
   const game = await request<GamePage>(method, path, body);
-  return { ...game, cover: pictureOrNull(game.cover), pictures: game.pictures.map(pictureAddress) };
+  return { ...game, cover: pictureOrNull(game.cover), pictures: game.pictures.map(fileAddress) };
 }
 
 export const api = {
@@ -152,6 +183,8 @@ export const api = {
   /** Null lets the server sort again. */
   sortVersions: (id: string, versions: string[] | null) =>
     request<GameVersions>("PUT", `/games/${id}/versions/order`, { versions }),
+  extras: (id: string) => request<GameExtra[]>("GET", `/games/${id}/extras`),
+  songs: (id: string) => request<Song[]>("GET", `/games/${id}/extras/songs`),
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),
   setEdition: (id: string, edition: string) => page("PUT", `/games/${id}/edition`, { edition }),
   /** Empty brings back the description that was found online. */
@@ -165,3 +198,42 @@ export const api = {
   createInvite: () => request<NewInvite>("POST", "/invites"),
   deleteInvite: (id: string) => request<void>("DELETE", `/invites/${id}`),
 };
+
+const extraPath = (id: string, file: ExtraFile, part = "") =>
+  `/api/games/${id}/extra${part}?path=${encodeURIComponent(file.path)}&v=${file.version}`;
+
+/** Addresses of an extra. */
+export const extraAddress = (id: string, file: ExtraFile) => fileAddress(extraPath(id, file));
+export const previewAddress = (id: string, file: ExtraFile, large = false) =>
+  fileAddress(extraPath(id, file, "/preview") + (large ? "&large=true" : ""));
+
+/** The bytes from `begin` up to, but not including, `end`. */
+export async function extraPart(id: string, file: ExtraFile, begin: number, end: number): Promise<ArrayBuffer> {
+  const path = extraPath(id, file);
+  if (inClient) return client.part(path, begin, end);
+  const response = await fetch(path, { headers: { Range: `bytes=${begin}-${end - 1}` } });
+  if (response.status !== 206) throw new Error(`HTTP ${response.status}`);
+  return response.arrayBuffer();
+}
+
+/** Saves something the server offers. Returns where the client put it. A browser shows that itself. */
+async function download(path: string, name: string): Promise<string | null> {
+  if (inClient) {
+    try {
+      return await client.download(path, name);
+    } catch (e) {
+      throw new ApiError(String(e), 0);
+    }
+  }
+  const link = document.createElement("a");
+  link.href = path;
+  link.download = name;
+  link.click();
+  return null;
+}
+
+export const downloadExtra = (id: string, file: ExtraFile) => download(`${extraPath(id, file)}&download=true`, file.name);
+
+/** All files of a group as a ZIP file. */
+export const downloadGroup = (id: string, kind: string, group: string, name: string) =>
+  download(`/api/games/${id}/extras/archive?kind=${kind}&group=${encodeURIComponent(group)}`, `${name}.zip`);

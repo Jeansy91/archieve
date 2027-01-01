@@ -42,7 +42,7 @@ public partial class GamePackages(GamesFolder folder)
     }
 
     /// <summary>Soundtracks, manuals and the like, which are not needed to play.</summary>
-    public static bool IsExtra(string name) => name[0] is '.' or '_' || Extra().IsMatch(name);
+    public static bool IsExtra(string name) => name[0] is '.' or '_' || GameExtras.IsFolder(name) || NoPartOfTheGame().IsMatch(name);
 
     public static bool IsArchive(string name) =>
         Path.GetExtension(name).ToLowerInvariant() is ".7z" or ".zip";
@@ -172,7 +172,7 @@ public partial class GamePackages(GamesFolder folder)
     private static partial Regex VersionFolder();
 
     [GeneratedRegex(@"^(?:installer|crack)$| - (?:soundtrack|ost|handbuch|manual|artbook|extras?|bonus)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex Extra();
+    private static partial Regex NoPartOfTheGame();
 
     [GeneratedRegex(@"(?<![a-z])(?:setup|install(?:er)?|unins\d*)(?![a-z])| - (?:dlc|patch|update|add-?on)\b", RegexOptions.IgnoreCase)]
     private static partial Regex Setup();

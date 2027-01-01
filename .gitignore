@@ -10,3 +10,4 @@ data/
 .env
 /games/
 /compose.override.yaml
+/web/public/pdf/

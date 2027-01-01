@@ -10,6 +10,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The log no longer lists every request and database command, so that messages are easy to find
 - On phones and other narrow screens the top bar stays in one row, with the links under **Menü**
 - The top bar stays visible while scrolling
+- The library and the search results show covers upright and as a whole
+- The genres stay on one line that scrolls sideways
 - The logo on the pages for setup and sign-in is no longer cut off in large windows
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
 - Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.
@@ -25,6 +27,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating
+- The pictures of the installed games are no longer cut off at their leaning edges
 - Updates can [list files to delete](docs/admin/versions.md#what-an-update-contains), also when a game is installed from several packages
 
 ### Fixed

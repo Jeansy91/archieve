@@ -61,6 +61,12 @@ AddCoverSource<SteamStore>();
 // Steam comes first here, because its texts are in German.
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
+// Wikimedia asks programs to say what they are.
+services.AddHttpClient<Wikipedia>(c =>
+{
+    c.Timeout = TimeSpan.FromSeconds(30);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("Archieve/1.0 (self-hosted game library)");
+}).RemoveAllLoggers();
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());
 services.AddSingleton<DetailsFetcher>();

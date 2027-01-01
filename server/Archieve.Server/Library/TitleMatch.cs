@@ -12,7 +12,7 @@ public static partial class TitleMatch
 
     /// <summary>
     /// Searches also return games that are only loosely similar. No cover is better than a wrong one,
-    /// so one title has to contain the other.
+    /// so one title has to contain the other. Their numbers must agree: "Doom" is not "Doom 3".
     /// </summary>
     public static T? Best<T>(string title, IReadOnlyCollection<T> results, Func<T, string> nameOf) where T : class
     {
@@ -21,9 +21,18 @@ public static partial class TitleMatch
             return null;
         var named = results.Select(r => (Result: r, Name: Words(nameOf(r)))).Where(r => r.Name.Length > 0).ToList();
         return named.FirstOrDefault(r => r.Name == wanted).Result
-            ?? named.Where(r => r.Name.Contains(wanted)).OrderBy(r => r.Name.Length).FirstOrDefault().Result
-            ?? named.Where(r => wanted.Contains(r.Name)).OrderByDescending(r => r.Name.Length).FirstOrDefault().Result;
+            ?? named.Where(r => r.Name.Contains(wanted) && Numbers(r.Name) == Numbers(wanted))
+                .OrderBy(r => r.Name.Length).FirstOrDefault().Result
+            ?? named.Where(r => wanted.Contains(r.Name) && Numbers(r.Name) == Numbers(wanted))
+                .OrderByDescending(r => r.Name.Length).FirstOrDefault().Result;
     }
+
+    // A lone "I" is more often a word than a number.
+    private static readonly string[] Roman =
+        ["ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx"];
+
+    private static string Numbers(string words) =>
+        string.Join(' ', words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => w.All(char.IsDigit)));
 
     /// <summary>" the witcher 3 ": plain words between spaces, so that only whole words match.</summary>
     private static string Words(string text)
@@ -39,7 +48,9 @@ public static partial class TitleMatch
         }
         if (plain[^1] != ' ')
             plain.Append(' ');
-        return plain.Length == 1 ? "" : plain.ToString();
+        var words = plain.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(w => Array.IndexOf(Roman, w) is var i and >= 0 ? $"{i + 2}" : w).ToList();
+        return words.Count == 0 ? "" : $" {string.Join(' ', words)} ";
     }
 
     [GeneratedRegex(@"\([^)]*\)|\[[^\]]*\]")]

@@ -41,6 +41,15 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DescriptionBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DescriptionSources")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("DetailsCheckedAt")
                         .HasColumnType("TEXT");
 
@@ -75,6 +84,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("OwnDescription")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("OwnDescriptionEn")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PictureCount")
                         .HasColumnType("INTEGER");
 
@@ -93,11 +105,17 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("StartFileWindows")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("TextsCheckedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.PrimitiveCollection<string>("VersionOrder")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("WriterCheckedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("Year")
@@ -172,6 +190,12 @@ namespace Archieve.Server.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("DescriptionLanguage")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("de");
 
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("INTEGER");

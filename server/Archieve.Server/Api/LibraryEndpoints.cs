@@ -19,14 +19,21 @@ public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? Cove
 
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
 /// <param name="Logo">Address of the lettering with a transparent background, or null.</param>
-/// <param name="Description">Markdown.</param>
-/// <param name="HasOwnDescription">An admin wrote the description.</param>
+/// <param name="Description">Markdown in the user's language, or in the other one if that is missing.</param>
+/// <param name="HasOwnDescription">An admin wrote this description.</param>
 /// <param name="IsGog">Its files come from GOG.</param>
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
+/// <param name="DescriptionLanguage">The language of <paramref name="Description"/>.</param>
+/// <param name="DescriptionBy">Who wrote the found texts, or null for the cleaned texts of a store.</param>
 public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
     bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, string? Logo,
-    bool IsGog, bool DetailsPending, StartFiles StartFiles);
+    bool IsGog, bool DetailsPending, StartFiles StartFiles, string DescriptionLanguage, string? DescriptionBy,
+    string? DescriptionSources, Descriptions Descriptions);
+
+public record Descriptions(DescriptionText De, DescriptionText En);
+
+public record DescriptionText(string? Text, bool IsOwn);
 
 /// <summary>Which file starts the game on each system, relative with "/", or null.</summary>
 public record StartFiles(string? Windows, string? Linux, string? Mac);
@@ -38,7 +45,8 @@ public record StartFileChange(string? Path);
 public record EditionChange(string? Edition);
 
 /// <param name="Description">Markdown. Empty or null brings back the one that was found online.</param>
-public record DescriptionChange(string? Description);
+/// <param name="Language">"de" or "en". Null means "de".</param>
+public record DescriptionChange(string? Description, string? Language = null);
 
 /// <summary>The games: everyone signed in may see them, admins may scan the folder and edit games.</summary>
 public static class LibraryEndpoints
@@ -74,18 +82,25 @@ public static class LibraryEndpoints
             principal.IsInRole(SessionAuth.AdminPolicy) ? fetcher.Problem : null);
     }
 
-    private static async Task<IResult> GetGame(Guid id, ArchieveDb db) =>
+    private static async Task<IResult> GetGame(Guid id, ClaimsPrincipal principal, ArchieveDb db) =>
         await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is { } game
-            ? Results.Ok(PageOf(game))
+            ? Results.Ok(PageOf(game, await LanguageAsync(principal, db)))
             : Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
 
-    private static async Task<IResult> LoadDetails(Guid id, ArchieveDb db, DetailsFetcher fetcher)
+    private static async Task<string> LanguageAsync(ClaimsPrincipal principal, ArchieveDb db)
     {
-        await fetcher.FetchAsync(id);
-        return await GetGame(id, db);
+        var id = SessionAuth.UserId(principal);
+        return await db.Users.Where(u => u.Id == id).Select(u => u.DescriptionLanguage).SingleAsync();
     }
 
-    private static async Task<IResult> ChangeEdition(Guid id, EditionChange body, ArchieveDb db, GameMedia media)
+    private static async Task<IResult> LoadDetails(Guid id, ClaimsPrincipal principal, ArchieveDb db, DetailsFetcher fetcher)
+    {
+        await fetcher.FetchAsync(id);
+        return await GetGame(id, principal, db);
+    }
+
+    private static async Task<IResult> ChangeEdition(
+        Guid id, EditionChange body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media)
     {
         const int max = 60;
         var edition = body.Edition?.Trim();
@@ -93,22 +108,38 @@ public static class LibraryEndpoints
             return Problems.Invalid($"Die Edition darf höchstens {max} Zeichen lang sein.");
 
         var value = string.IsNullOrEmpty(edition) ? null : edition;
-        return await ChangeAsync(id, db, media, g => g.Edition = value);
+        return await ChangeAsync(id, principal, db, media, g => g.Edition = value);
     }
 
-    private static async Task<IResult> ChangeDescription(Guid id, DescriptionChange body, ArchieveDb db, GameMedia media)
+    private static async Task<IResult> ChangeDescription(
+        Guid id, DescriptionChange body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media)
     {
         const int max = 20_000;
         var text = body.Description?.ReplaceLineEndings("\n").Trim();
         if (text?.Length > max)
             return Problems.Invalid("Die Beschreibung darf höchstens 20.000 Zeichen lang sein.");
 
+        var language = body.Language ?? "de";
+        if (!AccountEndpoints.Languages.Contains(language))
+            return Problems.Invalid("Als Sprache der Beschreibung gibt es Deutsch (de) und Englisch (en).");
+
         var value = string.IsNullOrEmpty(text) ? null : text;
-        // Saving the found text unchanged does not make it an own one.
-        return await ChangeAsync(id, db, media, g => g.OwnDescription = g.Description == value ? null : value);
+        return await ChangeAsync(id, principal, db, media, g =>
+        {
+            var (found, own, other) = language == "de"
+                ? (g.Description, g.OwnDescription, g.OwnDescriptionEn ?? g.DescriptionEn)
+                : (g.DescriptionEn, g.OwnDescriptionEn, g.OwnDescription ?? g.Description);
+            // Saving the shown text unchanged does not make it an own one, also if it is shown for a missing language.
+            var result = value == found || found is null && own is null && value == other ? null : value;
+            if (language == "de")
+                g.OwnDescription = result;
+            else
+                g.OwnDescriptionEn = result;
+        });
     }
 
-    private static async Task<IResult> ChangeStartFile(Guid id, string system, StartFileChange body, ArchieveDb db, GameMedia media)
+    private static async Task<IResult> ChangeStartFile(
+        Guid id, string system, StartFileChange body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media)
     {
         Action<Game, string?>? set = system switch
         {
@@ -123,10 +154,11 @@ public static class LibraryEndpoints
             return Problems.Invalid("Gib den Pfad der Startdatei relativ zum Spiel an, zum Beispiel Bin/Game.exe. "
                 + "Nicht erlaubt sind Doppelpunkte, Angaben wie \"..\" und mehr als 1000 Zeichen.");
 
-        return await ChangeAsync(id, db, media, g => set(g, path));
+        return await ChangeAsync(id, principal, db, media, g => set(g, path));
     }
 
-    private static async Task<IResult> ChangeAsync(Guid id, ArchieveDb db, GameMedia media, Action<Game> change)
+    private static async Task<IResult> ChangeAsync(
+        Guid id, ClaimsPrincipal principal, ArchieveDb db, GameMedia media, Action<Game> change)
     {
         if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
             return Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
@@ -137,17 +169,28 @@ public static class LibraryEndpoints
             return Task.CompletedTask;
         });
         await db.SaveChangesAsync();
-        return Results.Ok(PageOf(game));
+        return Results.Ok(PageOf(game, await LanguageAsync(principal, db)));
     }
 
-    private static GamePage PageOf(Game g) => new(
-        g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.OwnDescription ?? g.Description,
-        g.OwnDescription is not null, g.Genre, g.Developer, g.Year,
-        [.. PictureAddresses(g)],
-        g.LogoSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Logo}?v={Version(g.LogoSource)}",
-        g.IsGog,
-        g.DetailsCheckedAt is null,
-        new StartFiles(g.StartFileWindows, g.StartFileLinux, g.StartFileMac));
+    private static GamePage PageOf(Game g, string language)
+    {
+        var descriptions = new Descriptions(
+            new DescriptionText(g.OwnDescription ?? g.Description, g.OwnDescription is not null),
+            new DescriptionText(g.OwnDescriptionEn ?? g.DescriptionEn, g.OwnDescriptionEn is not null));
+        var (wanted, other, otherLanguage) = language == "en"
+            ? (descriptions.En, descriptions.De, "de")
+            : (descriptions.De, descriptions.En, "en");
+        var (shown, shownLanguage) = wanted.Text is null && other.Text is not null ? (other, otherLanguage) : (wanted, language);
+        return new GamePage(
+            g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), shown.Text,
+            shown.IsOwn, g.Genre, g.Developer, g.Year,
+            [.. PictureAddresses(g)],
+            g.LogoSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Logo}?v={Version(g.LogoSource)}",
+            g.IsGog,
+            g.DetailsCheckedAt is null,
+            new StartFiles(g.StartFileWindows, g.StartFileLinux, g.StartFileMac),
+            shownLanguage, g.DescriptionBy, g.DescriptionSources, descriptions);
+    }
 
     private static IEnumerable<string> PictureAddresses(Game g) =>
         Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.PicturesSource!)}")

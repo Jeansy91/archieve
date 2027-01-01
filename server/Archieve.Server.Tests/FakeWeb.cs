@@ -3,7 +3,10 @@ using System.Text;
 
 namespace Archieve.Server.Tests;
 
-/// <summary>Stands in for the internet: known addresses without their query, everything else is not found.</summary>
+/// <summary>
+/// Stands in for the internet: known addresses, everything else is not found. An address may name parts of the
+/// query, "host/path?name=value&amp;other=value". The most specific one that fits answers.
+/// </summary>
 public sealed class FakeWeb : HttpMessageHandler
 {
     public const string Key = "schluessel";
@@ -13,6 +16,7 @@ public sealed class FakeWeb : HttpMessageHandler
 
     public Dictionary<string, HttpStatusCode> Failures { get; } = [];
     public int Requests { get; private set; }
+    public List<(Uri Address, string Agent)> Log { get; } = [];
 
     /// <summary>JSON text, or "bild" for a picture.</summary>
     public string this[string address] { set => _pages[address] = value; }
@@ -21,6 +25,8 @@ public sealed class FakeWeb : HttpMessageHandler
     {
         Requests++;
         var uri = request.RequestUri!;
+        lock (Log)
+            Log.Add((uri, request.Headers.UserAgent.ToString()));
 
         // The key belongs to SteamGridDB's API and to nobody else.
         var key = request.Headers.Authorization?.Parameter;
@@ -28,13 +34,22 @@ public sealed class FakeWeb : HttpMessageHandler
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
         if (Failures.TryGetValue(uri.Host, out var failure))
             return Task.FromResult(new HttpResponseMessage(failure));
-        if (!_pages.TryGetValue(uri.Host + uri.AbsolutePath, out var page))
+        if (PageFor(uri) is not { } page)
             return Task.FromResult(uri.AbsolutePath.EndsWith(".jpg") || uri.AbsolutePath.EndsWith(".png") || uri.Host == "www.steamgriddb.com"
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : Json("{}"));
         return Task.FromResult(page == "bild"
             ? new HttpResponseMessage { Content = new ByteArrayContent(Picture) }
             : Json(page));
+    }
+
+    private string? PageFor(Uri uri)
+    {
+        var query = uri.Query.TrimStart('?').Split('&').Select(Uri.UnescapeDataString).ToHashSet();
+        return _pages.Select(p => (Address: p.Key.Split('?', 2), Page: p.Value))
+            .Where(p => p.Address[0] == uri.Host + uri.AbsolutePath && (p.Address.Length == 1 || p.Address[1].Split('&').All(query.Contains)))
+            .OrderByDescending(p => p.Address.Length == 1 ? 0 : p.Address[1].Length)
+            .Select(p => p.Page).FirstOrDefault();
     }
 
     private static HttpResponseMessage Json(string text) =>

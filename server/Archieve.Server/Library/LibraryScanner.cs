@@ -143,6 +143,8 @@ public partial class LibraryScanner(
             // Scanning by hand is also the way to look again for what was not found before.
             if (game.DetailsSource is null)
                 game.DetailsCheckedAt = null;
+            if (game.DetailsSource is null && game.DescriptionSources is null)
+                (game.TextsCheckedAt, game.WriterCheckedAt) = (null, null);
             if (game.CoverSource is null)
                 game.CoverCheckedAt = null;
             if (game.BannerSource is null || game.LogoSource is null)

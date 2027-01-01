@@ -80,7 +80,7 @@ Gothic II [Gold Edition] (2003)/
 Der Ordner hat Vorrang vor der Datenbank. Du kannst also alles von Hand ändern und danach die Ordner neu einlesen:
 
 - **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Vorhandene Bilder überschreibt Archieve nie. In `Screenshots` zählen die ersten zwölf Bilder nach Name.
-- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description`, in Markdown) und deiner Reihenfolge der Versionen. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
+- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description` auf Deutsch, `description_en` auf Englisch, beide in Markdown) und deiner Reihenfolge der Versionen. Änderst du eine Beschreibung darin, gilt sie als deine eigene und wird nie überschrieben. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
 
 Bei einem Spiel, das nur aus einer ZIP- oder 7z-Datei besteht, liegt alles daneben: `Portal.nfo`, `Portal.jpg`, `Portal-banner.jpg`, `Portal-logo.png`, `Portal-screenshot-01.jpg`.
 
@@ -123,11 +123,15 @@ SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüs
 ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
 ```
 
-Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten.
+Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten, auch an Wikidata und Wikipedia.
 
 ### Beschreibung und Bilder
 
-Archieve sucht Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Das läuft langsam im Hintergrund, etwa zwölf Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
+Archieve sucht Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Beschreibungen sammelt es auf Deutsch und Englisch aus allen Quellen: Steam, GOG und Wikipedia (gefunden über Wikidata). Gezeigt wird der aufgeräumte Text der ersten Quelle in dieser Reihenfolge. Das läuft langsam im Hintergrund, etwa zehn Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
+
+Später soll eine KI aus diesen Texten einheitliche Beschreibungen schreiben. Dafür ist noch kein Anbieter eingebaut.
+
+Jedes Konto hat eine Sprache für Beschreibungen, Deutsch oder Englisch. Fehlt ein Text in dieser Sprache, zeigt Archieve den anderen. Die Auswahl gibt es bisher nur in der API (`PUT /api/account/description-language`).
 
 Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Markdown. Die gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Bilder in Markdown zeigt Archieve als Link.
 

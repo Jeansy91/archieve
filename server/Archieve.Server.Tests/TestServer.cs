@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Archieve.Server.Api;
+using Archieve.Server.Library;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -10,7 +11,8 @@ namespace Archieve.Server.Tests;
 
 /// <summary>The real server with its own empty database and a clock the test can move.</summary>
 /// <param name="web">Answers in place of the cover websites. Tests never reach the real ones.</param>
-public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null) : WebApplicationFactory<Program>
+public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null, IDescriptionWriter? writer = null)
+    : WebApplicationFactory<Program>
 {
     public const string Password = "ein gutes Passwort";
 
@@ -34,6 +36,8 @@ public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<TimeProvider>(Clock);
+            if (writer is not null)
+                s.AddSingleton(writer);
             s.ConfigureHttpClientDefaults(c => c.ConfigurePrimaryHttpMessageHandler(() => _web));
         });
     }

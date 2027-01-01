@@ -3,8 +3,9 @@ import { onActivated, onBeforeUnmount, onUpdated, ref, watch, type Ref } from "v
 /**
  * A row that scrolls sideways: whether there is more before or after what is visible, and turning by a page.
  * `beside` is whatever shares the line of the row only while it overflows, such as the arrows.
+ * `measured` is called whenever the row was looked at again.
  */
-export function useSideways(scroller: Ref<HTMLElement | null>, beside?: Ref<HTMLElement | null>) {
+export function useSideways(scroller: Ref<HTMLElement | null>, beside?: Ref<HTMLElement | null>, measured?: () => void) {
   const before = ref(false);
   const after = ref(false);
   const overflow = ref(false);
@@ -17,6 +18,7 @@ export function useSideways(scroller: Ref<HTMLElement | null>, beside?: Ref<HTML
     after.value = scrollLeft + clientWidth < scrollWidth - 1;
     // The question is whether the row would fit without its neighbour. Otherwise the arrows could call for themselves.
     overflow.value = scrollWidth - clientWidth > (beside?.value?.offsetWidth || 1);
+    measured?.();
   }
   const observer = new ResizeObserver(update);
   watch(

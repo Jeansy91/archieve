@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from "vue-router";
 import { inClient } from "./lib/client";
-import { loadSession, session } from "./lib/session";
+import { loadSession, manages, session } from "./lib/session";
+import AiView from "./views/AiView.vue";
 import AccountView from "./views/AccountView.vue";
 import ConnectView from "./views/ConnectView.vue";
 import CredentialsView from "./views/CredentialsView.vue";
@@ -26,6 +27,7 @@ export const router = createRouter({
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/konto", name: "account", component: AccountView },
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
+    { path: "/ki", name: "ai", component: AiView, meta: { admin: true } },
     { path: "/einrichten", name: "setup", component: CredentialsView, props: { mode: "setup" }, meta: { open: true } },
     { path: "/anmelden", name: "login", component: CredentialsView, props: { mode: "login" }, meta: { open: true } },
     { path: "/einladung", name: "register", component: CredentialsView, props: { mode: "register" }, meta: { open: true } },
@@ -40,6 +42,6 @@ router.beforeEach(async (to) => {
   if (to.name === "connect") return { name: "library" };
   if (session.setupRequired) return to.name === "setup" || { name: "setup" };
   if (!session.user) return (to.meta.open && to.name !== "setup") || { name: "login" };
-  if (to.meta.open || (to.meta.admin && !session.user.isAdmin)) return { name: "library" };
+  if (to.meta.open || (to.meta.admin && !manages.value)) return { name: "library" };
   return true;
 });

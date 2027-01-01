@@ -2,13 +2,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod connection;
+mod games;
+mod programs;
+mod unpack;
+
+use std::sync::Arc;
 
 use connection::{Answer, Connection};
+use games::{Games, Overview};
 use tauri::{
-    AppHandle, Manager, State, UriSchemeContext, UriSchemeResponder, Wry,
+    AppHandle, Emitter, Manager, State, UriSchemeContext, UriSchemeResponder, Wry,
     http::{Request, Response, StatusCode, header},
     ipc,
 };
+use tauri_plugin_dialog::DialogExt;
 
 /// The address of the server, or null if none was chosen yet.
 #[tauri::command]
@@ -65,6 +72,95 @@ async fn download(
     Ok(file.display().to_string())
 }
 
+/// What is installed on this computer, and what is on its way.
+#[tauri::command]
+fn games(games: State<'_, Arc<Games>>) -> Overview {
+    games.overview()
+}
+
+/// Runs what touches many files away from the window's thread.
+async fn background<T: Send + 'static>(
+    games: &Arc<Games>,
+    work: impl FnOnce(Arc<Games>) -> T + Send + 'static,
+) -> Result<T, String> {
+    let games = games.clone();
+    tauri::async_runtime::spawn_blocking(move || work(games))
+        .await
+        .map_err(|_| "Das hat nicht geklappt. Bitte versuche es noch einmal.".into())
+}
+
+/// Lets the user choose where new games go. Returns false if they changed their mind.
+#[tauri::command]
+async fn choose_games_folder(app: AppHandle, games: State<'_, Arc<Games>>) -> Result<bool, String> {
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title("Ordner für deine Spiele wählen");
+    if let Some(folder) = games.folder() {
+        dialog = dialog.set_directory(folder);
+    }
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    dialog.pick_folder(move |folder| {
+        let _ = sender.send(folder);
+    });
+    let Some(folder) = receiver.await.ok().flatten() else {
+        return Ok(false);
+    };
+    let folder = folder
+        .into_path()
+        .map_err(|_| "Dieser Ordner lässt sich nicht verwenden.")?;
+    background(&games, move |games| games.set_folder(folder)).await??;
+    let _ = app.emit("games", ());
+    Ok(true)
+}
+
+/// Returns at once. How it goes is part of `games`.
+#[tauri::command]
+fn install(
+    id: String,
+    title: String,
+    version: Option<String>,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    games.prepare(&id, &title, version)?;
+    let _ = app.emit("games", ());
+    tauri::async_runtime::spawn(async move {
+        let games = app.state::<Arc<Games>>();
+        games.install(&app.state::<Connection>(), &id).await;
+    });
+    Ok(())
+}
+
+#[tauri::command]
+async fn cancel_install(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+    background(&games, move |games| games.cancel(&id)).await
+}
+
+#[tauri::command]
+async fn uninstall(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+    games.uninstall(&id).await
+}
+
+#[tauri::command]
+async fn programs_of(id: String, games: State<'_, Arc<Games>>) -> Result<Vec<String>, String> {
+    background(&games, move |games| games.programs(&id)).await?
+}
+
+#[tauri::command]
+async fn choose_program(
+    id: String,
+    program: String,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.choose_program(&id, &program)).await?
+}
+
+#[tauri::command]
+async fn start(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+    background(&games, move |games| games.start(&id)).await?
+}
+
 /// Pictures, music and videos: "archieve://localhost/api/games/…/cover" is fetched from the server, with the user's session.
 fn media(
     context: UriSchemeContext<'_, Wry>,
@@ -78,6 +174,19 @@ fn media(
             .headers()
             .get(header::RANGE)
             .and_then(|v| v.to_str().ok());
+        // Pictures of installed games are on this computer, so they also show without the server.
+        if let Some(id) = request.uri().path().strip_prefix("/installed/") {
+            let response = match app.state::<Arc<Games>>().picture(id) {
+                Some((kind, bytes)) => Response::builder()
+                    .header(header::CONTENT_TYPE, kind)
+                    .body(bytes),
+                None => Response::builder()
+                    .status(StatusCode::NOT_FOUND)
+                    .body(Vec::new()),
+            };
+            responder.respond(response.expect("the headers are valid"));
+            return;
+        }
         let response = match app.state::<Connection>().media(path, range).await {
             Some(media) => {
                 let mut response = Response::builder()
@@ -106,13 +215,31 @@ fn main() {
     tauri::Builder::default()
         // Opens links to other websites in the browser.
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("archieve", media)
         .invoke_handler(tauri::generate_handler![
-            server, connect, disconnect, request, part, download
+            server,
+            connect,
+            disconnect,
+            request,
+            part,
+            download,
+            games,
+            choose_games_folder,
+            install,
+            cancel_install,
+            uninstall,
+            programs_of,
+            choose_program,
+            start
         ])
         .setup(|app| {
             let folder = app.path().app_local_data_dir()?;
             app.manage(Connection::load(folder.join("connection.json")));
+            let window = app.handle().clone();
+            app.manage(Arc::new(Games::load(&folder, move || {
+                let _ = window.emit("games", ());
+            })));
             Ok(())
         })
         .run(tauri::generate_context!())

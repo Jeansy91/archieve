@@ -9,11 +9,14 @@ use std::{
 };
 
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, header, redirect};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use url::Url;
 
+use crate::unpack::is_device;
+
 const COOKIE: &str = "archieve_session";
-const NOT_SAVED: &str = "Die Einstellungen lassen sich nicht speichern.";
+pub const UNREACHABLE: &str = "Der Server ist nicht erreichbar.";
+pub const NOT_SAVED: &str = "Die Einstellungen lassen sich nicht speichern.";
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Saved {
@@ -200,6 +203,42 @@ impl Connection {
         Ok(target)
     }
 
+    /// Reads an answer of the API. The text of an error is meant for the user.
+    pub async fn read<T: DeserializeOwned>(&self, path: &str) -> Result<T, String> {
+        let answer = self.request("GET", path, None).await.ok_or(UNREACHABLE)?;
+        if answer.status != 200 {
+            return Err(problem(answer.status, &answer.text));
+        }
+        serde_json::from_str(&answer.text).map_err(|_| UNREACHABLE.into())
+    }
+
+    /// Asks for a file from `begin` on. If it is no longer the given version, it comes from the start.
+    /// Fails with None if the server cannot be reached, and otherwise with a text for the user.
+    pub async fn file(
+        &self,
+        path: &str,
+        begin: u64,
+        version: &str,
+    ) -> Result<Response, Option<String>> {
+        let mut request = self.prepare(Method::GET, path).ok_or(None)?;
+        if begin > 0 {
+            request = request
+                .header(header::RANGE, format!("bytes={begin}-"))
+                .header(header::IF_RANGE, format!("\"{version}\""));
+        }
+        let response = request.send().await.map_err(|_| None)?;
+        let status = response.status();
+        if status.is_success() {
+            return Ok(response);
+        }
+        // The server, or what stands in front of it, may be back soon.
+        if status.is_server_error() {
+            return Err(None);
+        }
+        let text = response.text().await.unwrap_or_default();
+        Err(Some(problem(status.as_u16(), &text)))
+    }
+
     fn prepare(&self, method: Method, path: &str) -> Option<RequestBuilder> {
         let saved = self.current();
         let request = self.client.request(method, api(&saved.server?, path)?);
@@ -240,23 +279,36 @@ impl Connection {
 
     fn save(&self, next: Saved) -> Result<(), String> {
         *self.saved.lock().unwrap() = next.clone();
-        self.write(&next).map_err(|_| NOT_SAVED.into())
+        write_json(&self.file, &next).map_err(|_| NOT_SAVED.into())
     }
+}
 
-    fn write(&self, saved: &Saved) -> io::Result<()> {
-        if let Some(folder) = self.file.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        // Written next to it first, so that a crash never leaves half a file.
-        let draft = self.file.with_extension("tmp");
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        // On Windows, the folder already belongs to the user alone.
-        #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-        serde_json::to_writer(options.open(&draft)?, saved)?;
-        fs::rename(draft, &self.file)
+/// The user alone can read the file.
+pub fn write_json(file: &Path, content: &impl Serialize) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
     }
+    // Written next to it first, so that a crash never leaves half a file.
+    let draft = file.with_extension("tmp");
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    // On Windows, the folder already belongs to the user alone.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    serde_json::to_writer(options.open(&draft)?, content)?;
+    fs::rename(draft, file)
+}
+
+/// The server explains what went wrong, unless it does not know itself.
+fn problem(status: u16, text: &str) -> String {
+    if status == 401 {
+        return "Melde dich erst wieder an.".into();
+    }
+    serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .filter(|_| status < 500)
+        .and_then(|p| Some(p["detail"].as_str()?.to_owned()))
+        .unwrap_or_else(|| "Das hat nicht geklappt. Bitte versuche es noch einmal.".into())
 }
 
 fn client(redirects: redirect::Policy) -> Client {
@@ -288,18 +340,8 @@ fn not_written(error: io::Error) -> String {
 
 /// Creates "name.pdf", or "name (2).pdf" if there is one already.
 fn free_file(folder: &Path, name: &str) -> io::Result<(PathBuf, fs::File)> {
-    // The name comes from the server, whose system may allow more than this one.
-    let name: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
-    let name = name.trim_matches(['.', ' ']);
+    let name = file_name(name);
+    let name = name.as_str();
     let (stem, ending) = match name.rsplit_once('.') {
         Some((stem, ending)) => (stem, format!(".{ending}")),
         None if name.is_empty() => ("Download", String::new()),
@@ -318,6 +360,25 @@ fn free_file(folder: &Path, name: &str) -> io::Result<(PathBuf, fs::File)> {
             Err(e) => return Err(e),
         }
     }
+}
+
+/// A name that every system allows. It comes from the server, whose system may allow more than this one.
+pub fn file_name(name: &str) -> String {
+    let name: String = name
+        .chars()
+        .map(|c| {
+            if c.is_control() || r#"<>:"/\|?*"#.contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let mut name = name.trim_matches(['.', ' ']).to_owned();
+    if is_device(&name) {
+        name.insert(name.find('.').unwrap_or(name.len()), '_');
+    }
+    name
 }
 
 fn content_type(response: &Response) -> String {
@@ -360,7 +421,7 @@ fn api(server: &Url, path: &str) -> Option<Url> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::{
         Arc,
@@ -382,7 +443,9 @@ mod tests {
     }
 
     /// A server that gives each request to `answer` and sends back what it returns.
-    async fn serve(answer: impl Fn(&str) -> String + Send + Sync + 'static) -> String {
+    pub async fn serve<T: Into<Vec<u8>>>(
+        answer: impl Fn(&str) -> T + Send + Sync + 'static,
+    ) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let answer = Arc::new(answer);
@@ -392,8 +455,8 @@ mod tests {
                 tokio::spawn(async move {
                     let mut buffer = vec![0; 4096];
                     let length = stream.read(&mut buffer).await.unwrap_or(0);
-                    let text = answer(&String::from_utf8_lossy(&buffer[..length]));
-                    let _ = stream.write_all(text.as_bytes()).await;
+                    let bytes = answer(&String::from_utf8_lossy(&buffer[..length])).into();
+                    let _ = stream.write_all(&bytes).await;
                 });
             }
         });
@@ -447,6 +510,21 @@ mod tests {
             "/konto",
         ] {
             assert_eq!(api(&server, wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn file_names_work_everywhere() {
+        for (name, expected) in [
+            ("CON", "CON_"),
+            ("nul.txt", "nul_.txt"),
+            (" com1. ", "com1_"),
+            ("Lpt3.tar.gz", "Lpt3_.tar.gz"),
+            ("Spiel. . ", "Spiel"),
+            ("...", ""),
+            ("Konsole", "Konsole"),
+        ] {
+            assert_eq!(file_name(name), expected, "{name:?}");
         }
     }
 

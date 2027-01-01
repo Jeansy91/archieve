@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Xunit;
 
 namespace Archieve.Server.Tests;
 
@@ -72,6 +73,19 @@ public sealed class TestServer(
         var response = await client.PostAsJsonAsync("/api/register", new RegisterRequest(invite.Token, name, Password));
         response.EnsureSuccessStatusCode();
         return (client, (await response.Content.ReadFromJsonAsync<UserInfo>())!);
+    }
+
+    /// <summary>A scan returns while covers and "game.nfo" files are still being written into the game folders.</summary>
+    public static async Task<LibraryInfo> WaitForBackgroundAsync(HttpClient client)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        while (true)
+        {
+            var library = (await client.GetFromJsonAsync<LibraryInfo>("/api/library", ct))!;
+            if (!library.CoversLoading)
+                return library;
+            await Task.Delay(20, ct);
+        }
     }
 
     public override async ValueTask DisposeAsync()

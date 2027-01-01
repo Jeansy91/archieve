@@ -37,13 +37,7 @@ public class MediaTests
     private static async Task<LibraryInfo> ScanAsync(HttpClient admin)
     {
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
-        while (true)
-        {
-            var library = (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!;
-            if (!library.CoversLoading)
-                return library;
-            await Task.Delay(20, Ct);
-        }
+        return await TestServer.WaitForBackgroundAsync(admin);
     }
 
     private static async Task<GamePage> PageAsync(HttpClient client, Guid id) =>

@@ -6,7 +6,7 @@ import SearchResults from "../SearchResults.vue";
 import { useAction } from "../lib/action";
 import { api, type Game, type Library } from "../lib/api";
 import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, sharedTitles, tileRows } from "../lib/games";
-import { session } from "../lib/session";
+import { manages } from "../lib/session";
 
 const { busy, error, run } = useAction();
 const library = ref<Library | null>(null);
@@ -84,7 +84,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
         <h1>Alle Spiele</h1>
         <small role="status">{{ searching || genre ? `${found.length} von ${games.length}` : countGames(games.length) }}</small>
         <input v-model="query" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" />
-        <button v-if="session.user?.isAdmin && !searching" type="button" class="quiet" :disabled="busy" @click="scan">
+        <button v-if="manages && !searching" type="button" class="quiet" :disabled="busy" @click="scan">
           {{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}
         </button>
       </form>
@@ -133,7 +133,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
           <div class="fold">
             <div>
               <h2>Hier ist noch nichts</h2>
-              <template v-if="session.user?.isAdmin">
+              <template v-if="manages">
                 <p>Lege jedes Spiel als eigenen Unterordner oder als ZIP- oder 7z-Datei in deinen Spieleordner und lies ihn dann ein.</p>
                 <p v-if="error" class="error" role="alert">{{ error }}</p>
                 <p v-if="message" role="status">{{ message }}</p>

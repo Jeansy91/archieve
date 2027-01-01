@@ -17,13 +17,19 @@ Du bekommst den Client, der zur Version deines Servers gehört. Hat der Server k
 
 Über deinen Namen oben meldest du dich ab oder änderst [dein Konto](account.md) im Browser.
 
+## Starten, schließen und beenden
+
+- Unter **Einstellungen** oben im Client steht der Schalter **Mit Windows starten**. Archieve startet dann ohne Fenster und wartet neben der Uhr.
+- Wenn du das Fenster schließt, wird Archieve nicht beendet. Es bleibt neben der Uhr, und Installationen laufen weiter. Ein Klick auf das Symbol öffnet es wieder.
+- Zum Beenden klickst du mit der rechten Maustaste auf das Symbol und wählst **Beenden**. Unter Windows 11 steckt das Symbol manchmal hinter dem kleinen Pfeil neben der Uhr.
+
 ## Neue Versionen des Clients
 
 Der Client hält sich selbst aktuell. Er fragt deinen Server regelmäßig, ob der einen neueren Client hat, lädt ihn im Hintergrund und spielt ihn ein, wenn es niemanden stört:
 
-- wenn du Archieve schließt,
+- wenn du Archieve beendest,
 - beim nächsten Start, falls es vorher nicht ging,
-- während Archieve [neben der Uhr wartet](install-from-web.md#einen-pc-verbinden) und weder ein Spiel noch Musik läuft und nichts installiert wird.
+- während Archieve [neben der Uhr wartet](#starten-schließen-und-beenden) und weder ein Spiel noch Musik läuft und nichts installiert wird.
 
 Solange das Fenster offen ist, startet nichts von selbst neu. Unter **Einstellungen** oben im Client steht die Version, und **Jetzt neu starten** spielt eine neue sofort ein. Deine Spiele und Einstellungen bleiben.
 
@@ -60,7 +66,7 @@ Auch **Ordner verwalten** in diesem Fenster führt dorthin.
 
 ## Unterbrochene Downloads
 
-Bricht die Verbindung ab oder schließt du den Client, klicke auf **Fortsetzen**. Es geht nahe der Stelle weiter, an der es aufgehört hat. **Verwerfen** löscht, was schon da ist.
+Bricht die Verbindung ab oder beendest du den Client, klicke auf **Fortsetzen**. Es geht nahe der Stelle weiter, an der es aufgehört hat. **Verwerfen** löscht, was schon da ist.
 
 ## Spielen
 

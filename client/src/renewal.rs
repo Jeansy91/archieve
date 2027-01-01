@@ -144,7 +144,7 @@ pub struct Status {
 pub enum Occasion {
     /// Before the window shows, `hidden` if Archieve came up with the computer.
     Start { hidden: bool },
-    /// The user closes Archieve.
+    /// The user quits Archieve.
     Exit,
     /// Archieve waits next to the clock.
     Background,

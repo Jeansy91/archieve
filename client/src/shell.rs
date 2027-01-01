@@ -1,4 +1,4 @@
-//! The window, the icon next to the clock and what the system does for installing from the web.
+//! The window, the icon next to the clock and what the app asks of the system.
 
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
@@ -13,11 +13,7 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
-use crate::{
-    games::Games,
-    orders::{Host, Orders},
-    renewal,
-};
+use crate::{games::Games, orders::Host, renewal};
 
 /// The argument of the start together with the computer.
 pub const HIDDEN: &str = "--hidden";
@@ -32,7 +28,13 @@ impl Host for App {
             true => autostart.enable(),
             false => autostart.disable(),
         }
-        .map_err(|_| ())
+        .map_err(|_| ())?;
+        let _ = self.0.emit("autostart", ());
+        Ok(())
+    }
+
+    fn autostart_enabled(&self) -> bool {
+        self.0.autolaunch().is_enabled().unwrap_or(false)
     }
 
     fn notify(&self, title: &str, body: &str) {
@@ -41,8 +43,6 @@ impl Host for App {
     }
 
     fn changed(&self) {
-        let app = self.0.clone();
-        let _ = self.0.run_on_main_thread(move || sync_tray(&app));
         let _ = self.0.emit("remote", ());
     }
 
@@ -79,12 +79,12 @@ pub fn show(app: &AppHandle) {
     }
 }
 
-/// Shows the window at the start, unless Archieve came up together with the computer to wait
-/// for orders. Runs on the main thread.
+/// Puts the icon next to the clock, and shows the window unless Archieve came up together with
+/// the computer. Runs on the main thread.
 pub fn open(app: &AppHandle) {
-    sync_tray(app);
-    let enabled = app.state::<Arc<Orders>>().enabled();
-    let hidden = enabled && std::env::args().any(|a| a == HIDDEN);
+    // Without its library, Linux panics instead of failing.
+    let _ = catch_unwind(AssertUnwindSafe(|| add_tray(app)));
+    let hidden = std::env::args().any(|a| a == HIDDEN);
     if !hidden || app.tray_by_id(TRAY).is_none() {
         show(app);
         return;
@@ -102,32 +102,17 @@ pub fn open(app: &AppHandle) {
     });
 }
 
+/// Closing the window only hides it. Quitting is up to the icon.
 pub fn window_event(window: &Window, event: &WindowEvent) {
     let WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
-    let app = window.app_handle();
     // Never a process that nobody can see or end.
-    if app.state::<Arc<Orders>>().enabled() && app.tray_by_id(TRAY).is_some() && tray_visible() {
+    if window.app_handle().tray_by_id(TRAY).is_some() && tray_visible() {
         api.prevent_close();
         let _ = window.hide();
-    }
-}
-
-/// The icon is there as long as the switch is on. Runs on the main thread.
-fn sync_tray(app: &AppHandle) {
-    let enabled = app.state::<Arc<Orders>>().enabled();
-    match (enabled, app.tray_by_id(TRAY)) {
-        (true, None) => {
-            // Without its library, Linux panics instead of failing.
-            let _ = catch_unwind(AssertUnwindSafe(|| add_tray(app)));
-        }
-        (false, Some(_)) => {
-            app.remove_tray_by_id(TRAY);
-            // The window may be hidden, and nothing else would bring it back.
-            show(app);
-        }
-        _ => {}
+        // So that the page can pause what should not go on unseen.
+        let _ = window.emit("hidden", ());
     }
 }
 

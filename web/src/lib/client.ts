@@ -109,6 +109,10 @@ export const client = {
   remote: () => invoke<Remote>("remote"),
   /** Fails with a text for the user. */
   setRemote: (enabled: boolean) => invoke<void>("set_remote", { enabled }),
+  /** Whether Archieve starts with the computer. The event "autostart" tells when this changes. */
+  autostart: () => invoke<boolean>("autostart"),
+  /** Fails with a text for the user. */
+  setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
   /**
    * Opens a dialog, then adds the chosen folder or puts it in place of `replacing`. Null if the user cancelled, or
    * fails with a text for the user.

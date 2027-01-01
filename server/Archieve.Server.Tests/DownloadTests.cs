@@ -28,7 +28,8 @@ public class DownloadTests
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         await TestServer.WaitForBackgroundAsync(admin);
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
-        var game = Assert.Single((await member.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games);
+        // Not ready, but a member who knows it, for example from having it installed, can still download it.
+        var game = Assert.Single((await TestServer.AllGamesAsync(admin)).Games);
         return (member, $"/api/games/{game.Id}");
     }
 

@@ -47,6 +47,7 @@ public class WishList(
             {
                 Id = g.Id, Title = g.Title, Folder = "", Edition = g.Edition, Year = g.Year,
                 DetailsSource = g.DetailsSource, MatchState = g.MatchState, MatchName = g.MatchName, MoreTexts = g.MoreTexts,
+                StartEntries = g.StartEntries, Offered = g.Offered,
             })
             .ToListAsync(ct);
 
@@ -66,21 +67,28 @@ public class WishList(
         return known && game.Year is not null && wish.Years.Count > 0 && !otherEntry ? Owned.Yes : Owned.Maybe;
     }
 
-    /// <summary>The best game for a wish, without those an admin ruled out.</summary>
+    /// <summary>
+    /// The best game for a wish, without those an admin ruled out. Of several that surely are it, a ready one counts.
+    /// </summary>
     public static (Owned Owned, Game? Game) Find(Candidate wish, IEnumerable<Game> games, ICollection<Guid>? not = null)
     {
-        Game? maybe = null;
+        Game? waiting = null, maybe = null;
         foreach (var game in games.Where(g => not?.Contains(g.Id) != true))
         {
             switch (Compare(wish, game))
             {
-                case Owned.Yes:
+                case Owned.Yes when game.IsReady:
                     return (Owned.Yes, game);
+                case Owned.Yes:
+                    waiting ??= game;
+                    break;
                 case Owned.Maybe:
                     maybe ??= game;
                     break;
             }
         }
+        if (waiting is not null)
+            return (Owned.Yes, waiting);
         return (maybe is null ? Owned.No : Owned.Maybe, maybe);
     }
 
@@ -146,7 +154,9 @@ public class WishList(
 
         var (owned, game) = Find(found?.Entry ?? EntryOf(existing!), games, existing?.NotGames);
         if (owned == Owned.Yes)
-            return Refuse($"„{game!.Title}“ ist schon in der Bibliothek.");
+            return Refuse(game!.IsReady
+                ? $"„{game.Title}“ ist schon in der Bibliothek."
+                : $"„{game.Title}“ liegt schon auf dem Server und wird noch vorbereitet.");
         if (existing is { State: Wish.Declined })
             return Refuse("Dieser Wunsch wurde abgelehnt." + (existing.Reason is null ? "" : $" Begründung: {existing.Reason}"));
         if (existing is { State: Wish.Done })
@@ -195,7 +205,10 @@ public class WishList(
         static Wished Refuse(string message) => new(default, Problems.Conflict(message));
     }
 
-    /// <summary>Ticks off the wishes whose game is surely there, and suggests the doubtful ones to the admins.</summary>
+    /// <summary>
+    /// Ticks off the wishes whose game is surely there and ready, and suggests to the admins the doubtful ones and
+    /// those that still wait to be prepared.
+    /// </summary>
     public async Task CheckAsync(CancellationToken ct)
     {
         await _lock.WaitAsync(ct);
@@ -224,7 +237,7 @@ public class WishList(
         foreach (var wish in wishes.Where(w => w.State is Wish.Open or Wish.Accepted))
         {
             var (owned, game) = Find(EntryOf(wish), known, wish.NotGames);
-            if (owned == Owned.Yes)
+            if (owned == Owned.Yes && game!.IsReady)
             {
                 (wish.State, wish.GameId, wish.Reason, wish.SuggestedGameId) = (Wish.Done, game!.Id, null, null);
                 wish.Users.ForEach(u => u.HasNews = true);
@@ -415,6 +428,10 @@ public class WishList(
         return await LockedAsync(async current =>
             await current.Wishes.AnyAsync(w => w.Id == id) && await pictures.SaveAsync(id, picture));
     }
+
+    /// <summary>The suggested game is surely the wished one, it only is not ready yet.</summary>
+    public static bool IsWaiting(Wish wish, Game suggested) =>
+        !suggested.IsReady && Compare(EntryOf(wish), suggested) == Owned.Yes;
 
     public static IResult NoWish() => Problems.NotFound("Diesen Wunsch gibt es nicht mehr.");
 

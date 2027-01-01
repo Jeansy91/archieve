@@ -71,7 +71,7 @@ public class DescriptionTests
         Directory.CreateDirectory(Path.Combine(server.Games, title));
         var admin = await server.CreateAdminAsync();
         await ScanAsync(admin);
-        return (admin, Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id);
+        return (admin, Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id);
     }
 
     internal static async Task ScanAsync(HttpClient admin)

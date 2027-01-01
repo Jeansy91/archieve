@@ -7,14 +7,15 @@ namespace Archieve.Server.Library;
 /// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
 /// <param name="Media">What lies next to the game itself.</param>
 /// <param name="IsGog">See <see cref="GogCheck"/>.</param>
-public record FoundGame(string Name, long Size, MediaFiles Media, bool IsGog);
+/// <param name="Packages">Null if they cannot be read for the moment.</param>
+public record FoundGame(string Name, long Size, MediaFiles Media, bool IsGog, List<GamePackage>? Packages = null);
 
 public record ScanResult(int Added, int Missing, int Total);
 
 /// <summary>Brings the database in line with the games folders.</summary>
 public partial class LibraryScanner(
-    GamesFolder folder, GameMedia media, CoverFetcher fetcher, SourcePauses pauses, IServiceScopeFactory scopes,
-    TimeProvider time)
+    GamesFolder folder, GameMedia media, GamePackages packages, CoverFetcher fetcher, StartGuessSignal guesses,
+    SourcePauses pauses, IServiceScopeFactory scopes, TimeProvider time, ILogger<LibraryScanner> logger)
 {
     // Folders that a NAS or an operating system puts next to the games.
     private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -32,6 +33,9 @@ public partial class LibraryScanner(
 
     private readonly SemaphoreSlim _lock = new(1, 1);
 
+    /// <summary>When a scan last finished, null if none did since the server started.</summary>
+    public DateTime? LastScan { get; private set; }
+
     /// <summary>Returns null if a scan is already running.</summary>
     /// <exception cref="IOException">A games folder cannot be read. Nothing was changed.</exception>
     /// <exception cref="UnauthorizedAccessException">See above.</exception>
@@ -43,6 +47,8 @@ public partial class LibraryScanner(
         {
             // Measuring many large folders takes a while, so it happens before the database is touched.
             var result = await SaveAsync(await Task.Run(ReadFolders));
+            LastScan = time.GetUtcNow().UtcDateTime;
+            guesses.Wake();
             // Scanning by hand also means: ask again.
             pauses.Clear();
             fetcher.Start();
@@ -59,7 +65,21 @@ public partial class LibraryScanner(
     {
         return folder.All()
             .SelectMany(root => ReadFolder(root.Path).Select(game => (Key: root.Prefix + game.Key, game.Value)))
-            .ToDictionary(game => game.Key, game => game.Value);
+            .ToDictionary(game => game.Key, game => game.Value with { Packages = ReadPackages(game.Key) });
+    }
+
+    private List<GamePackage>? ReadPackages(string key)
+    {
+        try
+        {
+            return packages.PackagesOf(key);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A drive that stutters must not empty the library.
+            logger.LogWarning(e, "The versions in {Folder} cannot be read.", key);
+            return null;
+        }
     }
 
     private static Dictionary<string, FoundGame> ReadFolder(string path)
@@ -143,6 +163,12 @@ public partial class LibraryScanner(
             game.Size = entry.Size;
             game.IsGog = entry.IsGog;
             await media.TakeOverAsync(game, entry.Media);
+            // After "game.nfo", which says what is hidden.
+            if (entry.Packages is { } read)
+                GameMedia.Remember(db, game, read);
+            // The drive may only have stuttered.
+            if (game.StartGuessState == "unreadable")
+                game.StartGuessState = null;
             // Scanning by hand is also the way to look again for what was not found before.
             // What an admin said is never undone by itself.
             if (game is { MatchState: "unsure", DetailsSource: null })

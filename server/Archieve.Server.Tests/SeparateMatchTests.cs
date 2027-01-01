@@ -360,8 +360,10 @@ public class SeparateMatchTests
         var (anna, _) = await server.CreateMemberAsync(admin, "Anna");
         (await anna.PostAsJsonAsync("/api/wishes", new WishRequest("steam:3"), Ct)).EnsureSuccessStatusCode();
         Directory.CreateDirectory(FolderOf(server));
+        await File.WriteAllBytesAsync(Path.Combine(FolderOf(server), "v1.0.zip"), [], Ct);
         await ScanAsync(admin);
-        var id = Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id;
+        var id = Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id;
+        await TestServer.ReleaseAsync(admin, id);
 
         await ChooseAsync(admin, id, ["steam:1", "steam:3"]);
 

@@ -29,6 +29,10 @@ public class LibraryTests
     }
 
     private static async Task<List<GameInfo>> GamesAsync(HttpClient client) =>
+        (await TestServer.AllGamesAsync(client)).Games;
+
+    /// <summary>What the library shows.</summary>
+    private static async Task<List<GameInfo>> ReadyAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games;
 
     [Fact]
@@ -39,14 +43,24 @@ public class LibraryTests
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
         AddGame(server, "Die_Säulen_der_Erde", 1234);
         AddGame(server, "Anno 1404");
+        // A version, so that the games can be released.
+        foreach (var folder in new[] { "Die_Säulen_der_Erde", "Anno 1404" })
+            File.WriteAllBytes(Path.Combine(server.Games, folder, "v1.0.zip"), []);
         AddGame(server, ".versteckt");
         AddGame(server, "@eaDir");
         File.WriteAllText(Path.Combine(server.Games, "liesmich.txt"), "kein Spiel");
 
-        Assert.Empty(await GamesAsync(member));
+        Assert.Empty(await ReadyAsync(member));
         Assert.Equal(new ScanResult(2, 0, 2), await ScanAsync(admin));
+        Assert.Empty(await ReadyAsync(member));
 
-        var games = (await GamesAsync(member)).OrderBy(g => g.Title).ToList();
+        foreach (var game in await GamesAsync(admin))
+        {
+            var none = await admin.PutAsJsonAsync($"/api/games/{game.Id}/match", new MatchChange(null, "none"), Ct);
+            none.EnsureSuccessStatusCode();
+            await TestServer.ReleaseAsync(admin, game.Id);
+        }
+        var games = (await ReadyAsync(member)).OrderBy(g => g.Title).ToList();
         Assert.Equal(["Anno 1404", "Die Säulen der Erde"], games.Select(g => g.Title));
         Assert.Equal(1234, games[1].Size);
     }

@@ -15,7 +15,8 @@ public record WishHit(
     string Source, string Shop, string Title, int? Year, string? Picture, string Address,
     string? InLibrary, WishGame? Game, WishRef? Wish);
 
-public record WishGame(Guid Id, string Title);
+/// <param name="IsReady">The library shows it, see <see cref="Game.IsReady"/>.</param>
+public record WishGame(Guid Id, string Title, bool IsReady);
 
 public record WishRef(Guid Id, string State, int Count, bool IsMine, string? Reason);
 
@@ -33,7 +34,8 @@ public record WishInfo(
 /// <param name="Cents">0 is free, null if the shop names no price.</param>
 public record WishPrice(long? Cents, string? Currency, DateTime CheckedAt);
 
-public record WishSuggestion(Guid Id, string Title, int? Year);
+/// <param name="IsWaiting">It surely is the wished game, which is ticked off once it is ready.</param>
+public record WishSuggestion(Guid Id, string Title, int? Year, bool IsWaiting);
 
 /// <param name="Waiting">For admins: wishes that want a decision.</param>
 public record WishNews(int News, int Waiting);
@@ -94,7 +96,7 @@ public static class WishEndpoints
                 c.Shop == "Steam" || matcher.PictureOf(c.Source) is not null ? $"/api/match/picture/{c.Source}" : null,
                 c.Address,
                 owned switch { Owned.Yes => "yes", Owned.Maybe => "maybe", _ => null },
-                game is null ? null : new WishGame(game.Id, game.Title),
+                game is null ? null : new WishGame(game.Id, game.Title, game.IsReady),
                 wish is null ? null : new WishRef(
                     wish.Id, wish.State, wish.Users.Count, wish.Users.Any(u => u.UserId == user), wish.Reason));
         }
@@ -161,9 +163,20 @@ public static class WishEndpoints
         var user = SessionAuth.UserId(principal);
         return new WishNews(
             await db.WishUsers.CountAsync(u => u.UserId == user && u.HasNews, ct),
-            principal.IsInRole(SessionAuth.AdminPolicy)
-                ? await db.Wishes.CountAsync(w => w.State == Data.Wish.Open || w.SuggestedGameId != null, ct)
-                : 0);
+            principal.IsInRole(SessionAuth.AdminPolicy) ? await WaitingAsync(db, ct) : 0);
+    }
+
+    // Open wishes, and others with a doubtful game. One that only waits for its game to be prepared needs no decision.
+    private static async Task<int> WaitingAsync(ArchieveDb db, CancellationToken ct)
+    {
+        var open = await db.Wishes.CountAsync(w => w.State == Data.Wish.Open, ct);
+        var suggested = await db.Wishes.AsNoTracking()
+            .Where(w => w.State != Data.Wish.Open && w.SuggestedGameId != null).ToListAsync(ct);
+        if (suggested.Count == 0)
+            return open;
+        var games = (await WishList.GamesAsync(db, ct)).ToDictionary(g => g.Id);
+        return open + suggested.Count(w =>
+            !games.TryGetValue(w.SuggestedGameId!.Value, out var game) || !WishList.IsWaiting(w, game));
     }
 
     private static async Task<IResult> Seen(ClaimsPrincipal principal, WishList wishes)
@@ -203,10 +216,11 @@ public static class WishEndpoints
                 w.Id, w.Source, w.Title, w.Years.Count > 0 ? w.Years[0] : null, WishList.EntryOf(w).Shop, w.Address,
                 $"/api/wishes/{w.Id}/cover", w.State, w.Reason, w.CreatedAt, w.Users.Count,
                 own is not null, own?.HasNews == true,
-                game is null ? null : new WishGame(game.Id, game.Title),
+                game is null ? null : new WishGame(game.Id, game.Title, game.IsReady),
                 isAdmin ? [.. w.Users.OrderBy(u => u.JoinedAt).Select(u => u.User.Name)] : null,
                 isAdmin && w.PriceCheckedAt is { } checkedAt ? new WishPrice(w.PriceCents, w.PriceCurrency, checkedAt) : null,
-                suggestion is null ? null : new WishSuggestion(suggestion.Id, suggestion.Title, suggestion.Year));
+                suggestion is null ? null : new WishSuggestion(
+                    suggestion.Id, suggestion.Title, suggestion.Year, WishList.IsWaiting(w, suggestion)));
         })];
     }
 }

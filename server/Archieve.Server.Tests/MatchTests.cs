@@ -67,8 +67,7 @@ public class MatchTests
         return (await response.Content.ReadFromJsonAsync<GamePage>(Ct))!;
     }
 
-    private static async Task<MatchList> MatchesAsync(HttpClient admin) =>
-        (await admin.GetFromJsonAsync<MatchList>("/api/matches", Ct))!;
+    private static async Task<MatchList> MatchesAsync(HttpClient admin) => MatchList.Of(await TestServer.ManageAsync(admin));
 
     private static async Task<byte[]> FileAsync(TestServer server, string name, string folder = "Alpha (2000)") =>
         await File.ReadAllBytesAsync(Path.Combine(server.Games, folder, name));
@@ -180,7 +179,7 @@ public class MatchTests
         Directory.CreateDirectory(Path.Combine(server.Games, "Beta (1990)"));
         var admin = await server.CreateAdminAsync();
         await ScanAsync(admin);
-        var ids = (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games
+        var ids = (await TestServer.AllGamesAsync(admin)).Games
             .OrderBy(g => g.Title).Select(g => g.Id).ToList();
 
         var alpha = (await PageAsync(admin, ids[0])).Match;
@@ -634,7 +633,7 @@ public class MatchTests
         await using var server = new TestServer(web: Web());
         var (admin, id) = await LoadedAsync(server);
         var (member, _) = await server.CreateMemberAsync(admin, "Anna");
-        foreach (var address in new[] { "/api/matches", $"/api/games/{id}/match", $"/api/games/{id}/match/search?query=a" })
+        foreach (var address in new[] { "/api/manage/games", $"/api/games/{id}/match", $"/api/games/{id}/match/search?query=a" })
             Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(address, Ct)).StatusCode);
         // The search of the wish list shows these pictures to everyone signed in.
         Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/match/picture/steam:1", Ct)).StatusCode);
@@ -668,3 +667,17 @@ public class MatchTests
         }
     }
 }
+
+/// <summary>What the administration says about the matching.</summary>
+/// <param name="Open">The games with an entry to check.</param>
+/// <param name="Pending">Games nobody has looked up yet.</param>
+internal record MatchList(List<MatchItem> Open, int Pending, string? Problem)
+{
+    public static MatchList Of(ManageList list) => new(
+        [.. list.Games.Where(g => g.State == "match").Select(g => new MatchItem(
+            g.Id, g.Title, g.Folder, g.Edition, g.Year, g.Cover, g.SuggestionSource, g.Suggestion))],
+        list.Games.Count(g => g.State == "pending"), list.Problem);
+}
+
+internal record MatchItem(
+    Guid Id, string Title, string Folder, string? Edition, int? Year, string? Cover, string? Source, string? Suggestion);

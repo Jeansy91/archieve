@@ -25,11 +25,14 @@ public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? Cove
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
 /// <param name="DescriptionLanguage">The language of <paramref name="Description"/>.</param>
 /// <param name="DescriptionBy">Who wrote the found texts, or null for the cleaned texts of a store.</param>
+/// <param name="IsReady">The library shows it, see <see cref="Game.IsReady"/>.</param>
+/// <param name="Folder">See <see cref="Game.Folder"/>, for admins only.</param>
 public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
     bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, string? Logo,
     bool IsGog, bool DetailsPending, StartFiles StartFiles, List<StartEntry> StartEntries, string DescriptionLanguage,
-    string? DescriptionBy, string? DescriptionSources, Descriptions Descriptions, MatchInfo Match);
+    string? DescriptionBy, string? DescriptionSources, Descriptions Descriptions, MatchInfo Match, bool IsReady,
+    string? Folder);
 
 /// <summary>Which entry online the game is, see <see cref="Game.DetailsSource"/> and <see cref="Game.MatchState"/>.</summary>
 /// <param name="Texts">All entries of the texts, the leading one first.</param>
@@ -58,7 +61,10 @@ public record EditionChange(string? Edition);
 /// <param name="Language">"de" or "en". Null means "de".</param>
 public record DescriptionChange(string? Description, string? Language = null);
 
-/// <summary>The games: everyone signed in may see them, admins may scan the folder and edit games.</summary>
+/// <summary>
+/// The games: everyone signed in may see them, admins may scan the folder and edit games. The library lists the ready
+/// ones only, but every game has a page, because a client may have it installed.
+/// </summary>
 public static class LibraryEndpoints
 {
     public static void Map(RouteGroupBuilder api)
@@ -88,7 +94,7 @@ public static class LibraryEndpoints
         var loading = fetcher.IsBusy;
         var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
         return new LibraryInfo(
-            [.. games.Select(g => new GameInfo(
+            [.. games.Where(g => g.IsReady).Select(g => new GameInfo(
                 g.Id, g.Title, g.Edition, g.Genre, g.Year, g.Size, g.AddedAt, CoverAddress(g), PictureAddresses(g).FirstOrDefault()))],
             loading,
             principal.IsInRole(SessionAuth.AdminPolicy) ? fetcher.Problem : null);
@@ -96,7 +102,7 @@ public static class LibraryEndpoints
 
     private static async Task<IResult> GetGame(Guid id, ClaimsPrincipal principal, ArchieveDb db) =>
         await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is { } game
-            ? Results.Ok(PageOf(game, await LanguageAsync(principal, db)))
+            ? Results.Ok(PageOf(game, await LanguageAsync(principal, db), principal.IsInRole(SessionAuth.AdminPolicy)))
             : Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
 
     private static async Task<string> LanguageAsync(ClaimsPrincipal principal, ArchieveDb db)
@@ -151,7 +157,8 @@ public static class LibraryEndpoints
     }
 
     private static async Task<IResult> ChangeStartFiles(
-        Guid id, string system, StartEntriesChange? body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media)
+        Guid id, string system, StartEntriesChange? body, ClaimsPrincipal principal, ArchieveDb db, GameMedia media,
+        WishList wishes)
     {
         const int max = 50;
         if (!GamePackages.Systems.Contains(system))
@@ -177,8 +184,11 @@ public static class LibraryEndpoints
                 system, path, string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(arguments) ? null : arguments));
         }
 
-        return await ChangeAsync(id, principal, db, media,
+        var result = await ChangeAsync(id, principal, db, media,
             g => g.StartEntries = [.. g.StartEntries.Where(e => e.System != system), .. entries]);
+        // The game may be ready now.
+        await wishes.CheckAsync(CancellationToken.None);
+        return result;
     }
 
     private static async Task<IResult> GetStartCandidates(Guid id, string system, ArchieveDb db, StartCandidates candidates)
@@ -211,12 +221,12 @@ public static class LibraryEndpoints
             change(game);
             return Task.CompletedTask;
         });
-        return Results.Ok(PageOf(game, await LanguageAsync(principal, db)));
+        return Results.Ok(PageOf(game, await LanguageAsync(principal, db), principal.IsInRole(SessionAuth.AdminPolicy)));
     }
 
     internal static Task<IResult> PageAsync(Guid id, ClaimsPrincipal principal, ArchieveDb db) => GetGame(id, principal, db);
 
-    private static GamePage PageOf(Game g, string language)
+    private static GamePage PageOf(Game g, string language, bool isAdmin)
     {
         var descriptions = new Descriptions(
             new DescriptionText(g.OwnDescription ?? g.Description, g.OwnDescription is not null),
@@ -236,7 +246,9 @@ public static class LibraryEndpoints
             [.. g.StartEntries.OrderBy(e => Array.IndexOf(GamePackages.Systems, e.System))],
             shownLanguage, g.DescriptionBy, g.DescriptionSources, descriptions,
             new MatchInfo(g.DetailsSource, g.MatchState, g.MatchAddress ?? GameMatcher.AddressOf(g.DetailsSource), g.MatchName,
-                LinkInfos(g.TextLinks()), LinkInfos(g.PictureEntries)));
+                LinkInfos(g.TextLinks()), LinkInfos(g.PictureEntries)),
+            g.IsReady,
+            isAdmin ? g.Folder : null);
     }
 
     private static List<LinkInfo> LinkInfos(List<GameLink> links) =>

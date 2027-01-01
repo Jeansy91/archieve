@@ -93,7 +93,39 @@ public sealed class TestServer(
         return (client, (await response.Content.ReadFromJsonAsync<UserInfo>())!);
     }
 
+    public static async Task<ManageList> ManageAsync(HttpClient admin) =>
+        (await admin.GetFromJsonAsync<ManageList>("/api/manage/games", TestContext.Current.CancellationToken))!;
+
+    /// <summary>
+    /// Every game as the library would show it, also those that are not ready. For tests of what a scan and the
+    /// background find out about games, which is the same for all of them.
+    /// </summary>
+    public static async Task<LibraryInfo> AllGamesAsync(HttpClient admin)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var library = (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", ct))!;
+        var games = new List<GameInfo>();
+        foreach (var game in (await ManageAsync(admin)).Games)
+        {
+            var page = (await admin.GetFromJsonAsync<GamePage>($"/api/games/{game.Id}", ct))!;
+            games.Add(new GameInfo(
+                page.Id, page.Title, page.Edition, page.Genre, page.Year, page.Size, page.AddedAt, page.Cover,
+                page.Pictures.FirstOrDefault()));
+        }
+        return library with { Games = games };
+    }
+
+    /// <summary>Saves a start file for each of these games, which makes an assigned one with a version ready.</summary>
+    public static async Task ReleaseAsync(HttpClient admin, params Guid[] games)
+    {
+        var response = await admin.PostAsJsonAsync(
+            "/api/manage/releases", new ReleaseRequest([.. games.Select(id => new Release(id, "windows", "Spiel.exe"))]),
+            TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     /// <summary>A scan returns while covers and "game.nfo" files are still being written into the game folders.</summary>
+    /// <returns>All games, see <see cref="AllGamesAsync"/>.</returns>
     public static async Task<LibraryInfo> WaitForBackgroundAsync(HttpClient client)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -101,7 +133,7 @@ public sealed class TestServer(
         {
             var library = (await client.GetFromJsonAsync<LibraryInfo>("/api/library", ct))!;
             if (!library.CoversLoading)
-                return library;
+                return await AllGamesAsync(client);
             await Task.Delay(20, ct);
         }
     }

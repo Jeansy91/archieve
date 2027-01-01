@@ -23,7 +23,6 @@ const stored = ref<AiSettings | null>(null);
 const form = reactive({ provider: "" as AiProvider | "", address: "", model: "", key: "" });
 const models = ref<string[]>([]);
 const saved = ref("");
-const showUnsure = ref(false);
 
 const chosen = computed(() => (form.provider ? providers[form.provider] : null));
 const address = () => (form.provider === "other" ? form.address.trim() : null);
@@ -136,30 +135,14 @@ const pause = computed(() => {
         {{ stored.waiting }} {{ stored.waiting === 1 ? "wartet" : "warten" }} noch
       </p>
       <p v-if="pause">Pausiert bis {{ pause }}, dann geht es von selbst weiter.</p>
-    </section>
-
-    <section v-if="stored?.provider && stored.unsure.length" class="unsure">
-      <h2>
-        <button class="accordion" :aria-expanded="showUnsure" aria-controls="unsure" @click="showUnsure = !showUnsure">
-          {{
-            stored.unsure.length === 1
-              ? "1 Spiel ist nicht sicher zugeordnet"
-              : `${stored.unsure.length} Spiele sind nicht sicher zugeordnet`
-          }}
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
-        </button>
-      </h2>
-      <div v-show="showUnsure" id="unsure">
-        <p>
-          Hier schreibt die KI nichts, damit kein Text zum falschen Spiel entsteht. Öffne das Spiel: Passt der gefundene
-          Text, klicke auf „Von der KI neu schreiben“.
-        </p>
-        <ul>
-          <li v-for="game in stored.unsure" :key="game.id">
-            <RouterLink :to="`/spiel/${game.id}`">{{ game.title }}</RouterLink>
-          </li>
-        </ul>
-      </div>
+      <p v-if="stored.unsureCount > 0">
+        {{
+          stored.unsureCount === 1
+            ? "1 Spiel lässt die KI aus, weil seine Zuordnung nicht sicher ist."
+            : `${stored.unsureCount} Spiele lässt die KI aus, weil ihre Zuordnung nicht sicher ist.`
+        }}
+        <RouterLink to="/zuordnung">Zur Zuordnung</RouterLink>
+      </p>
     </section>
 
     <section class="card">

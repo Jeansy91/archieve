@@ -54,6 +54,9 @@ services.AddSingleton(s => new ExtraPreviews(Path.Combine(dataDir, "previews"), 
 services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();
 services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
+services.AddSingleton<SteamLimit>();
+services.AddSingleton<SourcePauses>();
+services.AddSingleton<GameMatcher>();
 // The order counts: the first source that has a cover wins.
 AddCoverSource<SteamGridDb>();
 AddCoverSource<GogCatalog>();
@@ -150,6 +153,7 @@ LibraryEndpoints.Map(api);
 DownloadEndpoints.Map(api);
 ExtraEndpoints.Map(api);
 AiEndpoints.Map(api);
+MatchEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.

@@ -29,7 +29,10 @@ public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
     bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, string? Logo,
     bool IsGog, bool DetailsPending, StartFiles StartFiles, string DescriptionLanguage, string? DescriptionBy,
-    string? DescriptionSources, Descriptions Descriptions);
+    string? DescriptionSources, Descriptions Descriptions, MatchInfo Match);
+
+/// <summary>Which entry online the game is, see <see cref="Game.DetailsSource"/> and <see cref="Game.MatchState"/>.</summary>
+public record MatchInfo(string? Source, string? State, string? Address, string? Name);
 
 public record Descriptions(DescriptionText De, DescriptionText En);
 
@@ -163,14 +166,15 @@ public static class LibraryEndpoints
         if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
             return Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
         // If the folder cannot be written, the database remembers the change and the next scan tries again.
-        await media.UpdateAsync(game, () =>
+        await media.UpdateAsync(db, game, () =>
         {
             change(game);
             return Task.CompletedTask;
         });
-        await db.SaveChangesAsync();
         return Results.Ok(PageOf(game, await LanguageAsync(principal, db)));
     }
+
+    internal static Task<IResult> PageAsync(Guid id, ClaimsPrincipal principal, ArchieveDb db) => GetGame(id, principal, db);
 
     private static GamePage PageOf(Game g, string language)
     {
@@ -189,7 +193,8 @@ public static class LibraryEndpoints
             g.IsGog,
             g.DetailsCheckedAt is null,
             new StartFiles(g.StartFileWindows, g.StartFileLinux, g.StartFileMac),
-            shownLanguage, g.DescriptionBy, g.DescriptionSources, descriptions);
+            shownLanguage, g.DescriptionBy, g.DescriptionSources, descriptions,
+            new MatchInfo(g.DetailsSource, g.MatchState, g.MatchAddress ?? GameMatcher.AddressOf(g.DetailsSource), g.MatchName));
     }
 
     private static IEnumerable<string> PictureAddresses(Game g) =>
@@ -197,7 +202,7 @@ public static class LibraryEndpoints
             .Prepend(g.BannerSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Banner}?v={Version(g.BannerSource)}")
             .OfType<string>();
 
-    private static string? CoverAddress(Game game) =>
+    internal static string? CoverAddress(Game game) =>
         game.CoverSource is null ? null : $"/api/games/{game.Id}/cover?v={Version(game.CoverSource)}";
 
     private static string Version(string source) =>

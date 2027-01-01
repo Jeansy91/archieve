@@ -17,6 +17,15 @@ public static partial class TitleMatch
     public static bool IsSame(string title, string name) =>
         WithoutEdition(title) is var words && words != "" && words == WithoutEdition(name);
 
+    /// <summary>The title without edition words at the end, for searching.</summary>
+    public static string WithoutEditionWords(string title) => EditionSuffix().Replace(title, "").Trim(' ', '-', ':');
+
+    /// <summary>Roman numbers as digits and the other way round, for searching.</summary>
+    public static string OtherNumbers(string title) => string.Join(' ', title.Split(' ').Select(word =>
+        Array.IndexOf(Roman, word.ToLowerInvariant()) is var roman and >= 0 ? $"{roman + 2}"
+        : int.TryParse(word, out var number) && number >= 2 && number - 2 < Roman.Length ? Roman[number - 2].ToUpperInvariant()
+        : word));
+
     /// <summary>The title of the version that is meant: "Remastered" may stand in the edition, "Gold Edition" says nothing.</summary>
     public static string Versioned(string title, string? edition) =>
         edition is not null && Version().IsMatch(edition) ? $"{title} {edition}" : title;
@@ -83,6 +92,10 @@ public static partial class TitleMatch
     // "Remastered Edition" is "Remastered".
     [GeneratedRegex("( (?:remastered|remake|hd|redux|reloaded)) edition $")]
     private static partial Regex EditionOfVersion();
+
+    [GeneratedRegex(@"([\s:-]+((gold|complete|definitive|deluxe|ultimate|enhanced|special|game of the year|goty|standard|legendary|premium|anniversary|collector's)\s+edition|goty|complete|gold))+$",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex EditionSuffix();
 
     // Something has to be left in front.
     [GeneratedRegex("^( .*?[^ ]) (?:(?:(?:[0-9]+(?:th)? )?anniversary|gold|complete|definitive|deluxe|ultimate|enhanced|special|collectors"

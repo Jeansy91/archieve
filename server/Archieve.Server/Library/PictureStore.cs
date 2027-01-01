@@ -31,6 +31,15 @@ public class PictureStore(string folder)
 
     public bool Has(Guid game, string? name = null) => File.Exists(PathFor(game, name));
 
+    /// <summary>Removes the cover, banner, logo and pictures of a game.</summary>
+    public void Delete(Guid game)
+    {
+        if (!Directory.Exists(folder))
+            return;
+        foreach (var file in Directory.EnumerateFiles(folder, $"{game}*"))
+            File.Delete(file);
+    }
+
     public (Stream Content, string Type)? Open(Guid game, string? name = null)
     {
         FileStream file;
@@ -56,7 +65,7 @@ public class PictureStore(string folder)
         Path.Combine(folder, name is null ? $"{game}" : $"{game}-{name}");
 
     // Judged by content, because a file name can promise anything.
-    private static string? TypeOf(ReadOnlySpan<byte> content) => content switch
+    public static string? TypeOf(ReadOnlySpan<byte> content) => content switch
     {
         [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",
         [0x89, (byte)'P', (byte)'N', (byte)'G', ..] => "image/png",

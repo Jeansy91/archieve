@@ -62,6 +62,19 @@ Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Archieve sort
 
 Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Danach gilt, was in der Datei `game.nfo` steht. Admins können die Edition auf der Seite des Spiels angeben, ändern und entfernen. Benennst du einen Ordner um, erkennt Archieve das Spiel wieder.
 
+### Zuordnung
+
+Jeder Ordner ist ein Spiel. Am besten heißt er `Titel (Jahr)` oder `Titel [Edition] (Jahr)`, zum Beispiel `Portal (2007)`. Archieve sucht dazu den passenden Eintrag bei Steam, GOG oder, wenn kein Shop das Spiel hat, bei Wikidata. Auch deutsche Titel wie „Die Gilde 2“ findet es so. Alles, was aus dem Netz kommt, folgt diesem Eintrag: Cover, Banner, Logo, Screenshots, Genre, Entwickler und Texte.
+
+- **Sicher** ist ein Eintrag, wenn Name und Erscheinungsjahr passen. Gibt es Original und Neuauflage unter demselben Namen, entscheidet das Jahr im Ordnernamen. Findet Archieve nichts Sicheres, probiert es von selbst andere Schreibweisen, etwa mit `3` statt `III` oder ohne Untertitel.
+- **Unsicher** ist alles andere. Dann zeigt Archieve vorläufig die beste Vermutung, die KI schreibt dafür aber keinen Text.
+
+Admins sehen die unsicheren Spiele in der oberen Leiste unter **Zuordnung** und können auch auf der Seite jedes Spiels den Eintrag wählen: aus den Vorschlägen, über die Suche, mit der Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata, oder **kein Eintrag**. Dann sucht Archieve für das Spiel nichts mehr im Netz. Deine Wahl ändert Archieve nie von selbst. Sie steht in der `game.nfo` (`<source match="manual">steam:400</source>`) und übersteht so auch eine neue Datenbank. Du kannst den Eintrag auch dort von Hand ändern.
+
+Wählst du einen anderen Eintrag, entfernt Archieve, was es für den alten geladen hat, und lädt alles neu. Deine eigenen Texte und Bilder bleiben. Welche Bilder es selbst gespeichert hat, merkt es sich in der `game.nfo`. Bei Bildern, von denen es das nicht weiß, etwa aus einer früheren Version, kannst du beim Wählen entscheiden, ob sie ersetzt werden sollen. Ersetzt werden sie nur, wenn der neue Eintrag ein Bild dieser Art hat. Deine Zustimmung gilt nur für die Bilder, die beim Wählen schon da waren. Ein Bild, das du nach dem Speichern verändert hast, bleibt immer.
+
+Benennst du einen Ordner so um, dass sich Titel oder Jahr ändern, sucht Archieve neu, außer du hattest den Eintrag selbst gewählt.
+
 ### Angaben und Bilder im Spielordner
 
 Was Archieve über ein Spiel weiß, speichert es im Ordner des Spiels:
@@ -79,7 +92,7 @@ Gothic II [Gold Edition] (2003)/
 
 Der Ordner hat Vorrang vor der Datenbank. Du kannst also alles von Hand ändern und danach die Ordner neu einlesen:
 
-- **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Vorhandene Bilder überschreibt Archieve nie. In `Screenshots` zählen die ersten zwölf Bilder nach Name.
+- **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Eigene Bilder überschreibt Archieve nie, außer du verlangst es beim Wählen eines anderen Eintrags, siehe [Zuordnung](#zuordnung). In `Screenshots` zählen die ersten zwölf Bilder nach Name.
 - **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description` auf Deutsch, `description_en` auf Englisch, beide in Markdown) und deiner Reihenfolge der Versionen. Änderst du eine Beschreibung darin, gilt sie als deine eigene und wird nie überschrieben. In `startfiles` kann stehen, welche Datei das Spiel startet, getrennt nach `windows`, `linux` und `mac`, zum Beispiel `<startfiles><windows>Bin/Game.exe</windows></startfiles>`. Der Pfad gilt ab dem Ordner des installierten Spiels. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
 
 Bei einem Spiel, das nur aus einer ZIP- oder 7z-Datei besteht, liegt alles daneben: `Portal.nfo`, `Portal.jpg`, `Portal-banner.jpg`, `Portal-logo.png`, `Portal-screenshot-01.jpg`.
@@ -111,9 +124,8 @@ Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:
 
 1. das Cover im Ordner des Spiels
 2. SteamGridDB, wenn du einen Schlüssel einträgst
-3. den Katalog von GOG
-4. den Steam-Shop
-5. sonst eine Zeichnung
+3. den Shop, zu dem der [Eintrag](#zuordnung) des Spiels gehört, Steam oder GOG
+4. sonst eine Zeichnung
 
 Banner und Logo für die Seite des Spiels holt es bei Steam, sonst bei SteamGridDB.
 
@@ -123,11 +135,11 @@ SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüs
 ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
 ```
 
-Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten, auch an Wikidata und Wikipedia.
+Passt ein Cover nicht, prüfe zuerst die [Zuordnung](#zuordnung). Sonst lege ein eigenes Bild dazu und lies den Ordner neu ein. Nach dem ersten Einlesen vieler Spiele erscheinen die Cover nach und nach, weil Steam nur wenige Anfragen erlaubt. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten, auch an Wikidata und Wikipedia.
 
 ### Beschreibung und Bilder
 
-Archieve sucht Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Beschreibungen sammelt es auf Deutsch und Englisch aus allen Quellen: Steam, GOG und Wikipedia (gefunden über Wikidata). Gezeigt wird der aufgeräumte Text der ersten Quelle in dieser Reihenfolge. Das läuft langsam im Hintergrund, etwa zehn Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
+Archieve holt Genre, Erscheinungsjahr und Bilder vom [Eintrag](#zuordnung) des Spiels und speichert sie im Ordner des Spiels. Beschreibungen sammelt es auf Deutsch und Englisch aus Steam, GOG und Wikipedia (gefunden über Wikidata), soweit sie zu diesem Eintrag passen. Gezeigt wird der aufgeräumte Text der ersten Quelle in dieser Reihenfolge. Das läuft langsam im Hintergrund, etwa zehn Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
 
 Jedes Konto hat eine Sprache für Beschreibungen, Deutsch oder Englisch. Fehlt ein Text in dieser Sprache, zeigt Archieve den anderen. Du wählst sie mit einem Klick auf deinen Namen.
 
@@ -137,7 +149,7 @@ Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Ma
 
 Auf Wunsch schreibt eine KI aus den gesammelten Texten eine Beschreibung auf Deutsch und Englisch, für alle Spiele im gleichen Aufbau. Ein Admin trägt dafür im Browser unter **KI** den Anbieter (Claude, OpenAI, Gemini oder „Andere“), den API-Schlüssel und das Modell ein. Einen kostenlosen Schlüssel für Gemini gibt es unter [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 
-Die KI bekommt nur Texte, die sicher zu deinem Spiel gehören: Name und Erscheinungsjahr müssen passen, sonst schreibt sie nichts. Solche Spiele listet die Seite „KI“ auf. Passt der gefundene Text doch, klicke beim Spiel auf **Von der KI neu schreiben**.
+Die KI schreibt nur für Spiele, deren [Zuordnung](#zuordnung) sicher ist oder die du selbst gewählt hast. Die Seite „KI“ zählt, wie viele deshalb fehlen. Passt der gefundene Text trotzdem, klicke beim Spiel auf **Von der KI neu schreiben**. Damit bestätigst du den Eintrag.
 
 An den Anbieter gehen der Titel, die Edition und die Texte von Steam, GOG und Wikipedia, sonst nichts. Das läuft im Hintergrund, ein Spiel nach dem anderen. Jeder Text wird in einem zweiten Schritt gegen die Quellen geprüft und nachgebessert. Das verdoppelt die Anfragen mindestens, und Fehler sind trotzdem möglich. Du kannst jede Beschreibung selbst bearbeiten, dein Text gilt dann und wird nie überschrieben. Ist das Limit beim Anbieter erreicht, etwa das Tageslimit eines kostenlosen Zugangs, macht Archieve Pause und später von selbst weiter.
 

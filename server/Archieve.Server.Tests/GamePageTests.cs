@@ -103,7 +103,7 @@ public class GamePageTests
         web.Failures.Clear();
         Assert.True((await LoadDetailsAsync(admin, id)).DetailsPending);
 
-        server.Clock.Advance(DetailsFetcher.Pause);
+        server.Clock.Advance(SourcePauses.Length);
         Assert.Equal("Valve", (await LoadDetailsAsync(admin, id)).Developer);
     }
 
@@ -135,7 +135,7 @@ public class GamePageTests
 
         Assert.True(await fetcher.FetchNextAsync(Ct));
         Assert.False(await fetcher.FetchNextAsync(Ct));
-        server.Clock.Advance(DetailsFetcher.Pause);
+        server.Clock.Advance(SourcePauses.Length);
         Assert.True(await fetcher.FetchNextAsync(Ct));
         var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
         Assert.Equal([null, "Action"], library!.Games.OrderBy(g => g.Title).Select(g => g.Genre));

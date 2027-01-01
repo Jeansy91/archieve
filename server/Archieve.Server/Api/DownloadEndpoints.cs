@@ -44,12 +44,11 @@ public static class DownloadEndpoints
             return Problems.Invalid("Diese Reihenfolge ist ungültig.");
         if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
             return UnknownGame();
-        await media.UpdateAsync(game, () =>
+        await media.UpdateAsync(db, game, () =>
         {
             game.VersionOrder = body.Versions;
             return Task.CompletedTask;
         });
-        await db.SaveChangesAsync();
         return await GetVersions(id, db, packages);
     }
 

@@ -721,7 +721,7 @@ public class AiTests
 
         for (var i = 0; i < 4 && writer.Calls.Count == 0; i++)
         {
-            server.Clock.Advance(DetailsFetcher.Pause);
+            server.Clock.Advance(SourcePauses.Length);
             await WriteAsync(server);
         }
         Assert.Single(writer.Calls);
@@ -743,7 +743,7 @@ public class AiTests
                 $$$"""{"title":"{{{name}}}","release_date":"{{{released}}}","slug":"portal","description":{"full":"<p>{{{text}}}</p>"}}""";
         var writer = new FakeWriter();
         await using var server = new TestServer(web: web, writer: writer);
-        var (admin, id) = await AddGameAsync(server);
+        var (admin, id) = await AddGameAsync(server, "Portal (2007)");
         await LoadAsync(admin, id);
 
         // Asked for by its number the second time.
@@ -777,7 +777,7 @@ public class AiTests
         Assert.Equal(new DescriptionText(stored.Trim(), false), page.Descriptions.De);
 
         web.Failures.Clear();
-        server.Clock.Advance(DetailsFetcher.Pause);
+        server.Clock.Advance(SourcePauses.Length);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
         page = await PageAsync(admin, id);
         const string cleaned = "Rätsel mit Portalen.\n\nNeuer langer Text.";

@@ -21,7 +21,7 @@ public sealed class FakeWeb : HttpMessageHandler
     public int Requests { get; private set; }
     public List<(Uri Address, string Agent)> Log { get; } = [];
 
-    /// <summary>JSON text, or "bild" for a picture.</summary>
+    /// <summary>JSON text, or "bild" for a picture, "bild:name" for one that differs from the others.</summary>
     public string this[string address] { set => _pages[address] = value; }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -48,8 +48,8 @@ public sealed class FakeWeb : HttpMessageHandler
             return uri.AbsolutePath.EndsWith(".jpg") || uri.AbsolutePath.EndsWith(".png") || uri.Host == "www.steamgriddb.com"
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
                 : Json("{}");
-        return page == "bild"
-            ? new HttpResponseMessage { Content = new ByteArrayContent(Picture) }
+        return page.StartsWith("bild", StringComparison.Ordinal)
+            ? new HttpResponseMessage { Content = new ByteArrayContent([.. Picture, .. Encoding.UTF8.GetBytes(page[4..])]) }
             : Json(page);
     }
 

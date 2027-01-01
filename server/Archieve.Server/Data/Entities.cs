@@ -131,8 +131,38 @@ public class Game
     /// <summary>Which state of "game.nfo" the database knows, see <see cref="Library.GameMedia"/>.</summary>
     public string? NfoVersion { get; set; }
 
-    /// <summary>Where the details above came from, or null if there are none.</summary>
+    /// <summary>
+    /// The entry online that the game belongs to, such as "steam:400", "gog:9" or "wikidata:Q1", or null.
+    /// Everything that is loaded online follows it.
+    /// </summary>
     public string? DetailsSource { get; set; }
+
+    /// <summary>
+    /// How sure that entry is: null not looked up yet, "sure" proven, "unsure" a guess or nothing found, "manual"
+    /// chosen by an admin, "none" an admin said that there is none. See <see cref="Library.GameMatcher"/>.
+    /// </summary>
+    public string? MatchState { get; set; }
+
+    /// <summary>What the entry is called.</summary>
+    public string? MatchName { get; set; }
+
+    /// <summary>Its web page.</summary>
+    public string? MatchAddress { get; set; }
+
+    /// <summary>What was found online, to recognise what somebody changed since.</summary>
+    public string? FoundGenre { get; set; }
+
+    public string? FoundDeveloper { get; set; }
+    public int? FoundYear { get; set; }
+
+    /// <summary>The entry was changed in "game.nfo", what belongs to the old one still has to go.</summary>
+    public bool ReloadRequested { get; set; }
+
+    /// <summary>Pictures of unknown origin give way to those of the new entry, once it delivered them.</summary>
+    public bool ReplacePictures { get; set; }
+
+    /// <summary>The pictures that Archieve wrote into the folder, as "name|size|hash". Only those are ever deleted.</summary>
+    public List<string>? WrittenPictures { get; set; }
 
     public DateTime? DetailsCheckedAt { get; set; }
 }

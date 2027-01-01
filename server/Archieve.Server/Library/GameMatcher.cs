@@ -1,0 +1,448 @@
+using System.Collections.Concurrent;
+using System.Text.RegularExpressions;
+using System.Web;
+using Archieve.Server.Data;
+
+namespace Archieve.Server.Library;
+
+/// <summary>An entry online that may be the game.</summary>
+public class Candidate(string source, string address)
+{
+    public string Source => source;
+    public string Address { get; set; } = address;
+
+    /// <summary>What the shop and Wikidata call it. The first one is shown.</summary>
+    public List<string> Names { get; } = [];
+
+    // Shops often give the year of a re-release, so Wikidata's years count as well.
+    public List<int> Years { get; } = [];
+
+    public WikiGame? Entity { get; set; }
+    public SteamPage? Page { get; set; }
+    public GogProduct? Product { get; set; }
+
+    /// <summary>Title and year prove that it is the game.</summary>
+    public bool Fits { get; set; }
+
+    public string Title => Names.FirstOrDefault() ?? Source;
+    public string Shop => source.StartsWith("steam:", StringComparison.Ordinal) ? "Steam"
+        : source.StartsWith("gog:", StringComparison.Ordinal) ? "GOG" : "Wikipedia";
+    public int Rank => Shop switch { "Steam" => 0, "GOG" => 1, _ => 2 };
+    public int? Year => Years.Count > 0 ? Years[0] : null;
+
+    public void Add(string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name) && !Names.Contains(name))
+            Names.Add(name);
+    }
+
+    public void Add(int? year)
+    {
+        if (year is { } known && !Years.Contains(known))
+            Years.Add(known);
+    }
+
+    public void Add(WikiGame entry)
+    {
+        Entity = entry;
+        // Article titles only name what no shop has: they are no proof for the name of a shop page.
+        foreach (var name in Rank == 2 ? entry.Names.Concat(entry.Articles.Values) : entry.Names)
+            Add(name);
+        foreach (var year in entry.Years)
+            Add(year);
+    }
+}
+
+/// <param name="Candidates">Best first.</param>
+/// <param name="Choice">The sure entry, otherwise the best guess, or null if nothing was found.</param>
+/// <param name="Failed">Websites that did not answer.</param>
+public record Matching(List<Candidate> Candidates, Candidate? Choice, bool Sure, List<string> Failed)
+{
+    public bool IsComplete => Failed.Count == 0;
+}
+
+/// <summary>
+/// Decides which entry online a game is, once for the whole game: covers, details, pictures and texts all follow it.
+/// </summary>
+public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pauses)
+{
+    private const int MaxCandidates = 12;
+    // Each one costs a request to Steam, see SteamLimit.
+    private const int MaxSteamPages = 3;
+    private const int MaxVariants = 4;
+    private const int MaxRemembered = 200;
+
+    // For the next step, which wants the same answers.
+    private readonly ConcurrentDictionary<string, Candidate> _entries = new();
+    private readonly ConcurrentDictionary<string, SteamPage> _pages = new();
+    private readonly ConcurrentDictionary<string, string> _pictures = new();
+
+    /// <summary>Pictures of candidates that the page has asked for.</summary>
+    public ConcurrentDictionary<string, byte[]> ShownPictures { get; } = new();
+
+    /// <summary>What admins should know, or null.</summary>
+    public string? Problem { get; private set; }
+
+    public SteamPage? PageOf(string source) => _pages.GetValueOrDefault(source);
+
+    /// <summary>The picture of a candidate as the shop names it, if known.</summary>
+    public string? PictureOf(string source) => _pictures.GetValueOrDefault(source);
+
+    /// <summary>The entry a game belongs to, as it was just found or else loaded again.</summary>
+    /// <returns>Answered is false if its shop did not answer.</returns>
+    public async Task<(Candidate Entry, bool Answered)> EntryAsync(Game game, CancellationToken ct)
+    {
+        if (game.DetailsSource is not { } source)
+            return (new Candidate("", ""), true);
+        if (_entries.GetValueOrDefault(source) is { } known)
+            return (known, true);
+        var (found, failed) = await ByIdAsync(game, source, ct);
+        if (found is not null)
+            return (found, true);
+        var entry = new Candidate(source, AddressOf(source) ?? "");
+        entry.Add(game.MatchName);
+        return (entry, !failed.Contains(entry.Shop));
+    }
+
+    /// <summary>Forgets what is remembered about an entry, so that it is asked again.</summary>
+    public void Forget(string source)
+    {
+        _entries.TryRemove(source, out _);
+        _pages.TryRemove(source, out _);
+    }
+
+    /// <summary>Searches for the game, and by other spellings if nothing is sure.</summary>
+    public async Task<Matching> DecideAsync(Game game, CancellationToken ct)
+    {
+        var result = await SearchAsync(game, game.Title, ct);
+        // The other spellings only widen what is looked at. What counts as proof stays the same.
+        foreach (var term in Variants(game.Title).Take(MaxVariants))
+        {
+            if (result.Sure || !result.IsComplete || result.Candidates.Any(c => c.Fits))
+                break;
+            var more = await SearchAsync(game, term, ct);
+            var candidates = Ordered([.. result.Candidates, .. more.Candidates.Where(c => result.Candidates.All(k => k.Source != c.Source))]);
+            var (choice, sure) = Choose(game, candidates, result.Choice ?? more.Choice);
+            result = new(candidates, choice, sure, [.. result.Failed.Concat(more.Failed).Distinct()]);
+        }
+        if (result is { IsComplete: true, Choice: { } chosen })
+            Remember(_entries, chosen.Source, chosen);
+        Problem = result.IsComplete
+            ? null
+            : $"Keine richtige Antwort von {string.Join(" und ", result.Failed)}. Archieve versucht es später wieder.";
+        return result;
+    }
+
+    /// <summary>One search for `term`, judged by the game's own title.</summary>
+    public async Task<Matching> SearchAsync(Game game, string term, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
+        var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
+        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var candidates = new List<Candidate>();
+        var failed = new List<string>();
+
+        var apps = await AskAsync<List<SteamApp>>("Steam", async () => await steam.SearchAsync(term, ct), failed, ct) ?? [];
+        foreach (var app in apps)
+            Get(candidates, $"steam:{app.Id}", SteamAddress(app.Id)).Add(app.Name);
+        var products = await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(term, ct), failed, ct) ?? [];
+        foreach (var product in products)
+            Add(Get(candidates, $"gog:{product.Id}", GogAddress(product.Slug)), product);
+
+        // An admin may search by another title than the game's own. That only widens what is looked at.
+        bool Wanted(IEnumerable<string> names) => Named(game, names) || names.Any(n => TitleMatch.IsSame(term, n));
+
+        // Wikidata knows the names in other languages and leads to the shop pages.
+        var entries = await AskAsync<List<WikiGame>>("Wikipedia", async () => await wikipedia.SearchByTitleAsync(term, ct), failed, ct) ?? [];
+        foreach (var entry in entries.Where(e => Wanted(e.Names.Concat(e.Articles.Values))))
+        {
+            var linked = false;
+            foreach (var id in entry.SteamIds.Take(2))
+            {
+                Get(candidates, $"steam:{id}", SteamAddress(id)).Add(entry);
+                linked = true;
+            }
+            foreach (var slug in entry.GogSlugs.Take(2))
+            {
+                var product = products.FirstOrDefault(p => p.Slug == slug)
+                    ?? (await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(slug.Replace('_', ' '), ct), failed, ct))
+                        ?.FirstOrDefault(p => p.Slug == slug);
+                if (product is null)
+                    continue;
+                var candidate = Get(candidates, $"gog:{product.Id}", GogAddress(slug));
+                Add(candidate, product);
+                candidate.Add(entry);
+                linked = true;
+            }
+            if (!linked)
+                Get(candidates, $"wikidata:{entry.Id}", WikidataAddress(entry.Id)).Add(entry);
+        }
+
+        // Steam tells the year only on the page of a game.
+        var named = candidates.Where(c => c.Rank == 0 && Wanted(c.Names)).Take(MaxSteamPages).ToList();
+        if (named.Count == 0 && candidates.Find(c => c.Rank == 0) is { Entity: null } first)
+        {
+            // Wikidata may know the top hit by the game's title.
+            await LinkAsync(wikipedia, first, failed, ct);
+            if (Named(game, first.Names))
+                named.Add(first);
+        }
+        foreach (var candidate in named)
+            await LoadSteamAsync(steam, wikipedia, candidate, failed, ct);
+        foreach (var candidate in candidates.Where(c => c.Rank == 1 && c.Entity is null && Wanted(c.Names)).Take(MaxSteamPages))
+            await LinkAsync(wikipedia, candidate, failed, ct);
+
+        foreach (var candidate in candidates)
+            candidate.Fits = GameEvidence.IsSure(game, candidate);
+        // The best loose hit, as shops order them.
+        var guess = TitleMatch.Best(game.Title, candidates.Where(c => c.Rank == 0).ToList(), c => c.Title)
+            ?? TitleMatch.Best(game.Title, candidates.Where(c => c.Rank == 1).ToList(), c => c.Title);
+        candidates = Ordered(candidates);
+        var (choice, sure) = Choose(game, candidates, guess);
+        return new(candidates, choice, sure, [.. failed.Distinct()]);
+    }
+
+    /// <summary>One entry by its source, null if it does not exist.</summary>
+    public async Task<(Candidate? Found, List<string> Failed)> ByIdAsync(Game game, string source, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
+        var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
+        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var entry = new Entry(game.Title, source, null);
+        var failed = new List<string>();
+        Candidate? found = null;
+        if (entry.SteamId is { } app)
+        {
+            var candidate = new Candidate(source, SteamAddress(app));
+            await LoadSteamAsync(steam, wikipedia, candidate, failed, ct);
+            found = candidate.Page is null ? null : candidate;
+        }
+        else if (entry.GogId is { } id)
+        {
+            var page = await AskAsync("GOG", () => gog.ProductAsync(id, ct), failed, ct);
+            if (page is not null)
+            {
+                found = new Candidate(source, GogAddress(page.Slug));
+                Add(found, page);
+                await LinkAsync(wikipedia, found, failed, ct);
+            }
+        }
+        else if (Wikidata().Match(source) is { Success: true } match)
+        {
+            var known = await AskAsync("Wikipedia", () => wikipedia.ByIdAsync(match.Groups[1].Value, ct), failed, ct);
+            if (known is not null)
+            {
+                found = new Candidate(source, WikidataAddress(known.Id));
+                found.Add(known);
+            }
+        }
+        if (found is not null)
+        {
+            found.Fits = GameEvidence.IsSure(game, found);
+            if (failed.Count == 0)
+                Remember(_entries, source, found);
+        }
+        return (found, failed);
+    }
+
+    /// <summary>The entries an address or id names, or those a search for the title finds.</summary>
+    public async Task<Matching> FindAsync(Game game, string query, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
+        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var failed = new List<string>();
+        string? source = null;
+        var isAddress = true;
+        if (IsSource(query))
+            source = query;
+        else if (Uri.TryCreate(query, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+        {
+            var path = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (uri.Host == "store.steampowered.com" && path is ["app", var app, ..])
+                source = $"steam:{app}";
+            else if (uri.Host is "www.gog.com" or "gog.com" && Array.IndexOf(path, "game") is var at and >= 0 && at + 1 < path.Length)
+            {
+                var slug = path[at + 1];
+                var product = (await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(slug.Replace('_', ' '), ct), failed, ct))
+                    ?.FirstOrDefault(p => p.Slug == slug);
+                source = product is null ? null : $"gog:{product.Id}";
+            }
+            else if (uri.Host is "www.wikidata.org" or "wikidata.org" && path is [.., var item])
+                source = $"wikidata:{item}";
+            else if (uri.Host.Split('.') is [var language and ("de" or "en"), .., "wikipedia", "org"] && path is ["wiki", .. var page])
+            {
+                var title = HttpUtility.UrlDecode(string.Join('/', page)).Replace('_', ' ');
+                var entry = await AskAsync("Wikipedia", () => wikipedia.BySitelinkAsync(language, title, ct), failed, ct);
+                source = entry is null ? null : entry.SteamIds.Count > 0 ? $"steam:{entry.SteamIds[0]}" : $"wikidata:{entry.Id}";
+            }
+        }
+        else
+            isAddress = false;
+
+        if (!isAddress)
+            return await SearchAsync(game, query, ct);
+        var candidates = new List<Candidate>();
+        // Wikidata is only the entry of a game that no shop has.
+        if (source is not null && IsSource(source) && Wikidata().Match(source) is { Success: true } wikidata)
+        {
+            var known = await AskAsync("Wikipedia", () => wikipedia.ByIdAsync(wikidata.Groups[1].Value, ct), failed, ct);
+            if (known is { SteamIds.Count: > 0 })
+                source = $"steam:{known.SteamIds[0]}";
+            else if (known is { GogSlugs: [var slug, ..] }
+                && (await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(slug.Replace('_', ' '), ct), failed, ct))
+                    ?.FirstOrDefault(p => p.Slug == slug) is { } product)
+                source = $"gog:{product.Id}";
+        }
+        if (source is not null && IsSource(source))
+        {
+            var (found, missing) = await ByIdAsync(game, source, ct);
+            if (found is not null)
+                candidates.Add(found);
+            failed.AddRange(missing);
+        }
+        return new(candidates, candidates.FirstOrDefault(), false, [.. failed.Distinct()]);
+    }
+
+    public static bool IsSource(string source) => SourcePattern().IsMatch(source);
+
+    public static string? AddressOf(string? source) => source?.Split(':') switch
+    {
+        ["steam", var id] when long.TryParse(id, out var app) => SteamAddress(app),
+        ["wikidata", var id] => WikidataAddress(id),
+        _ => null,
+    };
+
+    private static string SteamAddress(long id) => $"https://store.steampowered.com/app/{id}/";
+    private static string GogAddress(string? slug) =>
+        slug is null ? "https://www.gog.com/" : $"https://www.gog.com/de/game/{Uri.EscapeDataString(slug)}";
+    private static string WikidataAddress(string id) => $"https://www.wikidata.org/wiki/{Uri.EscapeDataString(id)}";
+
+    /// <summary>Candidates whose name fits are the ones worth a closer look.</summary>
+    private static bool Named(Game game, IEnumerable<string> names) =>
+        names.Any(n => TitleMatch.IsSame(GameEvidence.TitleOf(game), n));
+
+    private Candidate Get(List<Candidate> candidates, string source, string address)
+    {
+        var found = candidates.Find(c => c.Source == source);
+        if (found is null)
+            candidates.Add(found = new Candidate(source, address));
+        return found;
+    }
+
+    private void Add(Candidate candidate, GogProduct product)
+    {
+        candidate.Product = product;
+        candidate.Add(product.Title);
+        candidate.Add(StoreText.YearIn(product.ReleaseDate));
+        if (product.Cover is not null)
+            Remember(_pictures, candidate.Source, product.Cover);
+    }
+
+    private async Task LoadSteamAsync(
+        SteamStore steam, Wikipedia wikipedia, Candidate candidate, List<string> failed, CancellationToken ct)
+    {
+        var id = StoreText.IdIn(candidate.Source, "steam")!.Value;
+        candidate.Page = PageOf(candidate.Source)
+            ?? await AskAsync("Steam", () => steam.PageAsync(id, "german", ct), failed, ct);
+        if (candidate.Page is not { } page)
+            return;
+        Remember(_pages, candidate.Source, page);
+        if (page.HeaderImage is not null)
+            Remember(_pictures, candidate.Source, page.HeaderImage);
+        candidate.Add(page.Name);
+        candidate.Add(StoreText.YearIn(page.ReleaseDate?.Date));
+        if (candidate.Entity is null)
+            await LinkAsync(wikipedia, candidate, failed, ct);
+    }
+
+    // What Wikidata says about a shop page.
+    private async Task LinkAsync(Wikipedia wikipedia, Candidate candidate, List<string> failed, CancellationToken ct)
+    {
+        var claim = candidate.Rank == 0 ? $"P1733={StoreText.IdIn(candidate.Source, "steam")}"
+            : candidate.Address.Split("/game/") is [_, var slug] ? $"P2725=game/{slug}" : null;
+        if (claim is null)
+            return;
+        var title = candidate.Title;
+        if (await AskAsync("Wikipedia", () => wikipedia.FindByClaimAsync(claim, title, ct), failed, ct) is { } entry)
+            candidate.Add(entry);
+    }
+
+    private async Task<T?> AskAsync<T>(string name, Func<Task<T?>> ask, List<string> failed, CancellationToken ct) where T : class
+    {
+        var (found, answered) = await pauses.AskAsync(name, ask, ct);
+        if (!answered)
+            failed.Add(name);
+        return found;
+    }
+
+    private static void Remember<T>(ConcurrentDictionary<string, T> cache, string key, T value)
+    {
+        if (cache.Count >= MaxRemembered)
+            cache.Clear();
+        cache[key] = value;
+    }
+
+    // Proven ones first, Steam before GOG before Wikidata, then as the websites ordered them.
+    private static List<Candidate> Ordered(List<Candidate> candidates) =>
+        [.. candidates.OrderBy(c => !c.Fits).ThenBy(c => c.Rank).Take(MaxCandidates)];
+
+    private static (Candidate? Choice, bool Sure) Choose(Game game, List<Candidate> candidates, Candidate? guess)
+    {
+        var proven = candidates.Where(c => c.Fits).ToList();
+        if (proven.Count == 0)
+            return (guess, false);
+        // Several proven entries may be the same game in several shops, or an original and its remake.
+        var games = new List<List<Candidate>>();
+        foreach (var candidate in proven)
+        {
+            if (games.Find(g => g.Any(other => IsSameGame(other, candidate))) is { } group)
+                group.Add(candidate);
+            else
+                games.Add([candidate]);
+        }
+        if (games.Count > 1)
+        {
+            if (game.Year is not { } year)
+                return (proven[0], false);
+            var nearest = games.Select(g => (Games: g, Off: g.SelectMany(c => c.Years).Select(y => Math.Abs(y - year)).DefaultIfEmpty(int.MaxValue).Min()))
+                .OrderBy(g => g.Off).ToList();
+            if (nearest[0].Off == nearest[1].Off)
+                return (proven[0], false);
+            return (nearest[0].Games[0], true);
+        }
+        return (games[0][0], true);
+
+        static bool IsSameGame(Candidate a, Candidate b) =>
+            a.Entity is not null && a.Entity.Id == b.Entity?.Id
+            || a.Rank != b.Rank && (a.Years.Count == 0 || b.Years.Count == 0 || a.Years.Any(x => b.Years.Any(y => Math.Abs(x - y) <= 1)));
+    }
+
+    /// <summary>Other ways to write a title, for searches that found nothing with it.</summary>
+    private static IEnumerable<string> Variants(string title)
+    {
+        var term = TitleMatch.SearchTerm(title);
+        var parts = Separator().Split(term, 2);
+        string[] variants =
+        [
+            TitleMatch.WithoutEditionWords(term),
+            parts[0],
+            term.Contains(':') ? term.Replace(":", " -") : term.Replace(" - ", ": "),
+            TitleMatch.OtherNumbers(term),
+            term.Replace("ae", "ä").Replace("oe", "ö").Replace("ue", "ü"),
+            term.Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue"),
+        ];
+        return variants.Select(v => v.Trim()).Where(v => v.Length > 1 && !v.Equals(term, StringComparison.OrdinalIgnoreCase)).Distinct();
+    }
+
+    [GeneratedRegex(@"^wikidata:(Q[1-9][0-9]{0,11})\z")]
+    private static partial Regex Wikidata();
+
+    [GeneratedRegex(@"^((steam|gog):[1-9][0-9]{0,11}|wikidata:Q[1-9][0-9]{0,11})\z")]
+    private static partial Regex SourcePattern();
+
+    [GeneratedRegex(@":| - ")]
+    private static partial Regex Separator();
+}

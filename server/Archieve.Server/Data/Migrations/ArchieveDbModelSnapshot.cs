@@ -66,6 +66,15 @@ namespace Archieve.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FoundDeveloper")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FoundGenre")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("FoundYear")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Genre")
                         .HasColumnType("TEXT");
 
@@ -76,6 +85,15 @@ namespace Archieve.Server.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("LogoSource")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MatchAddress")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MatchName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MatchState")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("NfoVersion")
@@ -92,6 +110,12 @@ namespace Archieve.Server.Data.Migrations
 
                     b.Property<string>("PicturesSource")
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("ReloadRequested")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ReplacePictures")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
@@ -120,6 +144,9 @@ namespace Archieve.Server.Data.Migrations
 
                     b.Property<bool>("WritingRequested")
                         .HasColumnType("INTEGER");
+
+                    b.PrimitiveCollection<string>("WrittenPictures")
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("Year")
                         .HasColumnType("INTEGER");

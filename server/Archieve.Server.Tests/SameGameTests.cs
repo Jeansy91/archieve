@@ -54,8 +54,8 @@ public class SameGameTests
     private static async Task<bool> WriteAsync(TestServer server) =>
         await Fetcher(server).WriteNextAsync(Ct) || await Fetcher(server).WriteNextAsync(Ct);
 
-    private static async Task<List<UnsureGame>> UnsureAsync(HttpClient admin) =>
-        (await admin.GetFromJsonAsync<AiInfo>("/api/ai", Ct))!.Unsure;
+    private static async Task<List<(Guid, string)>> UnsureAsync(HttpClient admin) =>
+        [.. (await admin.GetFromJsonAsync<MatchList>("/api/matches", Ct))!.Open.Select(m => (m.Id, m.Title))];
 
     [Theory]
     // A German title that only Wikidata knows.
@@ -73,9 +73,9 @@ public class SameGameTests
         var (server, admin, id, writer) = await StartAsync(Web(found, steam, steamYear, alias is null ? [] : [alias], years), folder);
         await using var _ = server;
         var shown = (await PageAsync(admin, id)).Description;
-        Assert.Empty(await UnsureAsync(admin));
+        Assert.Equal(used ? 0 : 1, (await UnsureAsync(admin)).Count);
 
-        Assert.True(await WriteAsync(server));
+        Assert.Equal(used, await WriteAsync(server));
         Assert.Equal(used, writer.Calls.Count == 1);
         var page = await PageAsync(admin, id);
         if (used)
@@ -88,8 +88,8 @@ public class SameGameTests
         {
             // What is shown stays.
             Assert.Equal((shown, null), (page.Description, page.DescriptionBy));
-            Assert.Equal([new UnsureGame(id, page.Title)], await UnsureAsync(admin));
-            Assert.False(await WriteAsync(server));
+            Assert.Equal([(id, page.Title)], await UnsureAsync(admin));
+            Assert.Equal(1, (await admin.GetFromJsonAsync<AiInfo>("/api/ai", Ct))!.UnsureCount);
         }
     }
 
@@ -103,9 +103,9 @@ public class SameGameTests
             """{"title":"Portal","release_date":"1998-01-01","description":{"full":"<p>Der Text von GOG.</p>"}}""";
         var (server, admin, id, writer) = await StartAsync(web, "Portal (2005)");
         await using var _ = server;
-        Assert.True(await WriteAsync(server));
-        Assert.Empty(writer.Calls);
-        Assert.Contains("gog:9", (await PageAsync(admin, id)).DescriptionSources);
+        Assert.False(await WriteAsync(server));
+        // GOG's game is another one than the guess, so its text is not shown either.
+        Assert.DoesNotContain("gog:9", (await PageAsync(admin, id)).DescriptionSources);
 
         (await admin.PostAsync($"/api/games/{id}/description/rewrite", null, Ct)).EnsureSuccessStatusCode();
         Assert.True(await WriteAsync(server));
@@ -121,18 +121,20 @@ public class SameGameTests
     [Fact]
     public async Task Without_Wikidata_the_game_is_tried_again()
     {
-        var web = Web("Die Gilde 2", "The Guild II", 2006, ["Die Gilde 2"]);
+        var web = Web("The Guild II", "The Guild II", 2006, ["Die Gilde 2"]);
         web.Failures["www.wikidata.org"] = HttpStatusCode.ServiceUnavailable;
-        var (server, admin, _, writer) = await StartAsync(web, "Die Gilde 2");
+        var (server, admin, id, writer) = await StartAsync(web, "Die Gilde 2");
         await using var disposed = server;
 
-        server.Clock.Advance(DetailsFetcher.Pause);
-        Assert.True(await WriteAsync(server));
+        server.Clock.Advance(SourcePauses.Length);
+        Assert.Null((await PageAsync(admin, id)).Match.State);
+        Assert.False(await WriteAsync(server));
         Assert.Empty(writer.Calls);
         Assert.Empty(await UnsureAsync(admin));
 
         web.Failures.Clear();
-        server.Clock.Advance(DetailsFetcher.Pause);
+        server.Clock.Advance(SourcePauses.Length);
+        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
         Assert.True(await WriteAsync(server));
         Assert.Single(writer.Calls);
     }

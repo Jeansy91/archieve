@@ -13,7 +13,8 @@ public record ScanResult(int Added, int Missing, int Total);
 
 /// <summary>Brings the database in line with the games folders.</summary>
 public partial class LibraryScanner(
-    GamesFolder folder, GameMedia media, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time)
+    GamesFolder folder, GameMedia media, CoverFetcher fetcher, SourcePauses pauses, IServiceScopeFactory scopes,
+    TimeProvider time)
 {
     // Folders that a NAS or an operating system puts next to the games.
     private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -42,6 +43,8 @@ public partial class LibraryScanner(
         {
             // Measuring many large folders takes a while, so it happens before the database is touched.
             var result = await SaveAsync(await Task.Run(ReadFolders));
+            // Scanning by hand also means: ask again.
+            pauses.Clear();
             fetcher.Start();
             return result;
         }
@@ -141,6 +144,11 @@ public partial class LibraryScanner(
             game.IsGog = entry.IsGog;
             await media.TakeOverAsync(game, entry.Media);
             // Scanning by hand is also the way to look again for what was not found before.
+            // What an admin said is never undone by itself.
+            if (game is { MatchState: "unsure", DetailsSource: null })
+                game.MatchState = null;
+            if (game.MatchState == "none")
+                continue;
             if (game.DetailsSource is null)
                 game.DetailsCheckedAt = null;
             if (game.DetailsSource is null && game.DescriptionSources is null)
@@ -173,6 +181,9 @@ public partial class LibraryScanner(
             game.Edition = after.Edition;
         if (game.Year == before.Year)
             game.Year = after.Year;
+        // Another name may mean another game.
+        if ((before.Title != after.Title || before.Year != after.Year) && game.MatchState is "sure" or "unsure")
+            game.MatchState = null;
         game.Folder = key;
         return game;
     }
@@ -187,6 +198,13 @@ public partial class LibraryScanner(
         {
             return null;
         }
+    }
+
+    /// <summary>The year in the name of a game's folder or archive, or null.</summary>
+    public static int? YearInName(string key)
+    {
+        var name = key[(key.LastIndexOf('/') + 1)..];
+        return NamesFor(NameOf(name, ArchiveExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase))).Year;
     }
 
     /// <summary>"Gothic II [Gold Edition] (2003)" becomes the title "Gothic II", the edition "Gold Edition" and the year 2003.</summary>

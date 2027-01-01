@@ -13,7 +13,7 @@ public interface ICoverSource
     bool IsConfigured => true;
 
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
-    Task<Cover?> FindAsync(string title, CancellationToken ct);
+    Task<Cover?> FindAsync(Entry entry, CancellationToken ct);
 }
 
 /// <summary>A website that has banners and logos.</summary>
@@ -22,12 +22,11 @@ public interface IArtSource
     string Name { get; }
     bool IsConfigured => true;
 
-    /// <param name="details">See <see cref="Data.Game.DetailsSource"/>.</param>
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
-    Task<Cover?> FindBannerAsync(string title, string? details, CancellationToken ct);
+    Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct);
 
     /// <inheritdoc cref="FindBannerAsync"/>
-    Task<Cover?> FindLogoAsync(string title, string? details, CancellationToken ct);
+    Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct);
 }
 
 /// <summary>Has portrait covers for nearly everything, old consoles included, but needs a free key.</summary>
@@ -41,49 +40,58 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
     private record Art(long Id, string Url);
 
     // Banner and logo of a game are asked for one after the other.
-    private (string Title, Game? Game)? _last;
+    private (Entry Entry, Game? Game)? _last;
 
     public string Name => "SteamGridDB";
     public bool IsConfigured => !string.IsNullOrEmpty(_key);
 
-    public async Task<Cover?> FindAsync(string title, CancellationToken ct)
+    public async Task<Cover?> FindAsync(Entry entry, CancellationToken ct)
     {
-        if (await SearchAsync(title, ct) is not { } game)
-            return null;
         // The thumbnail is large enough for a tile and a fraction of the full picture's size.
-        var grids = await GetAsync<Grid>(
-            $"grids/game/{game.Id}?dimensions=600x900,342x482,660x930&types=static&nsfw=false&humor=false", ct);
+        var grids = await ForGameAsync<Grid>("grids", "dimensions=600x900,342x482,660x930&types=static&nsfw=false&humor=false", entry, ct);
         return grids.Count > 0 && await http.GetPictureAsync(grids[0].Thumb, "steamgriddb.com", ct) is { } picture
             ? new Cover($"steamgriddb:{grids[0].Id}", picture)
             : null;
     }
 
-    public Task<Cover?> FindBannerAsync(string title, string? details, CancellationToken ct) =>
+    public Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct) =>
         // The full picture of a banner can have more than 10 MB, its thumbnail is too small for the page.
-        FindArtAsync("heroes", "dimensions=1920x620,3840x1240&mimes=image/jpeg,image/webp&types=static", title, ct);
+        FindArtAsync("heroes", "dimensions=1920x620,3840x1240&mimes=image/jpeg,image/webp&types=static", entry, ct);
 
-    public Task<Cover?> FindLogoAsync(string title, string? details, CancellationToken ct) =>
-        FindArtAsync("logos", "mimes=image/png,image/webp&types=static", title, ct);
+    public Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct) =>
+        FindArtAsync("logos", "mimes=image/png,image/webp&types=static", entry, ct);
 
-    private async Task<Cover?> FindArtAsync(string kind, string options, string title, CancellationToken ct)
+    private async Task<Cover?> FindArtAsync(string kind, string options, Entry entry, CancellationToken ct)
     {
-        if (await SearchAsync(title, ct) is not { } game)
-            return null;
-        var art = await GetAsync<Art>($"{kind}/game/{game.Id}?{options}&nsfw=false&humor=false", ct);
+        var art = await ForGameAsync<Art>(kind, options + "&nsfw=false&humor=false", entry, ct);
         return art.Count > 0 && await http.GetPictureAsync(art[0].Url, "steamgriddb.com", ct) is { } picture
             ? new Cover($"steamgriddb:{art[0].Id}", picture)
             : null;
     }
 
-    private async Task<Game?> SearchAsync(string title, CancellationToken ct)
+    // By the Steam id where there is one, otherwise by what the entry or the game is called.
+    private async Task<List<T>> ForGameAsync<T>(string kind, string options, Entry entry, CancellationToken ct)
     {
-        if (_last?.Title != title)
+        if (entry.SteamId is { } app && await GetAsync<T>($"{kind}/steam/{app}?{options}", ct) is { Count: > 0 } found)
+            return found;
+        return await SearchAsync(entry, ct) is { } game ? await GetAsync<T>($"{kind}/game/{game.Id}?{options}", ct) : [];
+    }
+
+    private async Task<Game?> SearchAsync(Entry entry, CancellationToken ct)
+    {
+        if (_last?.Entry != entry)
         {
-            var games = await GetAsync<Game>($"search/autocomplete/{Uri.EscapeDataString(TitleMatch.SearchTerm(title))}", ct);
-            _last = (title, TitleMatch.Best(title, games, g => g.Name));
+            Game? game = null;
+            if (entry.Name is { } name)
+                game = (await AutocompleteAsync(name, ct)).FirstOrDefault(g => TitleMatch.IsSame(name, g.Name));
+            game ??= TitleMatch.Best(entry.Title, await AutocompleteAsync(entry.Title, ct), g => g.Name);
+            _last = (entry, game);
         }
         return _last.Value.Game;
     }
+
+    private Task<List<Game>> AutocompleteAsync(string title, CancellationToken ct) =>
+        GetAsync<Game>($"search/autocomplete/{Uri.EscapeDataString(TitleMatch.SearchTerm(title))}", ct);
 
     private async Task<List<T>> GetAsync<T>(string path, CancellationToken ct)
     {
@@ -97,81 +105,83 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
     }
 }
 
+/// <summary>A game as GOG lists it.</summary>
+public record GogProduct(
+    string Id, string Title, string? Slug, string? Cover, string? Genre, string? Developer, string? ReleaseDate);
+
 /// <summary>The catalogue behind the GOG shop. Public, but GOG does not document it.</summary>
-public partial class GogCatalog(HttpClient http) : ICoverSource, IDetailsSource
+public partial class GogCatalog(HttpClient http) : ICoverSource
 {
     private record Answer(List<Product>? Products);
     private record Product(
-        string Id, string Title, string? CoverVertical, List<Genre>? Genres, List<string>? Developers, string? ReleaseDate);
+        string Id, string Title, string? Slug, string? CoverVertical, List<Genre>? Genres, List<string>? Developers, string? ReleaseDate);
     private record Genre(string Name);
 
     public string Name => "GOG";
 
-    public async Task<Cover?> FindAsync(string title, CancellationToken ct) =>
-        await SearchAsync(title, ct) is { CoverVertical: { } address } product
+    // Only for entries of this shop. The catalogue cannot be asked by id.
+    public async Task<Cover?> FindAsync(Entry entry, CancellationToken ct) =>
+        entry.GogId is { } id
+        && (await ProductsAsync(entry.Name ?? entry.Title, ct)).FirstOrDefault(p => p.Id == id) is { Cover: { } address }
         && await http.GetPictureAsync(address, "gog-statics.com", ct) is { } picture
-            ? new Cover($"gog:{product.Id}", picture)
+            ? new Cover($"gog:{id}", picture)
             : null;
 
-    private async Task<Product?> SearchAsync(string title, CancellationToken ct)
+    public async Task<List<GogProduct>> ProductsAsync(string title, CancellationToken ct)
     {
         var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
         var answer = await http.GetFromJsonAsync<Answer>(
             $"https://catalog.gog.com/v1/catalog?limit=20&query=like:{term}&order=desc:score&productType=in:game,pack"
             + "&countryCode=DE&locale=de-DE&currencyCode=EUR", ct);
-        return TitleMatch.Best(title, answer?.Products ?? [], p => p.Title);
+        return [.. (answer?.Products ?? []).Select(p => new GogProduct(
+            p.Id, p.Title, p.Slug, p.CoverVertical, p.Genres?.FirstOrDefault()?.Name, p.Developers?.FirstOrDefault(), p.ReleaseDate))];
     }
 }
 
 /// <summary>The search behind the Steam shop. Public, but Valve does not document it.</summary>
-public partial class SteamStore(HttpClient http) : ICoverSource, IDetailsSource, IArtSource
+public partial class SteamStore(HttpClient http, SteamLimit limit) : ICoverSource, IArtSource
 {
-    private record Answer(List<App>? Items);
-    private record App(long Id, string Name);
-    private record Details(DetailsData? Data);
-    private record DetailsData([property: JsonPropertyName("header_image")] string? HeaderImage);
+    private record Answer(List<SteamApp>? Items);
 
     public string Name => "Steam";
 
-    public async Task<Cover?> FindAsync(string title, CancellationToken ct)
+    public async Task<Cover?> FindAsync(Entry entry, CancellationToken ct)
     {
-        if (await SearchAsync(title, ct) is not { } app)
+        if (entry.SteamId is not { } app)
             return null;
-
-        var picture = await http.GetPictureAsync(
-            $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app.Id}/library_600x900.jpg",
-            "steamstatic.com", ct);
-        if (picture is null)
-        {
-            // Newer games keep the portrait cover at an address nobody can guess. The wide picture is listed.
-            var details = await http.GetFromJsonAsync<Dictionary<string, Details>>(
-                $"https://store.steampowered.com/api/appdetails?appids={app.Id}&filters=basic", ct);
-            if (details?.Values.FirstOrDefault()?.Data?.HeaderImage is { } header)
-                picture = await http.GetPictureAsync(header, "steamstatic.com", ct);
-        }
-        return picture is null ? null : new Cover($"steam:{app.Id}", picture);
+        var picture = await http.GetPictureAsync(CoverAddress(app), "steamstatic.com", ct);
+        // Newer games keep the portrait cover at an address nobody can guess. The wide picture is listed.
+        if (picture is null && (await PageAsync(app, "german", ct))?.HeaderImage is { } header)
+            picture = await http.GetPictureAsync(header, "steamstatic.com", ct);
+        return picture is null ? null : new Cover($"steam:{app}", picture);
     }
 
-    public Task<Cover?> FindBannerAsync(string title, string? details, CancellationToken ct) => FindArtAsync(details, "library_hero.jpg", ct);
+    public static string CoverAddress(long app) =>
+        $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app}/library_600x900.jpg";
 
-    public Task<Cover?> FindLogoAsync(string title, string? details, CancellationToken ct) => FindArtAsync(details, "logo.png", ct);
+    public Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct) => FindArtAsync(entry, "library_hero.jpg", ct);
+
+    public Task<Cover?> FindLogoAsync(Entry entry, CancellationToken ct) => FindArtAsync(entry, "logo.png", ct);
 
     // Newer games keep these at addresses nobody can guess. Then the next source has to help.
-    private async Task<Cover?> FindArtAsync(string? details, string file, CancellationToken ct) =>
-        details?.Split(':') is ["steam", var id] && long.TryParse(id, out var app)
+    private async Task<Cover?> FindArtAsync(Entry entry, string file, CancellationToken ct) =>
+        entry.SteamId is { } app
         && await http.GetPictureAsync(
             $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app}/{file}", "steamstatic.com", ct) is { } picture
-            ? new Cover(details, picture)
+            ? new Cover(entry.Source!, picture)
             : null;
 
-    private async Task<App?> SearchAsync(string title, CancellationToken ct)
+    public async Task<List<SteamApp>> SearchAsync(string title, CancellationToken ct)
     {
         var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
+        await limit.WaitAsync(ct);
         var answer = await http.GetFromJsonAsync<Answer>(
             $"https://store.steampowered.com/api/storesearch/?term={term}&l=german&cc=DE", ct);
-        return TitleMatch.Best(title, answer?.Items ?? [], a => a.Name);
+        return answer?.Items ?? [];
     }
 }
+
+public record SteamApp(long Id, string Name);
 
 public static class PictureDownload
 {

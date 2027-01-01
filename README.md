@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.webp"><img src="docs/screenshots/library-light.webp" width="900" alt="The library: games with covers in leaning rows, sorted by letter"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/library-dark.webp"><img src="docs/screenshots/library-light.webp" width="900" alt="The library: games with their covers, sorted by letter"></picture>
 </p>
 
 > [!NOTE]

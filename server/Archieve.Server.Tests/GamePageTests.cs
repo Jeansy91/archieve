@@ -198,4 +198,71 @@ public class GamePageTests
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
         Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsJsonAsync(url, new DescriptionChange("x"), Ct)).StatusCode);
     }
+
+    private static Task<HttpResponseMessage> PutStartFileAsync(HttpClient client, Guid id, string system, string? path) =>
+        client.PutAsJsonAsync($"/api/games/{id}/start-files/{system}", new StartFileChange(path), Ct);
+
+    private static async Task<StartFiles> StartFilesAsync(HttpClient client, Guid id) =>
+        (await client.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!.StartFiles;
+
+    [Fact]
+    public async Task Start_files_are_set_and_removed_for_each_system()
+    {
+        await using var server = new TestServer();
+        var (admin, id) = await AddGameAsync(server, "Portal");
+        Assert.Equal(new StartFiles(null, null, null), await StartFilesAsync(admin, id));
+
+        var response = await PutStartFileAsync(admin, id, "windows", @"  Bin\Game.exe ");
+        Assert.Equal(new StartFiles("Bin/Game.exe", null, null), (await response.Content.ReadFromJsonAsync<GamePage>(Ct))!.StartFiles);
+        await PutStartFileAsync(admin, id, "linux", "game.sh");
+        await PutStartFileAsync(admin, id, "mac", "Game.app/Contents/MacOS/Game");
+        await PutStartFileAsync(admin, id, "linux", "start.sh");
+        Assert.Equal(new StartFiles("Bin/Game.exe", "start.sh", "Game.app/Contents/MacOS/Game"), await StartFilesAsync(admin, id));
+
+        await PutStartFileAsync(admin, id, "windows", null);
+        await PutStartFileAsync(admin, id, "linux", "");
+        await PutStartFileAsync(admin, id, "mac", "   ");
+        Assert.Equal(new StartFiles(null, null, null), await StartFilesAsync(admin, id));
+    }
+
+    [Theory]
+    [InlineData("/a.exe")]
+    [InlineData(@"C:\a.exe")]
+    [InlineData(@"\\server\a.exe")]
+    [InlineData("../a.exe")]
+    [InlineData("a/../../b.exe")]
+    [InlineData("a//b.exe")]
+    [InlineData("./a.exe")]
+    [InlineData("a/")]
+    [InlineData("a/.. /b.exe")]
+    [InlineData("a/ b.exe")]
+    [InlineData("a.exe:x")]
+    [InlineData("a\u0001.exe")]
+    [InlineData(null)]
+    public async Task Paths_that_could_leave_the_game_are_rejected(string? path)
+    {
+        // Null stands for a path that is too long.
+        path ??= new string('a', 1001);
+        await using var server = new TestServer();
+        var (admin, id) = await AddGameAsync(server, "Portal");
+        await PutStartFileAsync(admin, id, "windows", "Game.exe");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await PutStartFileAsync(admin, id, "windows", path)).StatusCode);
+        Assert.Equal(new StartFiles("Game.exe", null, null), await StartFilesAsync(admin, id));
+    }
+
+    [Fact]
+    public async Task Only_admins_set_start_files_of_games_and_systems_that_exist()
+    {
+        await using var server = new TestServer();
+        var (admin, id) = await AddGameAsync(server, "Portal");
+        var (member, _) = await server.CreateMemberAsync(admin, "Mia");
+
+        foreach (var system in new[] { "amiga", "Windows" })
+            Assert.Equal(HttpStatusCode.NotFound, (await PutStartFileAsync(admin, id, system, "a.exe")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PutStartFileAsync(admin, Guid.NewGuid(), "windows", "a.exe")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PutStartFileAsync(member, id, "windows", "a.exe")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PutStartFileAsync(server.CreateClient(), id, "windows", "a.exe")).StatusCode);
+        Assert.Equal(new StartFiles(null, null, null), await StartFilesAsync(member, id));
+    }
 }

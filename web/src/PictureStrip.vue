@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, onUpdated, ref } from "vue";
 import MediaIcon from "./MediaIcon.vue";
-import { previewAddress, type ExtraFile } from "./lib/api";
-import { nameOf } from "./lib/extras";
 
-defineProps<{ id: string; files: ExtraFile[]; /** Show the first one large. */ opening: boolean }>();
-const emit = defineEmits<{ view: [ExtraFile] }>();
+defineProps<{
+  pictures: { key: string; name: string; address: string }[];
+  /** Large address of the first picture. When given, it is shown large and left out of the row. */
+  opening?: string;
+  /** Two rows instead of one. */
+  double?: boolean;
+}>();
+const emit = defineEmits<{ view: [index: number] }>();
 
 const strip = ref<HTMLUListElement | null>(null);
 const before = ref(false);
@@ -18,6 +22,8 @@ function update() {
 }
 const observer = new ResizeObserver(update);
 onMounted(() => observer.observe(strip.value!));
+// Other pictures do not change the size of the row itself.
+onUpdated(update);
 onBeforeUnmount(() => observer.disconnect());
 
 // A little less than what is visible, so that the eye finds its place again.
@@ -26,14 +32,13 @@ const turn = (direction: number) => strip.value!.scrollBy({ left: direction * st
 
 <template>
   <div class="pictures">
-    <button v-if="opening" class="opening" :aria-label="`${nameOf(files[0]!)} ansehen`" :title="nameOf(files[0]!)" @click="emit('view', files[0]!)">
-      <img :src="previewAddress(id, files[0]!, true)" alt="" loading="lazy" decoding="async" />
+    <button v-if="opening" class="opening" :aria-label="`${pictures[0]!.name} ansehen`" :title="pictures[0]!.name" @click="emit('view', 0)">
+      <img :src="opening" alt="" loading="lazy" decoding="async" />
     </button>
-    <!-- Few pictures fill one row, many two. -->
-    <ul ref="strip" :class="{ double: files.length > 7 }" @scroll.passive="update">
-      <li v-for="file in opening ? files.slice(1) : files" :key="file.path">
-        <button :aria-label="`${nameOf(file)} ansehen`" :title="nameOf(file)" @click="emit('view', file)">
-          <img :src="previewAddress(id, file)" alt="" loading="lazy" decoding="async" />
+    <ul ref="strip" :class="{ double }" @scroll.passive="update">
+      <li v-for="(picture, index) in opening ? pictures.slice(1) : pictures" :key="picture.key">
+        <button :aria-label="`${picture.name} ansehen`" :title="picture.name" @click="emit('view', opening ? index + 1 : index)">
+          <img :src="picture.address" alt="" loading="lazy" decoding="async" />
         </button>
       </li>
     </ul>

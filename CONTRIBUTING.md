@@ -78,6 +78,8 @@ node scripts/wiki-sync/build.mjs /tmp/wiki
 
 GitHub then publishes the image and creates the release with the Windows installer.
 
+The installers from `main` and from tags are signed with [minisign](https://jedisct1.github.io/minisign/), with the secret `CLIENT_SIGNING_KEY` of the environment `client-signing`. Installed clients accept only updates that match `client/update.pub`. If you exchange the key, they have to be installed again by hand.
+
 ## License
 
 By contributing, you agree that your contributions are licensed under the [GNU Affero General Public License v3.0](LICENSE).

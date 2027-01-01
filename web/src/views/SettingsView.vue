@@ -4,6 +4,7 @@ import { useAction } from "../lib/action";
 import { told } from "../lib/api";
 import { client, type GamesFolder } from "../lib/client";
 import RemoteAccess from "../RemoteAccess.vue";
+import RenewalCard from "../RenewalCard.vue";
 import { spaceText, watchSpace } from "../lib/folders";
 import { countGames } from "../lib/games";
 import { installed, refresh } from "../lib/installed";
@@ -150,5 +151,7 @@ async function keep(path: string) {
     </section>
 
     <RemoteAccess />
+
+    <RenewalCard />
   </main>
 </template>

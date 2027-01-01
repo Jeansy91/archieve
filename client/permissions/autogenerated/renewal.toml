@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-renewal"
+description = "Enables the renewal command without any pre-configured scope."
+commands.allow = ["renewal"]
+
+[[permission]]
+identifier = "deny-renewal"
+description = "Denies the renewal command without any pre-configured scope."
+commands.deny = ["renewal"]

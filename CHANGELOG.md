@@ -32,6 +32,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Windows client
 
+- [Updates itself](docs/user/windows-client.md#new-versions-of-the-client) from your server, in the background and only when nothing is running. **Version 0.1.0 cannot do that yet: download the client once more** and install it over the old one.
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and a window for installing a game lets you choose version and folder
 - Takes [installations from the web](docs/user/install-from-web.md) if you allow it in the settings. It then starts with Windows and waits next to the clock.
 - Admins get from a game's page to its administration in the browser with [**Im Web bearbeiten**](docs/user/windows-client.md#install-a-game)

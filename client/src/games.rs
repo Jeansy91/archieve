@@ -364,6 +364,26 @@ impl Games {
         }
     }
 
+    /// What a restart of the client would cut off, in words for the user. None if no game is
+    /// installing, updating, being removed or running.
+    pub fn occupied(&self) -> Option<&'static str> {
+        let jobs = self.jobs.lock().unwrap();
+        let busy = self.busy.lock().unwrap();
+        if !busy.running.is_empty() {
+            Some("Es läuft noch ein Spiel. Beende es und versuche es dann noch einmal.")
+        } else if jobs.values().any(|j| j.status != Status::Failed) {
+            Some(
+                "Es wird noch ein Spiel installiert oder aktualisiert. Warte, bis das fertig ist, und versuche es dann noch einmal.",
+            )
+        } else if !busy.changing.is_empty() {
+            Some(
+                "Es wird noch ein Spiel geändert oder gelöscht. Warte kurz und versuche es dann noch einmal.",
+            )
+        } else {
+            None
+        }
+    }
+
     pub fn folder(&self) -> Option<PathBuf> {
         self.current().folder
     }
@@ -2540,6 +2560,35 @@ pub(crate) mod tests {
         assert_eq!(shown.program.as_deref(), Some("b.sh"));
         assert!(shown.entries.is_empty());
         assert!(!setup.folder.join(".archieve/games.json.damaged").exists());
+    }
+
+    #[tokio::test]
+    async fn the_client_is_idle_only_without_anything_going_on() {
+        let setup = Setup::new().await;
+        assert!(setup.games.occupied().is_none());
+        let mut job = Job::new();
+        for status in [
+            Status::Waiting,
+            Status::Loading,
+            Status::Unpacking,
+            Status::Applying,
+        ] {
+            job.status = status;
+            setup.games.jobs.lock().unwrap().insert(ID.into(), job);
+            assert!(setup.games.occupied().is_some(), "{status:?}");
+            job = setup.games.jobs.lock().unwrap().remove(ID).unwrap();
+        }
+        // A failed one waits for the user, also after a restart.
+        job.status = Status::Failed;
+        setup.games.jobs.lock().unwrap().insert(ID.into(), job);
+        assert!(setup.games.occupied().is_none());
+        setup.games.busy.lock().unwrap().running.push(ID.into());
+        assert!(setup.games.occupied().is_some());
+        setup.games.busy.lock().unwrap().running.clear();
+        setup.games.busy.lock().unwrap().changing.insert(ID.into());
+        assert!(setup.games.occupied().is_some());
+        setup.games.busy.lock().unwrap().changing.clear();
+        assert!(setup.games.occupied().is_none());
     }
 
     #[cfg(unix)]

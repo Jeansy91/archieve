@@ -71,6 +71,20 @@ export interface Remote {
   problem: string | null;
 }
 
+/** The version of the client, and how updating it is going. */
+export interface Renewal {
+  version: string;
+  /** Null for a client that was built by oneself. */
+  build: number | null;
+  /** "unknown" as long as no server has said whether there is something newer. */
+  state: "off" | "unknown" | "current" | "loading" | "ready" | "failed";
+  /** The version that is ready to be installed. */
+  next: string | null;
+  nextBuild: number | null;
+  /** German, shown as it is. */
+  problem: string | null;
+}
+
 /** What only the desktop client can do. */
 export const client = {
   server: () => invoke<string | null>("server"),
@@ -85,6 +99,12 @@ export const client = {
   request: (method: string, path: string, body?: unknown) =>
     invoke<Answer | null>("request", { method, path, body: body ?? null }),
   games: () => invoke<Overview>("games"),
+  /** The event "renewal" tells when this changes. */
+  renewal: () => invoke<Renewal>("renewal"),
+  /** Installs the new version and restarts. Fails with a text for the user. */
+  renew: () => invoke<void>("renew"),
+  /** So that no restart cuts off music or a video. */
+  setPlaying: (playing: boolean) => invoke<void>("set_playing", { playing }),
   /** The event "remote" tells when this changes. */
   remote: () => invoke<Remote>("remote"),
   /** Fails with a text for the user. */

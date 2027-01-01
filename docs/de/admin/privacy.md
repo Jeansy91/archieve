@@ -1,6 +1,6 @@
 # Datenschutz und Sicherheit
 
-Es gibt keine Telemetrie, kein Konto bei uns und keine Cloud. Dein Browser und der Client sprechen nur mit deinem Server.
+Es gibt keine Telemetrie, kein Konto bei uns und keine Cloud. Dein Browser und der Client sprechen nur mit deinem Server, auch für Updates des Clients.
 
 ## Was deinen Server verlässt
 

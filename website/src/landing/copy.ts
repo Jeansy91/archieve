@@ -78,7 +78,6 @@ export const copy = {
       title: 'What is planned',
       text: 'None of this exists yet:',
       items: [
-        'updating installed games in the client',
         'running GOG installers',
         'dependencies such as Visual C++ and DirectX',
         'playing games of older consoles in the browser',
@@ -190,7 +189,6 @@ export const copy = {
       title: 'Was geplant ist',
       text: 'Nichts davon gibt es bisher:',
       items: [
-        'installierte Spiele im Client aktualisieren',
         'Installer von GOG ausführen',
         'Abhängigkeiten wie Visual C++ und DirectX',
         'Spiele älterer Konsolen im Browser spielen',

@@ -275,7 +275,7 @@ There is no telemetry. To find covers and texts, your server sends the titles of
 
 ## Planned
 
-Updating installed games, dependencies such as Visual C++ and DirectX, running GOG installers, older consoles in the browser and downloads from a GOG account. None of this exists yet, see the [roadmap](docs/architecture.md#roadmap).
+Dependencies such as Visual C++ and DirectX, running GOG installers, older consoles in the browser and downloads from a GOG account. None of this exists yet, see the [roadmap](docs/architecture.md#roadmap).
 
 ## Documentation
 

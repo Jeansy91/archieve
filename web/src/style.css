@@ -393,11 +393,32 @@ form.toolbar {
   flex: none;
 }
 
+/* One line at every width, which scrolls sideways. */
 .filters {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  align-items: center;
   padding: 0 var(--gutter) 1rem;
+}
+/* Room for the leaning edges and the focus outline, which the scroller would cut off. */
+.filters > [role="group"] {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  scroll-padding-inline: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.filters .turn {
+  flex: none;
+  padding: 0 0 0 0.75rem;
+}
+/* Narrow, so that a phone keeps room for the genres. */
+.filters .turn button {
+  padding-inline: 0.9rem;
 }
 .filters button {
   flex: none;
@@ -410,12 +431,6 @@ form.toolbar {
 .choice button[aria-pressed="true"]::before {
   background: var(--fold);
   border-color: var(--fold) !important;
-}
-@media (max-width: 48rem) {
-  .filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
 }
 
 .results {
@@ -1432,7 +1447,8 @@ button.icon:hover:not(:disabled) {
   padding-top: 0.5rem;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pictures ul {
+  .pictures ul,
+  .filters > [role="group"] {
     scroll-behavior: smooth;
   }
 }
@@ -2600,6 +2616,12 @@ button.danger::before {
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
+}
+/* These lean along with their plane, so that nothing of the small picture is cut off. */
+.inst .cover > :is(img, svg) {
+  width: 100%;
+  margin-left: 0;
+  transform: none;
 }
 .inst .text {
   flex: 1;

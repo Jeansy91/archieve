@@ -2,6 +2,7 @@
 import { computed, onActivated, onDeactivated, ref } from "vue";
 import { useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
+import GenreRow from "../GenreRow.vue";
 import SearchResults from "../SearchResults.vue";
 import { useAction } from "../lib/action";
 import { api, type Game, type Library } from "../lib/api";
@@ -80,12 +81,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
       </p>
       <p v-if="message && library?.coverProblem" class="error" role="alert">{{ library.coverProblem }}</p>
 
-      <div v-if="genres.length > 1" class="filters" role="group" aria-label="Genre">
-        <button class="quiet" :aria-pressed="!genre" @click="chosenGenre = ''">Alle {{ matches.length }}</button>
-        <button v-for="name in genres" :key="name" class="quiet" :aria-pressed="genre === name" @click="chosenGenre = name">
-          {{ name }} {{ genreCounts.get(name) ?? 0 }}
-        </button>
-      </div>
+      <GenreRow v-if="genres.length > 1" :genres="genres" :counts="genreCounts" :all="matches.length" :chosen="genre" @choose="chosenGenre = $event" />
       <p v-if="genre && matches.length && !found.length" class="no-match">
         Kein Treffer unter „{{ genre }}“. Wähle „Alle“, um alle Treffer zu sehen.
       </p>

@@ -175,11 +175,16 @@ public class LibraryTests
         AddGame(server, "Gothic II [Gold Edition] (2003)");
         AddGame(server, "Portal [Gold Edition] (2007)");
         await ScanAsync(admin);
+        while ((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.CoversLoading)
+            await Task.Delay(20, Ct);
         await using (var scope = server.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
             foreach (var game in db.Games)
             {
+                // The earlier version did not write it.
+                File.Delete(Path.Combine(server.Games, game.Folder, "game.nfo"));
+                game.NfoVersion = null;
                 game.Edition = game.Title == "Portal" ? "Von Hand" : null;
                 (game.Title, game.Year) = (game.Folder, null);
             }

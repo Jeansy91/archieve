@@ -16,31 +16,73 @@ public interface ICoverSource
     Task<Cover?> FindAsync(string title, CancellationToken ct);
 }
 
+/// <summary>A website that has banners and logos.</summary>
+public interface IArtSource
+{
+    string Name { get; }
+    bool IsConfigured => true;
+
+    /// <param name="details">See <see cref="Data.Game.DetailsSource"/>.</param>
+    /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
+    Task<Cover?> FindBannerAsync(string title, string? details, CancellationToken ct);
+
+    /// <inheritdoc cref="FindBannerAsync"/>
+    Task<Cover?> FindLogoAsync(string title, string? details, CancellationToken ct);
+}
+
 /// <summary>Has portrait covers for nearly everything, old consoles included, but needs a free key.</summary>
-public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICoverSource
+public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICoverSource, IArtSource
 {
     private readonly string? _key = configuration["ARCHIEVE_STEAMGRIDDB_KEY"]?.Trim();
 
     private record Answer<T>(List<T>? Data);
     private record Game(long Id, string Name);
     private record Grid(long Id, string Thumb);
+    private record Art(long Id, string Url);
+
+    // Banner and logo of a game are asked for one after the other.
+    private (string Title, Game? Game)? _last;
 
     public string Name => "SteamGridDB";
     public bool IsConfigured => !string.IsNullOrEmpty(_key);
 
     public async Task<Cover?> FindAsync(string title, CancellationToken ct)
     {
-        var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
-        var games = await GetAsync<Game>($"search/autocomplete/{term}", ct);
-        if (TitleMatch.Best(title, games, g => g.Name) is not { } game)
+        if (await SearchAsync(title, ct) is not { } game)
             return null;
-
         // The thumbnail is large enough for a tile and a fraction of the full picture's size.
         var grids = await GetAsync<Grid>(
             $"grids/game/{game.Id}?dimensions=600x900,342x482,660x930&types=static&nsfw=false&humor=false", ct);
         return grids.Count > 0 && await http.GetPictureAsync(grids[0].Thumb, "steamgriddb.com", ct) is { } picture
             ? new Cover($"steamgriddb:{grids[0].Id}", picture)
             : null;
+    }
+
+    public Task<Cover?> FindBannerAsync(string title, string? details, CancellationToken ct) =>
+        // The full picture of a banner can have more than 10 MB, its thumbnail is too small for the page.
+        FindArtAsync("heroes", "dimensions=1920x620,3840x1240&mimes=image/jpeg,image/webp&types=static", title, ct);
+
+    public Task<Cover?> FindLogoAsync(string title, string? details, CancellationToken ct) =>
+        FindArtAsync("logos", "mimes=image/png,image/webp&types=static", title, ct);
+
+    private async Task<Cover?> FindArtAsync(string kind, string options, string title, CancellationToken ct)
+    {
+        if (await SearchAsync(title, ct) is not { } game)
+            return null;
+        var art = await GetAsync<Art>($"{kind}/game/{game.Id}?{options}&nsfw=false&humor=false", ct);
+        return art.Count > 0 && await http.GetPictureAsync(art[0].Url, "steamgriddb.com", ct) is { } picture
+            ? new Cover($"steamgriddb:{art[0].Id}", picture)
+            : null;
+    }
+
+    private async Task<Game?> SearchAsync(string title, CancellationToken ct)
+    {
+        if (_last?.Title != title)
+        {
+            var games = await GetAsync<Game>($"search/autocomplete/{Uri.EscapeDataString(TitleMatch.SearchTerm(title))}", ct);
+            _last = (title, TitleMatch.Best(title, games, g => g.Name));
+        }
+        return _last.Value.Game;
     }
 
     private async Task<List<T>> GetAsync<T>(string path, CancellationToken ct)
@@ -82,7 +124,7 @@ public partial class GogCatalog(HttpClient http) : ICoverSource, IDetailsSource
 }
 
 /// <summary>The search behind the Steam shop. Public, but Valve does not document it.</summary>
-public partial class SteamStore(HttpClient http) : ICoverSource, IDetailsSource
+public partial class SteamStore(HttpClient http) : ICoverSource, IDetailsSource, IArtSource
 {
     private record Answer(List<App>? Items);
     private record App(long Id, string Name);
@@ -109,6 +151,18 @@ public partial class SteamStore(HttpClient http) : ICoverSource, IDetailsSource
         }
         return picture is null ? null : new Cover($"steam:{app.Id}", picture);
     }
+
+    public Task<Cover?> FindBannerAsync(string title, string? details, CancellationToken ct) => FindArtAsync(details, "library_hero.jpg", ct);
+
+    public Task<Cover?> FindLogoAsync(string title, string? details, CancellationToken ct) => FindArtAsync(details, "logo.png", ct);
+
+    // Newer games keep these at addresses nobody can guess. Then the next source has to help.
+    private async Task<Cover?> FindArtAsync(string? details, string file, CancellationToken ct) =>
+        details?.Split(':') is ["steam", var id] && long.TryParse(id, out var app)
+        && await http.GetPictureAsync(
+            $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app}/{file}", "steamstatic.com", ct) is { } picture
+            ? new Cover(details, picture)
+            : null;
 
     private async Task<App?> SearchAsync(string title, CancellationToken ct)
     {

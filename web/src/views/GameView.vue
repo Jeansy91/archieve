@@ -86,6 +86,7 @@ onMounted(() =>
       <div class="hero">
         <img v-if="game.pictures[0]" :src="game.pictures[0]" alt="" />
         <GamePicture v-else :game="game" wide />
+        <img v-if="game.logo" class="logo" :src="game.logo" alt="" />
         <RouterLink to="/">Alle Spiele</RouterLink>
         <div class="planes">
           <div>

@@ -34,8 +34,8 @@ Du kannst beliebig viele Ordner einlesen. Lege dafür neben der `compose.yaml` e
 services:
   archieve:
     volumes:
-      - /mnt/user/Games - GoG:/more-games/gog:ro
-      - /mnt/user/Alte Spiele:/more-games/alt:ro
+      - /mnt/user/Games - GoG:/more-games/gog
+      - /mnt/user/Alte Spiele:/more-games/alt
 ```
 
 Vor dem Doppelpunkt steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wahl. Ändere diesen Namen später nicht, sonst hält Archieve die Spiele darin für neue. Starte mit `docker compose up -d` neu und lies die Ordner ein. Entfernst du eine Zeile, verschwinden ihre Spiele beim nächsten Einlesen aus der Bibliothek.
@@ -44,7 +44,7 @@ Ob ein Spiel von GOG stammt, erkennt Archieve selbst, egal in welchem Ordner es 
 
 Unterordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve, etwa `_Redistributables`.
 
-Archieve liest die Ordner nur und ändert nichts darin. Der Nutzer 1654 muss sie lesen dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
+An deinen Spieldateien ändert Archieve nichts. Es legt nur Bilder und die Datei `game.nfo` dazu, siehe [Angaben und Bilder im Spielordner](#angaben-und-bilder-im-spielordner). Dafür muss der Nutzer 1654 die Ordner lesen und darin schreiben dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
 
 ### Versionen und Updates
 
@@ -60,7 +60,31 @@ Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Archieve sort
 
 ### Namen und Editionen
 
-Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Die Edition übernimmt Archieve nur beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
+Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Danach gilt, was in der Datei `game.nfo` steht. Admins können die Edition auf der Seite des Spiels angeben, ändern und entfernen. Benennst du einen Ordner um, erkennt Archieve das Spiel wieder.
+
+### Angaben und Bilder im Spielordner
+
+Was Archieve über ein Spiel weiß, speichert es im Ordner des Spiels:
+
+```
+Gothic II [Gold Edition] (2003)/
+  v2.7.7z
+  game.nfo
+  cover.jpg
+  banner.jpg
+  logo.png
+  Screenshots/
+    01.jpg
+```
+
+Der Ordner hat Vorrang vor der Datenbank. Du kannst also alles von Hand ändern und danach die Ordner neu einlesen:
+
+- **Bilder:** Lege ein eigenes Bild mit demselben Namen hinein, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. Vorhandene Bilder überschreibt Archieve nie. In `Screenshots` zählen die ersten zwölf Bilder nach Name.
+- **`game.nfo`** ist eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler, Beschreibung (`description`, in Markdown) und deiner Reihenfolge der Versionen. Ein leeres Element heißt: gibt es nicht. Fehlt es, lässt Archieve den bisherigen Wert stehen. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` von einem anderen Programm, rührt Archieve sie nicht an.
+
+Bei einem Spiel, das nur aus einer ZIP- oder 7z-Datei besteht, liegt alles daneben: `Portal.nfo`, `Portal.jpg`, `Portal-banner.jpg`, `Portal-logo.png`, `Portal-screenshot-01.jpg`.
+
+Darf Archieve in einen Ordner nicht schreiben, funktioniert alles andere weiter. Nach dem Einlesen sagt es dir, wie viele Ordner das betrifft.
 
 ### Extras
 
@@ -81,15 +105,17 @@ Jedes Spiel mit Extras bekommt dafür eine eigene Seite. Dort kann jeder Nutzer 
 
 Jeder Ordner mit Musik ist ein Album. Titel, Interpret und Reihenfolge kommen aus den Musikdateien, sonst aus den Dateinamen. Als Cover dient ein Bild im selben Ordner (am besten `cover.jpg`) oder das Bild in den Musikdateien.
 
-### Cover
+### Cover, Banner und Logo
 
 Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:
 
-1. ein Bild namens `cover` oder `folder` (`.jpg`, `.png` oder `.webp`, bis 10 MB) im Unterordner des Spiels, bei einer ZIP- oder 7z-Datei ein Bild mit demselben Namen daneben, etwa `Portal.jpg` zu `Portal.zip`
+1. das Cover im Ordner des Spiels
 2. SteamGridDB, wenn du einen Schlüssel einträgst
 3. den Katalog von GOG
 4. den Steam-Shop
 5. sonst eine Zeichnung
+
+Banner und Logo für die Seite des Spiels holt es bei Steam, sonst bei SteamGridDB.
 
 SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüssel ist kostenlos: Melde dich auf [steamgriddb.com](https://www.steamgriddb.com) an, erstelle ihn in den Einstellungen unter **API** und schreibe ihn in die Datei `.env`:
 
@@ -101,7 +127,7 @@ Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. F
 
 ### Beschreibung und Bilder
 
-Archieve sucht Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie auf deinem Server. Das läuft langsam im Hintergrund, etwa zwölf Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
+Archieve sucht Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Das läuft langsam im Hintergrund, etwa zwölf Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
 
 Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Markdown. Die gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Bilder in Markdown zeigt Archieve als Link.
 
@@ -117,11 +143,24 @@ Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
 | --- | --- | --- |
 | `ARCHIEVE_TRUSTED_PROXIES` | Adressen oder Netze deines Reverse Proxys, mit Komma getrennt | leer |
 | `ARCHIEVE_STEAMGRIDDB_KEY` | Schlüssel für Cover von SteamGridDB | leer |
+| `ARCHIEVE_BACKUPS` | Ordner für die Sicherungen der Datenbank | `/data/backups` |
 | `ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE` | Erlaubte Anmeldeversuche pro Adresse und Minute | 10 |
 
 **Zugriff von außen:** Nutze einen Reverse Proxy mit HTTPS oder ein VPN. Trage den Proxy in `ARCHIEVE_TRUSTED_PROXIES` ein. Sonst sieht Archieve alle Nutzer unter derselben Adresse, und sie teilen sich die Anmeldeversuche.
 
 **Daten:** Alles liegt im Volume `archieve-data` unter `/data`. Willst du stattdessen einen eigenen Ordner einbinden, muss er dem Nutzer 1654 gehören, oder du setzt in der `compose.yaml` ein passendes `user:`.
+
+## Sicherung
+
+Die Angaben zu den Spielen stehen in den Spielordnern. Konten und Einladungen stehen nur in der Datenbank. Archieve sichert sie deshalb jeden Tag und behält die letzten sieben Stände. Am besten liegen sie auf einem anderen Laufwerk. Binde dafür einen Ordner in der `compose.override.yaml` ein, in den der Nutzer 1654 schreiben darf:
+
+```yaml
+      - /mnt/user/backup/archieve:/data/backups
+```
+
+Findet Archieve beim Start eine beschädigte oder gar keine Datenbank, nimmt es die neueste Sicherung und liest die Spielordner neu ein. Die beschädigte Datei bleibt als `archieve.db.damaged` liegen. Du musst dafür also nur neu starten. Die Sicherungen enthalten auch die Prüfwerte der Passwörter, gib sie nicht weiter.
+
+Willst du ganz von vorn anfangen, lösche `archieve.db` und die Sicherungen. Nach dem neuen Einrichten liest Archieve alle Spiele wieder aus den Ordnern.
 
 ## Windows-Client
 

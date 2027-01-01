@@ -18,13 +18,14 @@ public record GameInfo(
 public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? CoverProblem);
 
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
+/// <param name="Logo">Address of the lettering with a transparent background, or null.</param>
 /// <param name="Description">Markdown.</param>
 /// <param name="HasOwnDescription">An admin wrote the description.</param>
 /// <param name="IsGog">Its files come from GOG.</param>
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
 public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
-    bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures,
+    bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, string? Logo,
     bool IsGog, bool DetailsPending);
 
 /// <param name="Edition">Empty or null removes it.</param>
@@ -44,7 +45,10 @@ public static class LibraryEndpoints
         api.MapGet("/games/{id:guid}/cover", (Guid id, HttpContext http, PictureStore pictures) =>
             SendPicture(http, pictures.Open(id))).RequireAuthorization();
         api.MapGet("/games/{id:guid}/pictures/{number:int}", (Guid id, int number, HttpContext http, PictureStore pictures) =>
-            SendPicture(http, pictures.Open(id, number))).RequireAuthorization();
+            SendPicture(http, pictures.Open(id, $"{number}"))).RequireAuthorization();
+        foreach (var name in new[] { PictureStore.Banner, PictureStore.Logo })
+            api.MapGet($"/games/{{id:guid}}/{name}", (Guid id, HttpContext http, PictureStore pictures) =>
+                SendPicture(http, pictures.Open(id, name))).RequireAuthorization();
         api.MapPut("/games/{id:guid}/edition", ChangeEdition).RequireAuthorization(SessionAuth.AdminPolicy);
         api.MapPut("/games/{id:guid}/description", ChangeDescription).RequireAuthorization(SessionAuth.AdminPolicy);
         api.MapPost("/library/scan", Scan).RequireAuthorization(SessionAuth.AdminPolicy);
@@ -74,7 +78,7 @@ public static class LibraryEndpoints
         return await GetGame(id, db);
     }
 
-    private static async Task<IResult> ChangeEdition(Guid id, EditionChange body, ArchieveDb db)
+    private static async Task<IResult> ChangeEdition(Guid id, EditionChange body, ArchieveDb db, GameMedia media)
     {
         const int max = 60;
         var edition = body.Edition?.Trim();
@@ -82,11 +86,10 @@ public static class LibraryEndpoints
             return Problems.Invalid($"Die Edition darf höchstens {max} Zeichen lang sein.");
 
         var value = string.IsNullOrEmpty(edition) ? null : edition;
-        await db.Games.Where(g => g.Id == id).ExecuteUpdateAsync(s => s.SetProperty(g => g.Edition, value));
-        return await GetGame(id, db);
+        return await ChangeAsync(id, db, media, g => g.Edition = value);
     }
 
-    private static async Task<IResult> ChangeDescription(Guid id, DescriptionChange body, ArchieveDb db)
+    private static async Task<IResult> ChangeDescription(Guid id, DescriptionChange body, ArchieveDb db, GameMedia media)
     {
         const int max = 20_000;
         var text = body.Description?.ReplaceLineEndings("\n").Trim();
@@ -95,20 +98,35 @@ public static class LibraryEndpoints
 
         var value = string.IsNullOrEmpty(text) ? null : text;
         // Saving the found text unchanged does not make it an own one.
-        await db.Games.Where(g => g.Id == id).ExecuteUpdateAsync(s =>
-            s.SetProperty(g => g.OwnDescription, g => g.Description == value ? null : value));
-        return await GetGame(id, db);
+        return await ChangeAsync(id, db, media, g => g.OwnDescription = g.Description == value ? null : value);
+    }
+
+    private static async Task<IResult> ChangeAsync(Guid id, ArchieveDb db, GameMedia media, Action<Game> change)
+    {
+        if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
+        // If the folder cannot be written, the database remembers the change and the next scan tries again.
+        await media.UpdateAsync(game, () =>
+        {
+            change(game);
+            return Task.CompletedTask;
+        });
+        await db.SaveChangesAsync();
+        return Results.Ok(PageOf(game));
     }
 
     private static GamePage PageOf(Game g) => new(
         g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.OwnDescription ?? g.Description,
         g.OwnDescription is not null, g.Genre, g.Developer, g.Year,
         [.. PictureAddresses(g)],
+        g.LogoSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Logo}?v={Version(g.LogoSource)}",
         g.IsGog,
         g.DetailsCheckedAt is null);
 
     private static IEnumerable<string> PictureAddresses(Game g) =>
-        Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.DetailsSource!)}");
+        Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.PicturesSource!)}")
+            .Prepend(g.BannerSource is null ? null : $"/api/games/{g.Id}/{PictureStore.Banner}?v={Version(g.BannerSource)}")
+            .OfType<string>();
 
     private static string? CoverAddress(Game game) =>
         game.CoverSource is null ? null : $"/api/games/{game.Id}/cover?v={Version(game.CoverSource)}";

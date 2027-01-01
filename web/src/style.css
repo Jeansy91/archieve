@@ -565,12 +565,22 @@ form.toolbar {
   height: clamp(20rem, 58vh, 38rem);
   overflow: hidden;
 }
-.hero > img,
+.hero > img:not(.logo),
 .hero > svg {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+/* Free of the planes at the lower edge and of the way back in the corner. */
+.hero > .logo {
+  position: absolute;
+  top: 3.5rem;
+  right: var(--gutter);
+  width: min(26rem, 45%);
+  height: calc(100% - 14rem);
+  object-fit: contain;
+  object-position: right center;
 }
 .hero > a {
   position: absolute;

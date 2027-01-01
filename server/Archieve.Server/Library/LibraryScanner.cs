@@ -5,16 +5,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Archieve.Server.Library;
 
 /// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
-/// <param name="Cover">A picture the admin put into the game's folder or next to its archive.</param>
+/// <param name="Media">What lies next to the game itself.</param>
 /// <param name="IsGog">See <see cref="GogCheck"/>.</param>
-public record FoundGame(string Name, long Size, FileInfo? Cover, bool IsGog);
+public record FoundGame(string Name, long Size, MediaFiles Media, bool IsGog);
 
 public record ScanResult(int Added, int Missing, int Total);
 
 /// <summary>Brings the database in line with the games folders.</summary>
 public partial class LibraryScanner(
-    GamesFolder folder, PictureStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
-    ILogger<LibraryScanner> logger)
+    GamesFolder folder, GameMedia media, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time)
 {
     // Folders that a NAS or an operating system puts next to the games.
     private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -23,12 +22,6 @@ public partial class LibraryScanner(
     };
 
     private static readonly string[] ArchiveExtensions = [".zip", ".7z"];
-    private static readonly string[] PictureExtensions = [".jpg", ".jpeg", ".png", ".webp"];
-
-    private static readonly HashSet<string> CoverNames = new(
-        from name in (string[])["cover", "folder"]
-        from extension in PictureExtensions
-        select name + extension, StringComparer.OrdinalIgnoreCase);
 
     private static readonly EnumerationOptions OwnFiles = new()
     {
@@ -74,20 +67,20 @@ public partial class LibraryScanner(
             .ToDictionary(d => d.Name, d =>
             {
                 var content = d.EnumerateFiles("*", GameFiles.Everything).ToList();
+                var media = GameMedia.Find(d);
                 return new FoundGame(
                     d.Name,
-                    content.Sum(f => f.Length),
-                    d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name),
+                    content.Sum(f => f.Length) - media.Size,
+                    media,
                     GogCheck.IsGog(content));
             });
 
-        var files = root.EnumerateFiles("*", OwnFiles).Where(f => !IsHidden(f.Name)).ToList();
-        var pictures = files.Where(f => HasExtension(f, PictureExtensions))
-            .OrderBy(f => f.Name).ToLookup(NameWithoutExtension, StringComparer.OrdinalIgnoreCase);
-        foreach (var archive in files.Where(f => HasExtension(f, ArchiveExtensions)))
+        var neighbours = GameMedia.Neighbours(root);
+        foreach (var archive in root.EnumerateFiles("*", OwnFiles)
+            .Where(f => !IsHidden(f.Name) && ArchiveExtensions.Contains(f.Extension, StringComparer.OrdinalIgnoreCase)))
         {
-            var name = NameWithoutExtension(archive);
-            found.Add(archive.Name, new FoundGame(name, archive.Length, pictures[name].FirstOrDefault(), GogCheck.IsGog([archive])));
+            found.Add(archive.Name, new FoundGame(
+                NameOf(archive.Name, isArchive: true), archive.Length, GameMedia.Find(archive, neighbours), GogCheck.IsGog([archive])));
         }
         return found;
     }
@@ -95,16 +88,14 @@ public partial class LibraryScanner(
     // "_Redistributables" and the like belong to the games but are none.
     private static bool IsHidden(string name) => name[0] is '.' or '_';
 
-    private static bool HasExtension(FileInfo file, string[] extensions) =>
-        extensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase);
-
-    private static string NameWithoutExtension(FileInfo file) => Path.GetFileNameWithoutExtension(file.Name);
+    private static string NameOf(string entry, bool isArchive) => isArchive ? Path.GetFileNameWithoutExtension(entry) : entry;
 
     private async Task<ScanResult> SaveAsync(Dictionary<string, FoundGame> found)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
         var known = await db.Games.ToDictionaryAsync(g => g.Folder);
+        var byId = known.Values.ToDictionary(g => g.Id);
         var now = time.GetUtcNow().UtcDateTime;
         int added = 0, missing = 0;
 
@@ -113,28 +104,52 @@ public partial class LibraryScanner(
             var (title, edition, year) = NamesFor(entry.Name);
             if (!known.TryGetValue(key, out var game))
             {
-                game = new Game { Title = title, Edition = edition, Folder = key, AddedAt = now };
-                db.Games.Add(game);
-                added++;
+                var nfo = ReadNfo(entry.Media.Nfo);
+                var id = nfo?.Id;
+                if (id is not null && byId.TryGetValue(id.Value, out var renamed))
+                {
+                    // Somebody renamed the folder, or copied it. A copy becomes a game of its own.
+                    if (!found.ContainsKey(renamed.Folder))
+                        game = Rename(renamed, key, entry.Name);
+                    else
+                        id = null;
+                }
+                if (game is null)
+                {
+                    game = new Game
+                    {
+                        Id = id ?? Guid.CreateVersion7(), Title = title, Edition = edition, Folder = key, AddedAt = nfo?.AddedAt ?? now,
+                    };
+                    db.Games.Add(game);
+                    byId.Add(game.Id, game);
+                    added++;
+                }
             }
-            // An earlier version of Archieve read the name differently. Otherwise the edition belongs to the admins.
-            if (game.Title != title)
+            // An earlier version of Archieve read the name differently. Otherwise the title belongs to
+            // "game.nfo" and the edition to the admins.
+            if (game.NfoVersion is null && game.Title != title)
             {
                 game.Title = title;
                 game.Edition ??= edition;
             }
-            game.Year = year ?? game.Year;
+            if (game.NfoVersion is null)
+                game.Year = year ?? game.Year;
             if (game.IsMissing)
                 added++;
             game.IsMissing = false;
             game.Size = entry.Size;
             game.IsGog = entry.IsGog;
+            await media.TakeOverAsync(game, entry.Media);
+            // Scanning by hand is also the way to look again for what was not found before.
             if (game.DetailsSource is null)
                 game.DetailsCheckedAt = null;
-            await UpdateCoverAsync(game, entry.Cover);
+            if (game.CoverSource is null)
+                game.CoverCheckedAt = null;
+            if (game.BannerSource is null || game.LogoSource is null)
+                game.ArtCheckedAt = null;
         }
 
-        foreach (var game in known.Values.Where(g => !g.IsMissing && !found.ContainsKey(g.Folder)))
+        foreach (var game in byId.Values.Where(g => !g.IsMissing && !found.ContainsKey(g.Folder)))
         {
             game.IsMissing = true;
             missing++;
@@ -144,32 +159,32 @@ public partial class LibraryScanner(
         return new ScanResult(added, missing, found.Count);
     }
 
-    private async Task UpdateCoverAsync(Game game, FileInfo? file)
+    private static Game Rename(Game game, string key, string name)
     {
-        const string own = "folder:";
-        if (file is { Length: <= PictureStore.MaxBytes })
+        var old = game.Folder[(game.Folder.LastIndexOf('/') + 1)..];
+        var isArchive = ArchiveExtensions.Contains(Path.GetExtension(old), StringComparer.OrdinalIgnoreCase);
+        var (before, after) = (NamesFor(NameOf(old, isArchive)), NamesFor(name));
+        // What came from the old name follows the new one. What somebody chose stays.
+        if (game.Title == before.Title)
+            game.Title = after.Title;
+        if (game.Edition == before.Edition)
+            game.Edition = after.Edition;
+        if (game.Year == before.Year)
+            game.Year = after.Year;
+        game.Folder = key;
+        return game;
+    }
+
+    private static GameNfo? ReadNfo(FileInfo? file)
+    {
+        try
         {
-            var source = $"{own}{file.Name}:{file.Length}:{file.LastWriteTimeUtc.Ticks}";
-            if (game.CoverSource == source)
-                return;
-            try
-            {
-                if (await covers.SaveAsync(game.Id, await File.ReadAllBytesAsync(file.FullName)))
-                {
-                    game.CoverSource = source;
-                    return;
-                }
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                logger.LogWarning(e, "The cover of {Game} could not be copied.", game.Title);
-            }
+            return file is null ? null : GameNfo.Read(file);
         }
-        if (game.CoverSource?.StartsWith(own, StringComparison.Ordinal) == true)
-            game.CoverSource = null;
-        // Scanning by hand is also the way to look again for what was not found before.
-        if (game.CoverSource is null)
-            game.CoverCheckedAt = null;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>"Gothic II [Gold Edition] (2003)" becomes the title "Gothic II", the edition "Gold Edition" and the year 2003.</summary>

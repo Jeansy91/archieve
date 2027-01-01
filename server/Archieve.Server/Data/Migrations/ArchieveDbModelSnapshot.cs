@@ -26,6 +26,12 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("ArtCheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BannerSource")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("CoverCheckedAt")
                         .HasColumnType("TEXT");
 
@@ -60,11 +66,20 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<bool>("IsMissing")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("LogoSource")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NfoVersion")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OwnDescription")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PictureCount")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("PicturesSource")
+                        .HasColumnType("TEXT");
 
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");

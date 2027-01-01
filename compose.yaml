@@ -6,10 +6,12 @@ services:
       - "8080:8080"
     volumes:
       - archieve-data:/data
-      # Your games, one subfolder per game. Archieve only reads them.
-      - ${ARCHIEVE_GAMES_PATH:-./games}:/games:ro
+      # Your games, one subfolder per game. Archieve saves pictures and "game.nfo" there and changes nothing else.
+      - ${ARCHIEVE_GAMES_PATH:-./games}:/games
       # More folders with games: one line each, with a name of your choice after /more-games/.
-      # - /mnt/user/Games - GoG:/more-games/gog:ro
+      # - /mnt/user/Games - GoG:/more-games/gog
+      # Daily copies of the database. Better on another drive, see README.
+      # - /mnt/user/backup/archieve:/data/backups
     environment:
       # Only needed behind a reverse proxy: its address or network, comma-separated.
       # ARCHIEVE_TRUSTED_PROXIES: 172.16.0.0/12

@@ -1,0 +1,122 @@
+using System.Net;
+using System.Net.Http.Json;
+using Archieve.Server.Api;
+using Archieve.Server.Library;
+using Xunit;
+
+namespace Archieve.Server.Tests;
+
+public class GamePageTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static FakeWeb Web() => new()
+    {
+        ["store.steampowered.com/api/storesearch/"] = """{"items":[{"id":400,"name":"Portal"}]}""",
+        ["store.steampowered.com/api/appdetails"] = """
+            {"400":{"success":true,"data":{
+              "short_description":"R&auml;tsel mit <b>Portalen</b>.",
+              "genres":[{"id":"1","description":"Action"}],"developers":["Valve"],
+              "release_date":{"coming_soon":false,"date":"10. Okt. 2007"},
+              "screenshots":[
+                {"id":0,"path_thumbnail":"https://shared.akamai.steamstatic.com/0k.jpg","path_full":"https://shared.akamai.steamstatic.com/0.jpg?t=1"},
+                {"id":1,"path_thumbnail":"https://shared.akamai.steamstatic.com/1k.jpg","path_full":"https://shared.akamai.steamstatic.com/1.jpg"},
+                {"id":2,"path_thumbnail":"https://example.com/2k.jpg","path_full":"https://example.com/2.jpg"}]}}}
+            """,
+        ["shared.akamai.steamstatic.com/0.jpg"] = "bild",
+        ["shared.akamai.steamstatic.com/1k.jpg"] = "bild",
+
+        ["catalog.gog.com/v1/catalog"] = """
+            {"products":[{"id":"9","title":"Gothic","genres":[{"name":"Rollenspiel","slug":"rpg"}],
+              "developers":["Piranha Bytes"],"releaseDate":"2001.03.15"}]}
+            """,
+        ["api.gog.com/products/9"] = """
+            {"id":9,"description":{"lead":"","full":"<p>Die Barriere.</p>","whats_cool_about_it":""},
+             "screenshots":[{"image_id":"a","formatted_images":[
+               {"formatter_name":"ggvgl_2x","image_url":"//images-1.gog-statics.com/a.jpg"}]}]}
+            """,
+        ["images-1.gog-statics.com/a.jpg"] = "bild",
+    };
+
+    private static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title)
+    {
+        var admin = await server.CreateAdminAsync();
+        Directory.CreateDirectory(Path.Combine(server.Games, title));
+        (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
+        return (admin, Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id);
+    }
+
+    private static async Task<GamePage> LoadDetailsAsync(HttpClient client, Guid id)
+    {
+        var response = await client.PostAsync($"/api/games/{id}/details", null, Ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<GamePage>(Ct))!;
+    }
+
+    [Fact]
+    public async Task Details_are_looked_up_once_and_then_stored()
+    {
+        await using var server = new TestServer(web: Web());
+        var (admin, id) = await AddGameAsync(server, "Portal");
+        Assert.True((await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!.DetailsPending);
+
+        var page = await LoadDetailsAsync(admin, id);
+        Assert.False(page.DetailsPending);
+        Assert.Equal(("Rätsel mit Portalen.", "Action", "Valve", 2007), (page.Description, page.Genre, page.Developer, page.Year));
+        // The third picture is not on Steam's own site.
+        Assert.Equal(2, page.Pictures.Count);
+        Assert.Equal(FakeWeb.Picture, await admin.GetByteArrayAsync(page.Pictures[1], Ct));
+
+        Assert.Equivalent(page, await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct));
+    }
+
+    [Fact]
+    public async Task Gog_steps_in_for_games_that_Steam_does_not_have()
+    {
+        await using var server = new TestServer(web: Web());
+        var (admin, id) = await AddGameAsync(server, "Gothic");
+
+        var page = await LoadDetailsAsync(admin, id);
+        Assert.Equal(("Die Barriere.", "Rollenspiel", "Piranha Bytes", 2001), (page.Description, page.Genre, page.Developer, page.Year));
+        Assert.Single(page.Pictures);
+    }
+
+    [Fact]
+    public async Task After_a_failure_the_source_gets_a_pause_and_then_another_try()
+    {
+        var web = Web();
+        web.Failures["store.steampowered.com"] = HttpStatusCode.TooManyRequests;
+        await using var server = new TestServer(web: web);
+        var (admin, id) = await AddGameAsync(server, "Portal");
+
+        Assert.True((await LoadDetailsAsync(admin, id)).DetailsPending);
+        web.Failures.Clear();
+        Assert.True((await LoadDetailsAsync(admin, id)).DetailsPending);
+
+        server.Clock.Advance(DetailsFetcher.Pause);
+        Assert.Equal("Valve", (await LoadDetailsAsync(admin, id)).Developer);
+    }
+
+    [Fact]
+    public async Task Unknown_games_and_strangers_get_nothing()
+    {
+        await using var server = new TestServer(web: Web());
+        var (admin, id) = await AddGameAsync(server, "Portal");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/games/{Guid.NewGuid()}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/games/{id}/pictures/0", Ct)).StatusCode);
+        var stranger = server.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync($"/api/games/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsync($"/api/games/{id}/details", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync($"/api/games/{id}/pictures/0", Ct)).StatusCode);
+    }
+
+    [Fact]
+    public void Long_texts_end_with_a_whole_sentence()
+    {
+        var text = PlainText.From(string.Concat(Enumerable.Repeat("<p>Ein Satz mit einigen Wörtern.</p>", 50)))!;
+        Assert.InRange(text.Length, 500, 700);
+        Assert.EndsWith("Wörtern.", text);
+        Assert.Null(PlainText.From("<br>&nbsp;"));
+    }
+}

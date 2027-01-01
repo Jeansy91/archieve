@@ -15,13 +15,24 @@ public record GameInfo(Guid Id, string Title, long Size, DateTime AddedAt, strin
 /// <param name="CoverProblem">For admins only.</param>
 public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? CoverProblem);
 
+/// <param name="Pictures">Addresses, the first one is the large picture.</param>
+/// <param name="DetailsPending">Nobody has looked up the details yet.</param>
+public record GamePage(
+    Guid Id, string Title, long Size, DateTime AddedAt, string? Cover, string? Description, string? Genre,
+    string? Developer, int? Year, List<string> Pictures, bool DetailsPending);
+
 /// <summary>The games: everyone signed in may see them, admins may scan the folder.</summary>
 public static class LibraryEndpoints
 {
     public static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/library", GetLibrary).RequireAuthorization();
-        api.MapGet("/games/{id:guid}/cover", GetCover).RequireAuthorization();
+        api.MapGet("/games/{id:guid}", GetGame).RequireAuthorization();
+        api.MapPost("/games/{id:guid}/details", LoadDetails).RequireAuthorization();
+        api.MapGet("/games/{id:guid}/cover", (Guid id, HttpContext http, PictureStore pictures) =>
+            SendPicture(http, pictures.Open(id))).RequireAuthorization();
+        api.MapGet("/games/{id:guid}/pictures/{number:int}", (Guid id, int number, HttpContext http, PictureStore pictures) =>
+            SendPicture(http, pictures.Open(id, number))).RequireAuthorization();
         api.MapPost("/library/scan", Scan).RequireAuthorization(SessionAuth.AdminPolicy);
     }
 
@@ -37,16 +48,34 @@ public static class LibraryEndpoints
             principal.IsInRole(SessionAuth.AdminPolicy) ? fetcher.Problem : null);
     }
 
-    private static string? CoverAddress(Game game) => game.CoverSource is null
-        ? null
-        : $"/api/games/{game.Id}/cover?v={Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(game.CoverSource)))[..12]}";
+    private static async Task<IResult> GetGame(Guid id, ArchieveDb db) =>
+        await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is { } game
+            ? Results.Ok(PageOf(game))
+            : Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
 
-    private static IResult GetCover(Guid id, HttpContext http, CoverStore covers)
+    private static async Task<IResult> LoadDetails(Guid id, ArchieveDb db, DetailsFetcher fetcher)
     {
-        if (covers.Open(id) is not { } cover)
-            return Problems.NotFound("Zu diesem Spiel gibt es kein Cover.");
+        await fetcher.FetchAsync(id);
+        return await GetGame(id, db);
+    }
+
+    private static GamePage PageOf(Game g) => new(
+        g.Id, g.Title, g.Size, g.AddedAt, CoverAddress(g), g.Description, g.Genre, g.Developer, g.Year,
+        [.. Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.DetailsSource!)}")],
+        g.DetailsCheckedAt is null);
+
+    private static string? CoverAddress(Game game) =>
+        game.CoverSource is null ? null : $"/api/games/{game.Id}/cover?v={Version(game.CoverSource)}";
+
+    private static string Version(string source) =>
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..12];
+
+    private static IResult SendPicture(HttpContext http, (Stream Content, string Type)? picture)
+    {
+        if (picture is not { } found)
+            return Problems.NotFound("Dieses Bild gibt es nicht.");
         http.Response.Headers.CacheControl = "private, max-age=31536000, immutable";
-        return Results.Stream(cover.Content, cover.Type);
+        return Results.Stream(found.Content, found.Type);
     }
 
     private static async Task<IResult> Scan(LibraryScanner scanner, ILogger<LibraryScanner> logger)

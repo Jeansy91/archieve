@@ -39,13 +39,17 @@ services.AddDbContext<ArchieveDb>(o => o.UseSqlite(connection));
 services.AddSingleton(TimeProvider.System);
 services.AddSingleton(new GamesFolder(Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games")));
 services.AddSingleton<LibraryScanner>();
-services.AddSingleton(new CoverStore(Path.Combine(dataDir, "covers")));
+services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();
 services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
 // The order counts: the first source that has a cover wins.
 AddCoverSource<SteamGridDb>();
 AddCoverSource<GogCatalog>();
 AddCoverSource<SteamStore>();
+// Steam comes first here, because its texts are in German.
+services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
+services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
+services.AddSingleton<DetailsFetcher>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
@@ -125,7 +129,7 @@ void AddCoverSource<T>() where T : class, ICoverSource
     services.AddHttpClient<T>(c =>
     {
         c.Timeout = TimeSpan.FromSeconds(30);
-        c.MaxResponseContentBufferSize = CoverStore.MaxBytes;
+        c.MaxResponseContentBufferSize = PictureStore.MaxBytes;
     }).RemoveAllLoggers();
     services.AddTransient<ICoverSource>(s => s.GetRequiredService<T>());
 }

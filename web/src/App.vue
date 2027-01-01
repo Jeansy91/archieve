@@ -38,6 +38,11 @@ const reload = () => location.reload();
       </nav>
     </header>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <RouterView />
+    <RouterView v-slot="{ Component }">
+      <!-- The library stays alive, so that going back leads to the same place in it, but only until signing out. -->
+      <KeepAlive :include="session.user ? 'LibraryView' : []">
+        <component :is="Component" :key="$route.path" />
+      </KeepAlive>
+    </RouterView>
   </template>
 </template>

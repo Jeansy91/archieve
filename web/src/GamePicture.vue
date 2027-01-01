@@ -2,7 +2,11 @@
 import { computed, ref, watch } from "vue";
 import type { Game } from "./lib/api";
 
-const props = defineProps<{ game: Game }>();
+const props = defineProps<{
+  game: Game;
+  /** A wide drawing for the top of the game's page, even if there is a cover. */
+  wide?: boolean;
+}>();
 
 const broken = ref(false);
 watch(
@@ -18,7 +22,13 @@ const shift = computed(() => (Math.floor(seed.value / 24) % 5) * 9 - 18);
 </script>
 
 <template>
-  <img v-if="game.cover && !broken" :src="game.cover" alt="" loading="lazy" decoding="async" @error="broken = true" />
+  <img v-if="game.cover && !wide && !broken" :src="game.cover" alt="" loading="lazy" decoding="async" @error="broken = true" />
+  <svg v-else-if="wide" :class="palette" viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path d="M0 0H320V120H0Z" fill="var(--sky)" />
+    <circle :cx="190 + shift * 3" cy="50" r="27" fill="var(--sun)" />
+    <path d="M-10 92 46 40 84 78 128 50 176 88 226 44 268 76 296 54 330 82V120H-10Z" fill="var(--far)" />
+    <path d="M-10 104 90 76 190 102 276 78 330 96V120H-10Z" fill="var(--near)" />
+  </svg>
   <!-- No cover found: a small landscape of flat planes. -->
   <svg v-else :class="palette" viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <path d="M0 0H120V160H0Z" fill="var(--sky)" />

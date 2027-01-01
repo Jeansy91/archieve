@@ -39,6 +39,18 @@ export interface Library {
   coverProblem: string | null;
 }
 
+/** Everything a game's own page shows. */
+export interface GamePage extends Game {
+  description: string | null;
+  genre: string | null;
+  developer: string | null;
+  year: number | null;
+  /** Addresses. The first one is the large picture. */
+  pictures: string[];
+  /** Nobody has looked up the details yet. */
+  detailsPending: boolean;
+}
+
 export interface ScanResult {
   added: number;
   missing: number;
@@ -88,6 +100,8 @@ export const api = {
   changePassword: (current: string, next: string) =>
     request<void>("PUT", "/account/password", { current, new: next }),
   library: () => request<Library>("GET", "/library"),
+  game: (id: string) => request<GamePage>("GET", `/games/${id}`),
+  loadDetails: (id: string) => request<GamePage>("POST", `/games/${id}/details`),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),

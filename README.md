@@ -2,7 +2,7 @@
 
 Selbstgehostete Spielebibliothek für dich, Familie und Freunde. Der Name verbindet *Archive* und *Achieve*.
 
-**Stand:** Etappe 2 von 7. Es gibt Konten, Einladungen und eine Bibliothek, die deinen Spieleordner einliest. Spielseiten kommen als Nächstes.
+**Stand:** Etappe 2 von 7. Es gibt Konten, Einladungen und eine Bibliothek, die deinen Spieleordner einliest. Jedes Spiel hat eine eigene Seite mit Beschreibung und Bildern.
 
 ## Starten
 
@@ -45,6 +45,10 @@ ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
 ```
 
 Passt ein Cover nicht, lege ein eigenes Bild in den Unterordner und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten.
+
+### Beschreibung und Bilder
+
+Öffnest du ein Spiel zum ersten Mal, sucht Archieve Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie auf deinem Server.
 
 ## Nutzer einladen
 

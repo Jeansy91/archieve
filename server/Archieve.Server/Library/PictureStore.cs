@@ -1,30 +1,30 @@
 namespace Archieve.Server.Library;
 
-/// <summary>The cover pictures, one file per game in the data folder.</summary>
-public class CoverStore(string folder)
+/// <summary>The pictures in the data folder: one cover per game and numbered pictures for its page.</summary>
+public class PictureStore(string folder)
 {
     public const long MaxBytes = 10_000_000;
 
     /// <summary>Returns false if the content is not a picture that browsers show.</summary>
-    public async Task<bool> SaveAsync(Guid game, byte[] content)
+    public async Task<bool> SaveAsync(Guid game, byte[] content, int? number = null)
     {
         if (content.LongLength > MaxBytes || TypeOf(content) is null)
             return false;
 
         Directory.CreateDirectory(folder);
         // Written next to the target first, so nobody ever loads half a picture.
-        var temporary = PathFor(game) + ".neu";
+        var temporary = PathFor(game, number) + ".neu";
         await File.WriteAllBytesAsync(temporary, content);
-        File.Move(temporary, PathFor(game), overwrite: true);
+        File.Move(temporary, PathFor(game, number), overwrite: true);
         return true;
     }
 
-    public (Stream Content, string Type)? Open(Guid game)
+    public (Stream Content, string Type)? Open(Guid game, int? number = null)
     {
         FileStream file;
         try
         {
-            file = File.OpenRead(PathFor(game));
+            file = File.OpenRead(PathFor(game, number));
         }
         catch (IOException)
         {
@@ -40,7 +40,8 @@ public class CoverStore(string folder)
         return null;
     }
 
-    private string PathFor(Guid game) => Path.Combine(folder, game.ToString());
+    private string PathFor(Guid game, int? number) =>
+        Path.Combine(folder, number is null ? $"{game}" : $"{game}-{number}");
 
     // Judged by content, because a file name can promise anything.
     private static string? TypeOf(ReadOnlySpan<byte> content) => content switch

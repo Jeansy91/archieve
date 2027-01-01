@@ -336,6 +336,171 @@ nav a.router-link-exact-active {
   color: var(--on-deep);
   transform: skewX(calc(-1 * var(--tilt)));
 }
+.wall a {
+  position: absolute;
+  inset: 0;
+  text-decoration: none;
+}
+.wall a:hover p,
+.wall a:focus-visible p {
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.wall a:focus-visible {
+  outline-offset: -3px;
+}
+
+/* One game: a large picture, two planes folded over its lower edge, then the facts. */
+.hero {
+  position: relative;
+  height: clamp(20rem, 58vh, 38rem);
+  overflow: hidden;
+}
+.hero > img,
+.hero > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero > a {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.7rem 1.4rem 0.7rem var(--gutter);
+  font-weight: 650;
+  text-decoration: none;
+  background: var(--bg);
+}
+.planes {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+}
+.planes > div {
+  display: grid;
+  align-content: center;
+  min-height: 9rem;
+  padding: 1.25rem 2rem;
+  transform: skewX(var(--lean));
+  transform-origin: bottom;
+}
+.planes > div > * {
+  transform: skewX(calc(-1 * var(--lean)));
+}
+.planes > :first-child {
+  flex: 0 1 48rem;
+  min-width: 0;
+  /* Reaches past the edge, so that the lean leaves no gap. */
+  margin-left: -3rem;
+  padding-left: calc(3rem + var(--gutter));
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.planes > :last-child {
+  flex: none;
+  justify-items: center;
+  font-weight: 750;
+  font-stretch: 112%;
+  color: var(--on-deep);
+  background: var(--deep);
+}
+.planes strong {
+  font-size: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+}
+.planes h1 {
+  font-size: clamp(1.6rem, 1rem + 2.6vw, 3.4rem);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.planes h1.long {
+  font-size: clamp(1.25rem, 1rem + 1.1vw, 2rem);
+}
+.planes p {
+  margin-top: 0.4rem;
+  font-weight: 600;
+}
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: 2rem clamp(2rem, 6vw, 6rem);
+  padding: 2.5rem var(--gutter) 4rem;
+}
+.about > div {
+  display: grid;
+  gap: 2rem;
+  align-content: start;
+}
+.description {
+  max-width: 42rem;
+  font-size: 1.15rem;
+}
+.shots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 1rem;
+}
+.shots div {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  transform: skewX(var(--lean));
+}
+/* tan(8deg) * 10/16 = 9% */
+.shots img {
+  display: block;
+  width: 110%;
+  height: 100%;
+  margin-left: -5%;
+  object-fit: cover;
+  transform: skewX(calc(-1 * var(--lean)));
+}
+.about aside {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+}
+.about aside img {
+  display: block;
+  width: 100%;
+  max-width: 14rem;
+}
+.facts {
+  margin: 0;
+}
+.facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  font-weight: 650;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 48rem) {
+  .planes > div {
+    min-height: 7rem;
+    padding: 1rem 1.25rem;
+  }
+  .planes > :first-child {
+    flex: 1;
+  }
+  .planes > :last-child {
+    margin-right: -1.5rem;
+    padding-right: 3.25rem;
+  }
+  .about {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .no-match {
   padding: 1.5rem var(--gutter);
 }

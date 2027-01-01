@@ -12,7 +12,7 @@ public record ScanResult(int Added, int Missing, int Total);
 
 /// <summary>Brings the database in line with the games folder.</summary>
 public class LibraryScanner(
-    GamesFolder folder, CoverStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
+    GamesFolder folder, PictureStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
     ILogger<LibraryScanner> logger)
 {
     // Folders that a NAS or an operating system puts next to the games.
@@ -89,6 +89,8 @@ public class LibraryScanner(
                 added++;
             game.IsMissing = false;
             game.Size = entry.Size;
+            if (game.DetailsSource is null)
+                game.DetailsCheckedAt = null;
             await UpdateCoverAsync(game, entry.Cover);
         }
 
@@ -105,7 +107,7 @@ public class LibraryScanner(
     private async Task UpdateCoverAsync(Game game, FileInfo? file)
     {
         const string own = "folder:";
-        if (file is { Length: <= CoverStore.MaxBytes })
+        if (file is { Length: <= PictureStore.MaxBytes })
         {
             var source = $"{own}{file.Name}:{file.Length}:{file.LastWriteTimeUtc.Ticks}";
             if (game.CoverSource == source)
@@ -125,7 +127,7 @@ public class LibraryScanner(
         }
         if (game.CoverSource?.StartsWith(own, StringComparison.Ordinal) == true)
             game.CoverSource = null;
-        // Scanning by hand is also the way to look again for covers that were not found before.
+        // Scanning by hand is also the way to look again for what was not found before.
         if (game.CoverSource is null)
             game.CoverCheckedAt = null;
     }

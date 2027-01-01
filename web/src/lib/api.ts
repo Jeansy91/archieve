@@ -25,6 +25,8 @@ export interface NewInvite {
 export interface Game {
   id: string;
   title: string;
+  /** For example "Gold Edition". */
+  edition: string | null;
   /** In bytes. */
   size: number;
   addedAt: string;
@@ -102,6 +104,7 @@ export const api = {
   library: () => request<Library>("GET", "/library"),
   game: (id: string) => request<GamePage>("GET", `/games/${id}`),
   loadDetails: (id: string) => request<GamePage>("POST", `/games/${id}/details`),
+  setEdition: (id: string, edition: string) => request<GamePage>("PUT", `/games/${id}/edition`, { edition }),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),

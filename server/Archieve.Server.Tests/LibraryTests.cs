@@ -106,6 +106,46 @@ public class LibraryTests
     }
 
     [Fact]
+    public async Task An_edition_at_the_end_of_the_folder_name_is_recognised()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        string[] folders = ["Gothic_II_(Gold_Edition)", "Fallout 3 [GOTY]", "Doom (1993)", "(Gold Edition)", "Expedition (Expeditionen)"];
+        foreach (var folder in folders)
+            AddGame(server, folder);
+        await ScanAsync(admin);
+
+        Assert.Equal(
+            [("(Gold Edition)", null), ("Doom (1993)", null), ("Expedition (Expeditionen)", null), ("Fallout 3", "GOTY"), ("Gothic II", "Gold Edition")],
+            (await GamesAsync(admin)).Select(g => (g.Title, g.Edition)).OrderBy(g => g.Title, StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Admins_set_the_edition_and_a_scan_keeps_it()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Gothic II (Gold Edition)");
+        await ScanAsync(admin);
+        var url = $"/api/games/{Assert.Single(await GamesAsync(admin)).Id}/edition";
+
+        var response = await admin.PutAsJsonAsync(url, new EditionChange(" Collector's Edition "), Ct);
+        Assert.Equal("Collector's Edition", (await response.Content.ReadFromJsonAsync<GamePage>(Ct))!.Edition);
+        await ScanAsync(admin);
+        Assert.Equal("Collector's Edition", Assert.Single(await GamesAsync(admin)).Edition);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(url, new EditionChange(new string('x', 61)), Ct)).StatusCode);
+        (await admin.PutAsJsonAsync(url, new EditionChange("  "), Ct)).EnsureSuccessStatusCode();
+        await ScanAsync(admin);
+        Assert.Null(Assert.Single(await GamesAsync(admin)).Edition);
+
+        var (member, _) = await server.CreateMemberAsync(admin, "Mia");
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsJsonAsync(url, new EditionChange("Gold"), Ct)).StatusCode);
+        var unknown = await admin.PutAsJsonAsync($"/api/games/{Guid.NewGuid()}/edition", new EditionChange("Gold"), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+    }
+
+    [Fact]
     public async Task Strangers_do_not_see_the_games()
     {
         await using var server = new TestServer();

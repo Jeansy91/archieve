@@ -44,6 +44,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("Developer")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Edition")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Folder")
                         .IsRequired()
                         .HasColumnType("TEXT");

@@ -1,0 +1,29 @@
+namespace Archieve.Server.Library;
+
+/// <summary>
+/// Gives every game its details, because the genre filter needs them. One game at a time with pauses:
+/// Steam allows about 200 requests in five minutes, and a game takes two.
+/// </summary>
+public class DetailsBackground(DetailsFetcher fetcher, ILogger<DetailsBackground> logger) : BackgroundService
+{
+    private static readonly TimeSpan BetweenGames = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WhenIdle = TimeSpan.FromMinutes(1);
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        var wait = BetweenGames;
+        while (true)
+        {
+            await Task.Delay(wait, ct);
+            try
+            {
+                wait = await fetcher.FetchNextAsync(ct) ? BetweenGames : WhenIdle;
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                logger.LogError(e, "Fetching details failed.");
+                wait = WhenIdle;
+            }
+        }
+    }
+}

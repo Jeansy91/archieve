@@ -267,6 +267,29 @@ form.toolbar {
   flex: none;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0 var(--gutter) 1rem;
+}
+.filters button {
+  flex: none;
+}
+.filters button[aria-pressed="true"] {
+  color: var(--on-fold);
+}
+.filters button[aria-pressed="true"]::before {
+  background: var(--fold);
+  border-color: var(--fold) !important;
+}
+@media (max-width: 48rem) {
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+}
+
 .results {
   display: grid;
   grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);

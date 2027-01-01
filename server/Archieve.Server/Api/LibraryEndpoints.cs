@@ -10,7 +10,8 @@ namespace Archieve.Server.Api;
 
 /// <param name="Cover">Address of the picture, or null. It changes with the picture, so browsers can keep it.</param>
 /// <param name="Picture">Address of the large picture, or null.</param>
-public record GameInfo(Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Picture);
+public record GameInfo(
+    Guid Id, string Title, string? Edition, string? Genre, long Size, DateTime AddedAt, string? Cover, string? Picture);
 
 /// <param name="CoversLoading">More covers are on their way, so it is worth asking again.</param>
 /// <param name="CoverProblem">For admins only.</param>
@@ -48,7 +49,8 @@ public static class LibraryEndpoints
         var loading = fetcher.IsBusy;
         var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
         return new LibraryInfo(
-            [.. games.Select(g => new GameInfo(g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), PictureAddresses(g).FirstOrDefault()))],
+            [.. games.Select(g => new GameInfo(
+                g.Id, g.Title, g.Edition, g.Genre, g.Size, g.AddedAt, CoverAddress(g), PictureAddresses(g).FirstOrDefault()))],
             loading,
             principal.IsInRole(SessionAuth.AdminPolicy) ? fetcher.Problem : null);
     }

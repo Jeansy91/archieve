@@ -35,6 +35,24 @@ export function groupGames(games: Game[]): LetterGroup[] {
     .sort((a, b) => (a.letter < b.letter ? -1 : 1));
 }
 
+export const NO_GENRE = "Ohne Genre";
+export const genreOf = (game: Game) => game.genre ?? NO_GENRE;
+
+/** The genres of the library, the most frequent first and the games without one last. */
+export function genresOf(games: Game[]): string[] {
+  const counts = countGenres(games);
+  return [...counts.keys()].sort(
+    (a, b) =>
+      Number(a === NO_GENRE) - Number(b === NO_GENRE) || counts.get(b)! - counts.get(a)! || collator.compare(a, b),
+  );
+}
+
+export function countGenres(games: Game[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const game of games) counts.set(genreOf(game), (counts.get(genreOf(game)) ?? 0) + 1);
+  return counts;
+}
+
 const wordsOf = (query: string) => plain(query).split(/\s+/).filter(Boolean);
 
 /**

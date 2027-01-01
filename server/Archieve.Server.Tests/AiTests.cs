@@ -347,7 +347,17 @@ public class AiTests
         Assert.NotEmpty(Directory.GetFiles(Path.Combine(server.Data, "backups")));
         foreach (var other in Directory.EnumerateFiles(server.Data, "*", SearchOption.AllDirectories).Where(f => f != file))
         {
-            await using var stream = new FileStream(other, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            FileStream stream;
+            try
+            {
+                stream = new FileStream(other, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            }
+            catch (FileNotFoundException) when (other.EndsWith("-shm") || other.EndsWith("-wal"))
+            {
+                // SQLite removes these as soon as no connection is open, which can be right now.
+                continue;
+            }
+            await using var _stream = stream;
             Assert.DoesNotContain(Key, await new StreamReader(stream, Encoding.Latin1).ReadToEndAsync(Ct));
         }
     }

@@ -7,6 +7,7 @@ public record ClientFolder(string Path);
 
 public record ClientInstaller(string Name, long Size);
 
+/// <summary>What the server offers of the Windows client.</summary>
 /// <param name="Installer">Null if this server has none, like an image that was built by hand.</param>
 /// <param name="Signature">Text of the minisign file next to the installer, null without one. The client checks it.</param>
 public record ClientInfo(ClientInstaller? Installer, string? Signature);

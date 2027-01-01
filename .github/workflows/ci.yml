@@ -61,6 +61,8 @@ jobs:
 
   # ghcr.io/jeansy91/archieve: "edge" and "sha-<short>" from main; "X.Y.Z", "X.Y" and "latest"
   # from a tag vX.Y.Z (no "latest" and no "X.Y" for a pre-release).
+  # Runs of one branch never overlap, so "edge" follows main. Running an old run again must not
+  # move "edge" or "latest" back, the step "moving" takes care of that.
   publish:
     needs: [server, web, image]
     if: >-
@@ -82,13 +84,31 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Decide whether "edge" and "latest" may move
+        id: moving
+        run: |
+          set -euo pipefail
+          edge=false
+          latest=false
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            head="$(git ls-remote origin refs/heads/main | cut -f1)"
+            if [ "$GITHUB_RUN_ATTEMPT" = 1 ] || [ "$GITHUB_SHA" = "$head" ]; then edge=true; fi
+          else
+            newest="$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' |
+              { grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' || true; } | sort -V | tail -n 1)"
+            if [ "$GITHUB_REF_NAME" = "$newest" ]; then latest=auto; fi
+          fi
+          echo "edge=$edge" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/jeansy91/archieve
-          # "latest" is added by the action for version tags without a pre-release suffix.
+          # "auto" adds "latest" for version tags without a pre-release suffix.
+          flavor: |
+            latest=${{ steps.moving.outputs.latest }}
           tags: |
-            type=raw,value=edge,enable={{is_default_branch}}
+            type=raw,value=edge,enable=${{ steps.moving.outputs.edge }}
             type=sha,format=short,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

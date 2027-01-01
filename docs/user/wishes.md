@@ -1,6 +1,6 @@
 # Wishes
 
-![Wishes with cover, state and the people who share them](../screenshots/wishes-light.webp)
+![A search for a game, your wishes and those of others](../screenshots/wishes-own-light.webp)
 
 Is a game missing? Open **Wünsche** in the top bar and wish for it.
 

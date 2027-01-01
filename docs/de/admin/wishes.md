@@ -2,6 +2,8 @@
 
 Nutzer können sich [Spiele wünschen](../user/wishes.md), die noch fehlen. Du entscheidest darüber unter **Wünsche**, nur im Browser. Eine Zahl in der oberen Leiste zeigt, wie viele auf dich warten.
 
+![Wünsche, die auf eine Entscheidung warten, mit Preis und den Leuten, die sie teilen](../../screenshots/wishes-light.webp)
+
 ## Entscheiden
 
 Jeder Wunsch zeigt, wer das Spiel möchte, den Preis und einen Link zum Shop.

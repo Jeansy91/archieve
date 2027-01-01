@@ -2,6 +2,8 @@
 
 Users can [wish for games](../user/wishes.md) that are missing. You decide about them under **Wünsche**, in the browser only. A number in the top bar shows how many wait for you.
 
+![Wishes that wait for a decision, with price and the people who share them](../screenshots/wishes-light.webp)
+
 ## Decide
 
 Each wish shows who wants the game, its price and a link to the shop.

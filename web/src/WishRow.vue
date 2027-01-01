@@ -107,7 +107,7 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
         <small v-if="wish.users?.length">Gewünscht von {{ wish.users.join(", ") }}</small>
         <small>{{ priceText(wish.price) }}</small>
       </template>
-      <small v-else-if="wish.count > 1">{{ wish.count }} Leute wünschen sich das</small>
+      <small v-else-if="isRunning && wish.count > 1">{{ wish.count }} Leute wünschen sich das</small>
     </div>
 
     <div class="actions">

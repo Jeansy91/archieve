@@ -2054,9 +2054,9 @@ mod tests {
     #[tokio::test]
     async fn refreshing_follows_the_server_but_not_over_the_user() {
         let mut setup = Setup::new().await;
-        let files: &[(&str, &[u8])] = &[("a.sh", b""), ("b.sh", b""), ("c.sh", b"")];
+        let files: &[(&str, &[u8])] = &[("a.exe", b""), ("b.exe", b""), ("c.exe", b"")];
         setup.package("v1", false, files);
-        setup.remote.lock().unwrap().start_entries = entries(&[("a.sh", None)]);
+        setup.remote.lock().unwrap().start_entries = entries(&[("a.exe", None)]);
         setup.install(ID, "Start").await;
         setup.assert_ready(ID);
         let count = Arc::new(AtomicU32::new(0));
@@ -2073,16 +2073,16 @@ mod tests {
         refresh(&setup).await;
         assert_eq!(count.load(Ordering::Relaxed), 0);
         setup.remote.lock().unwrap().start_entries =
-            entries(&[("b.sh", Some("-x")), ("a.sh", None)]);
+            entries(&[("b.exe", Some("-x")), ("a.exe", None)]);
         let shown = refresh(&setup).await;
-        assert_eq!(paths(&shown), ["b.sh", "a.sh"]);
-        assert_eq!(shown.program.as_deref(), Some("b.sh"));
+        assert_eq!(paths(&shown), ["b.exe", "a.exe"]);
+        assert_eq!(shown.program.as_deref(), Some("b.exe"));
         assert_eq!(count.load(Ordering::Relaxed), 1);
 
         // Without an answer, nothing is lost.
         setup.remote.lock().unwrap().no_page = true;
         let shown = refresh(&setup).await;
-        assert_eq!(paths(&shown), ["b.sh", "a.sh"]);
+        assert_eq!(paths(&shown), ["b.exe", "a.exe"]);
         let nowhere = Connection::load(setup.root.join("nowhere.json"));
         setup.games.refresh_starts(&nowhere, ID).await.unwrap();
         assert_eq!(setup.shown(ID).unwrap().entries, shown.entries);
@@ -2091,29 +2091,29 @@ mod tests {
 
         // Nor while the game is being changed.
         setup.games.busy.lock().unwrap().changing.insert(ID.into());
-        setup.remote.lock().unwrap().start_entries = entries(&[("c.sh", None)]);
-        assert_eq!(refresh(&setup).await.program.as_deref(), Some("b.sh"));
+        setup.remote.lock().unwrap().start_entries = entries(&[("c.exe", None)]);
+        assert_eq!(refresh(&setup).await.program.as_deref(), Some("b.exe"));
         setup.games.busy.lock().unwrap().changing.clear();
 
-        setup.games.choose_program(ID, "a.sh").unwrap();
+        setup.games.choose_program(ID, "a.exe").unwrap();
         let shown = refresh(&setup).await;
-        assert_eq!(paths(&shown), ["c.sh"]);
-        assert_eq!(shown.program.as_deref(), Some("a.sh"));
+        assert_eq!(paths(&shown), ["c.exe"]);
+        assert_eq!(shown.program.as_deref(), Some("a.exe"));
 
         // Until the chosen file is gone.
-        fs::remove_file(setup.folder.join("Start/a.sh")).unwrap();
-        assert_eq!(refresh(&setup).await.program.as_deref(), Some("c.sh"));
+        fs::remove_file(setup.folder.join("Start/a.exe")).unwrap();
+        assert_eq!(refresh(&setup).await.program.as_deref(), Some("c.exe"));
         assert!(!setup.games.game(ID).unwrap().by_hand);
 
         // An older server names one file.
         {
             let mut remote = setup.remote.lock().unwrap();
             remote.start_entries = None;
-            remote.start_file = Some("b.sh".into());
+            remote.start_file = Some("b.exe".into());
         }
         let shown = refresh(&setup).await;
-        assert_eq!(paths(&shown), ["b.sh"]);
-        assert_eq!(shown.program.as_deref(), Some("b.sh"));
+        assert_eq!(paths(&shown), ["b.exe"]);
+        assert_eq!(shown.program.as_deref(), Some("b.exe"));
     }
 
     #[tokio::test]

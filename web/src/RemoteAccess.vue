@@ -50,6 +50,7 @@ onUnmounted(() => void unlisten?.then((stop) => stop()));
           Du kannst dann im Browser oder am Handy Spiele auf diesem PC installieren. Archieve
           {{ system === "windows" ? "startet dafür mit Windows und wartet neben der Uhr" : "startet dafür mit dem System und läuft weiter" }},
           auch wenn du das Fenster schließt.
+          Dein Server erfährt dafür den Namen dieses PCs, deine Spieleordner und die installierten Spiele. Im Web siehst nur du sie.
         </p>
       </div>
     </div>

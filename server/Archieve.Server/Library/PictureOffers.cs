@@ -22,70 +22,75 @@ public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matc
     private const int MaxPerGrid = 20;
     private const int MaxRemembered = 5000;
 
-    // Of each offer that was listed, whether it may be chosen: not if only the preview of another entry showed it.
-    private readonly ConcurrentDictionary<(Guid Game, string Id), (PictureOffer Offer, bool CanPick)> _listed = new();
+    private readonly ConcurrentDictionary<(Guid Game, string Id), PictureOffer> _listed = new();
 
     public static bool IsId(string id) => IdPattern().IsMatch(id);
 
-    public PictureOffer? Find(Guid game, string id) => _listed.GetValueOrDefault((game, id)).Offer;
+    /// <summary>Whether a picture comes from one of these entries of a shop. Never true for SteamGridDB.</summary>
+    public static bool IsFrom(string id, IEnumerable<string> sources) =>
+        sources.Any(s => id.StartsWith(s.Replace(':', '-') + "-", StringComparison.Ordinal));
 
-    public PictureOffer? FindChoosable(Guid game, string id) =>
-        _listed.TryGetValue((game, id), out var listed) && listed.CanPick ? listed.Offer : null;
+    /// <summary>
+    /// Whether a picture may be chosen for a game with these entries. Pictures of SteamGridDB always may.
+    /// </summary>
+    public static bool IsChoosable(string id, IEnumerable<string> sources) =>
+        id.StartsWith("steamgriddb-", StringComparison.Ordinal) || IsFrom(id, sources);
 
-    /// <summary>Everything on offer for the entries of a game, those of its pictures first.</summary>
+    public PictureOffer? Find(Guid game, string id) => _listed.GetValueOrDefault((game, id));
+
+    /// <summary>
+    /// Lists the offers of these entries again, because a restart forgets them. Without entries, SteamGridDB is asked
+    /// for the title.
+    /// </summary>
+    public async Task ListAsync(Game game, List<GameLink> links, CancellationToken ct)
+    {
+        if (links.Count == 0)
+            await OfEntryAsync(game, null, answered: false, ct);
+        foreach (var link in links)
+        {
+            var (entry, answered) = await matcher.EntryAsync(game, link.Source, link.Name, ct);
+            await OfEntryAsync(game, entry, answered, ct);
+        }
+    }
+
+    /// <summary>The pictures of one entry, which need not belong to the game.</summary>
+    /// <param name="entry">Null for a game without entries.</param>
+    /// <param name="answered">False if the shop of the entry did not answer, then only SteamGridDB is asked.</param>
     /// <returns>Failed names the websites that did not answer.</returns>
-    public async Task<(List<PictureOffer> Offers, List<string> Failed)> OfGameAsync(Game game, CancellationToken ct)
+    public async Task<(List<PictureOffer> Offers, List<string> Failed)> OfEntryAsync(
+        Game game, Candidate? entry, bool answered, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var grid = scope.ServiceProvider.GetRequiredService<SteamGridDb>();
-        var offers = new List<PictureOffer>();
         var failed = new List<string>();
-        var asked = new List<(Entry Entry, string Title)>();
-        foreach (var link in game.PictureEntries.Concat(game.TextLinks()).DistinctBy(l => l.Source))
-        {
-            var (entry, answered) = await matcher.EntryAsync(game, link.Source, link.Name, ct);
-            var name = entry.Names.FirstOrDefault() ?? link.Name;
-            asked.Add((new(game.Title, link.Source, name), name ?? game.Title));
-            if (answered)
-                offers.AddRange(await OfShopAsync(scope, game, entry, failed, ct));
-            else
-                failed.Add(entry.Shop);
-        }
+        var offers = new List<PictureOffer>();
+        if (entry is not null && answered)
+            offers.AddRange(await OfShopAsync(scope, game, entry, failed, ct));
+        else if (entry is not null)
+            failed.Add(entry.Shop);
 
         if (grid.IsConfigured)
         {
-            if (asked.Count == 0)
-                asked.Add((new(game.Title, null, null), game.Title));
-            foreach (var (entry, title) in asked)
+            var name = entry?.Names.FirstOrDefault();
+            var asked = new Entry(game.Title, entry?.Source, name);
+            var title = name ?? game.Title;
+            offers.AddRange(await AskAsync(grid.Name, async () =>
             {
-                offers.AddRange(await AskAsync(grid.Name, async () =>
-                {
-                    var found = new List<PictureOffer>();
-                    foreach (var kind in GameMedia.Kinds.Where(k => k != GameMedia.ScreenshotKind))
-                        foreach (var image in (await grid.ImagesAsync(kind, entry, ct)).Take(MaxPerGrid))
-                            if (SteamGridDb.FullOf(kind, image) is { } full)
-                                found.Add(Offer($"steamgriddb-{image.Id}", kind, grid.Name, title, image.Thumb ?? full, full));
-                    return found;
-                }, failed, ct));
-            }
+                var found = new List<PictureOffer>();
+                foreach (var kind in GameMedia.Kinds.Where(k => k != GameMedia.ScreenshotKind))
+                    foreach (var image in (await grid.ImagesAsync(kind, asked, ct)).Take(MaxPerGrid))
+                        if (SteamGridDb.FullOf(kind, image) is { } full)
+                            found.Add(Offer($"steamgriddb-{image.Id}", kind, grid.Name, title, image.Thumb ?? full, full));
+                return found;
+            }, failed, ct));
         }
 
         // Screenshots can serve as banner too, behind the real ones.
         offers.AddRange(offers.Where(o => o.Kind == GameMedia.ScreenshotKind).ToList().Select(o =>
             Offer(o.Id[..o.Id.LastIndexOf('-')], PictureStore.Banner, o.Shop, o.Title, o.Preview, o.Full)));
         offers = [.. offers.DistinctBy(o => (o.Kind, o.Full))];
-        Remember(game.Id, offers, canPick: true);
+        Remember(game.Id, offers);
         return (offers, [.. failed.Distinct()]);
-    }
-
-    /// <summary>The pictures of one entry alone, which need not belong to the game.</summary>
-    public async Task<(List<PictureOffer> Offers, List<string> Failed)> OfEntryAsync(Game game, Candidate entry, CancellationToken ct)
-    {
-        await using var scope = scopes.CreateAsyncScope();
-        var failed = new List<string>();
-        var offers = await OfShopAsync(scope, game, entry, failed, ct);
-        Remember(game.Id, offers, canPick: false);
-        return (offers, failed);
     }
 
     /// <summary>Loads an address of an offer. Null if that is no picture Archieve can use, or the website does not answer.</summary>
@@ -165,12 +170,12 @@ public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matc
         new($"{origin}-{Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(kind + full)))[..12]}",
             kind, shop, title, preview, full);
 
-    private void Remember(Guid game, List<PictureOffer> offers, bool canPick)
+    private void Remember(Guid game, List<PictureOffer> offers)
     {
         if (_listed.Count + offers.Count > MaxRemembered)
             _listed.Clear();
         foreach (var offer in offers)
-            _listed.AddOrUpdate((game, offer.Id), (offer, canPick), (_, known) => (offer, canPick || known.CanPick));
+            _listed[(game, offer.Id)] = offer;
     }
 
     [GeneratedRegex(@"^(steam|gog|steamgriddb)-[0-9]{1,19}-[0-9a-f]{12}\z")]

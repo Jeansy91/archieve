@@ -9,7 +9,7 @@ defineProps<{
   /** Two rows instead of one. */
   double?: boolean;
 }>();
-const emit = defineEmits<{ view: [index: number]; broken: [key: string] }>();
+const emit = defineEmits<{ view: [index: number] }>();
 
 const strip = ref<HTMLUListElement | null>(null);
 const before = ref(false);
@@ -38,7 +38,7 @@ const turn = (direction: number) => strip.value!.scrollBy({ left: direction * st
     <ul ref="strip" :class="{ double }" @scroll.passive="update">
       <li v-for="(picture, index) in opening ? pictures.slice(1) : pictures" :key="picture.key">
         <button :aria-label="`${picture.name} ansehen`" :title="picture.name" @click="emit('view', opening ? index + 1 : index)">
-          <img :src="picture.address" alt="" loading="lazy" decoding="async" @error="emit('broken', picture.key)" />
+          <img :src="picture.address" alt="" loading="lazy" decoding="async" />
         </button>
       </li>
     </ul>

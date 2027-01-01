@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
 import FoldedText from "../FoldedText.vue";
 import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
-import MatchPicker from "../MatchPicker.vue";
 import MediaViewer from "../MediaViewer.vue";
-import PicturePicker from "../PicturePicker.vue";
 import PictureStrip from "../PictureStrip.vue";
 import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
@@ -18,6 +17,7 @@ import {
 } from "../lib/api";
 import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
+import { matchVisit } from "../lib/matching";
 import { manages, session } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
@@ -85,26 +85,17 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
 });
 
 const describing = ref(false);
-const matching = ref(false);
-let opener: HTMLElement | null = null;
-function openMatch(event: Event) {
-  opener = event.currentTarget as HTMLElement;
-  matching.value = true;
+const router = useRouter();
+function openMatch() {
+  matchVisit.value = { id: props.id };
+  router.push({ name: "match", params: { id: props.id } });
 }
-async function closeMatch() {
-  matching.value = false;
+/** Back from matching, the focus returns to the button that led there. */
+async function returned() {
+  if (matchVisit.value?.id !== props.id) return;
+  matchVisit.value = null;
   await nextTick();
-  // The button of the note may be gone, the one next to the facts stays.
-  (opener?.isConnected ? opener : document.getElementById("change-match"))?.focus();
-}
-function matched(page: GamePage) {
-  game.value = page;
-  // Another entry cancels a requested text, so ask anew.
-  stopAsking();
-  writing.value = null;
-  written.value = false;
-  if (hasAi.value) askWriting();
-  closeMatch();
+  document.getElementById("change-match")?.focus();
 }
 
 const starting = ref(false);
@@ -112,17 +103,6 @@ async function closeStarts() {
   starting.value = false;
   await nextTick();
   document.getElementById("change-starts")?.focus();
-}
-
-const picking = ref(false);
-async function closePictures() {
-  picking.value = false;
-  await nextTick();
-  document.getElementById("change-pictures")?.focus();
-}
-function picked(page: GamePage) {
-  game.value = page;
-  closePictures();
 }
 
 const sources = computed(() => game.value?.descriptionSources?.split(" ").filter(Boolean) ?? []);
@@ -236,7 +216,7 @@ onMounted(() =>
     game.value = await api.game(props.id);
     // The page is complete without them, for example while the drive is not connected.
     api.versions(props.id).then((found) => (content.value = found), () => {});
-    if (!game.value.detailsPending) return;
+    if (!game.value.detailsPending) return returned();
     // What is known already shows at once, the rest follows.
     searching.value = true;
     try {
@@ -244,6 +224,7 @@ onMounted(() =>
     } finally {
       searching.value = false;
     }
+    await returned();
   }),
 );
 </script>
@@ -271,10 +252,8 @@ onMounted(() =>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
-          <MatchPicker v-if="matching" :id="id" :title="game.title" show-folder @saved="matched" @cancel="closeMatch" />
           <StartEntries v-if="starting" :id="id" :game="game" :versions="versions ?? []" @saved="(page) => (game = page)" @close="closeStarts" />
-          <PicturePicker v-if="picking" :id="id" :title="game.title" @saved="picked" @cancel="closePictures" />
-          <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching && !starting && !picking" class="doubt">
+          <div v-if="manages && game.match.state === 'unsure' && !describing && !searching && !starting" class="doubt">
             <p class="problem">Archieve ist nicht sicher, ob das das richtige Spiel ist.</p>
             <div class="actions">
               <button class="quiet" @click="openMatch">Zuordnung prüfen</button>
@@ -286,7 +265,7 @@ onMounted(() =>
             @changed="(saved) => (game = saved)"
             @close="describing = false"
           />
-          <div v-else-if="game.description && !matching && !starting && !picking" class="description">
+          <div v-else-if="game.description && !starting" class="description">
             <FoldedText :text="game.description" :lang="game.descriptionLanguage ?? undefined">
               <p v-if="origin?.article" class="origin">
                 <a :href="origin.article" title="Wikipedia, CC BY-SA 4.0" target="_blank" rel="noopener noreferrer">Quelle</a>
@@ -294,11 +273,11 @@ onMounted(() =>
             </FoldedText>
             <p v-if="origin?.other" class="origin">{{ origin.other }}</p>
           </div>
-          <p v-else-if="searching && !starting && !picking" role="status">Beschreibung wird gesucht …</p>
-          <p v-else-if="game.detailsPending && !matching && !starting && !picking">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
-          <p v-else-if="!matching && !starting && !picking">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <p v-else-if="searching && !starting" role="status">Beschreibung wird gesucht …</p>
+          <p v-else-if="game.detailsPending && !starting">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
+          <p v-else-if="!starting">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
           <div class="describing">
-            <div v-if="manages && !describing && !searching && !matching && !starting && !picking" class="actions">
+            <div v-if="manages && !describing && !searching && !starting" class="actions">
               <button class="quiet" @click="describing = true">
                 {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
               </button>
@@ -391,14 +370,11 @@ onMounted(() =>
               {{ game.edition ? "Edition ändern" : "Edition angeben" }}
             </button>
             <button v-if="versionNames.length > 1" class="quiet" @click="sorting = true">Versionen sortieren</button>
-            <button v-if="!describing && !searching && !matching && !starting && !picking" id="change-starts" class="quiet" @click="starting = true">
+            <button v-if="!describing && !searching && !starting" id="change-starts" class="quiet" @click="starting = true">
               Startdateien
             </button>
-            <button v-if="!describing && !searching && !matching && !starting && !picking" id="change-match" class="quiet" @click="openMatch">
-              Zuordnung ändern
-            </button>
-            <button v-if="!describing && !searching && !matching && !starting && !picking" id="change-pictures" class="quiet" @click="picking = true">
-              Bilder auswählen
+            <button v-if="!describing && !searching && !starting" id="change-match" class="quiet" @click="openMatch">
+              Texte und Bilder auswählen
             </button>
           </div>
         </aside>

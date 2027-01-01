@@ -30,24 +30,34 @@ export function usePreviews(id: string) {
           throw e;
         }
         if (e.status === 401) session.user = null;
-        states.set(source, { busy: false, error: e.message });
+        // What an earlier try brought stays.
+        states.set(source, { busy: false, data: states.get(source)?.data, error: e.message });
       }
     }
     running = false;
   }
 
-  /** `first`: someone waits for it, so it goes before the others. */
-  function load(source: string, first = false) {
-    const state = states.get(source);
-    if (state?.data) return;
-    const waiting = queue.indexOf(source);
-    if (state?.busy && (!first || waiting < 0)) return;
-    if (waiting >= 0) queue.splice(waiting, 1);
-    if (first) queue.unshift(source);
-    else queue.push(source);
-    states.set(source, { busy: true });
+  function enqueue(source: string) {
+    states.set(source, { busy: true, data: states.get(source)?.data });
+    queue.push(source);
     work();
   }
 
-  return { states, load };
+  /** Nothing happens if the entry is loaded, waiting or has failed. */
+  const load = (source: string) => states.has(source) || enqueue(source);
+
+  /** After an error or an incomplete answer. */
+  const retry = (source: string) => states.get(source)?.busy || enqueue(source);
+
+  /** Forgets that an entry waits, for example because it is not marked anymore. */
+  function drop(source: string) {
+    const waiting = queue.indexOf(source);
+    if (waiting < 0) return;
+    queue.splice(waiting, 1);
+    const data = states.get(source)?.data;
+    if (data) states.set(source, { busy: false, data });
+    else states.delete(source);
+  }
+
+  return { states, load, retry, drop };
 }

@@ -2130,11 +2130,6 @@ button.danger::before {
 .matches .name strong {
   font-size: 1.1rem;
 }
-.matches .picker {
-  flex-basis: 100%;
-  margin-top: 0.75rem;
-}
-
 /* Wishes: questions and forms take their own line below a row. */
 .matches .more {
   flex-basis: 100%;
@@ -2143,27 +2138,13 @@ button.danger::before {
   outline: none;
 }
 
-/* Choosing the entry of a game. */
-.picker,
-.picker fieldset {
+/* Searching for a game to wish for. */
+.picker {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.picker fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.picker h2:focus:not(:focus-visible) {
-  outline: none;
-}
-/* The search of the picker with its hint and status, closer together than the parts around. */
-.picker .search {
-  display: grid;
-  gap: 0.35rem;
 }
 .candidates {
   display: grid;
@@ -2199,82 +2180,6 @@ button.danger::before {
   gap: 0.5rem 1rem;
   margin-top: auto;
 }
-.candidates .choice {
-  gap: 0.25rem;
-}
-/* What an entry would bring. */
-.preview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.6rem;
-  align-self: stretch;
-}
-.preview .markdown {
-  gap: 0.6rem;
-  font-size: 0.95rem;
-}
-.preview .markdown :is(h2, h3, h4, h5, h6) {
-  margin: 0;
-  font-size: 1rem;
-}
-/* Three lines. Line clamping cannot count through a grid. Loading takes the same room. */
-.preview .markdown.clamped {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-.preview .waiting {
-  min-height: 4.5em;
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-.preview .pictures {
-  --height: 5.5rem;
-  min-width: 0;
-}
-/* Logos and covers are shown as a whole. */
-.preview .pictures li > button:first-child {
-  background: var(--line);
-}
-.preview .pictures img {
-  width: 86%;
-  margin: 0 auto;
-  object-fit: contain;
-}
-.candidates > li:has(.preview.open) {
-  grid-column: 1 / -1;
-}
-/* The entry's own picture moves beside the text. */
-@media (min-width: 48rem) {
-  .candidates > li:has(.preview.open) {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .candidates > li:has(.preview.open) > :is(img, svg) {
-    flex: none;
-    width: 14rem;
-    margin: 0.9rem 0 0 1rem;
-  }
-  .candidates > li:has(.preview.open) > div {
-    min-width: 0;
-  }
-}
-/* The list of entries has no markers, the text keeps its own. */
-.preview .markdown ul {
-  list-style: disc;
-}
-.preview .markdown ol {
-  list-style: decimal;
-}
-.apply {
-  display: grid;
-  gap: 0.6rem;
-}
-.candidates .tags {
-  display: flex;
-  gap: 0.25rem;
-}
 .candidates .tag {
   margin: 0;
 }
@@ -2309,77 +2214,345 @@ button.danger::before {
   transform: rotate(45deg);
 }
 
-/* Admin: choosing the pictures of a game by hand. */
-.picture-picker,
-.picture-picker fieldset,
-.picture-picker fieldset > section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.9rem;
-  min-width: 0;
+/* Admin: the entries of a game, and what to take from them. */
+.match-page {
+  gap: 2.5rem;
+  padding-bottom: 0;
   overflow-wrap: anywhere;
 }
-.picture-picker fieldset {
-  gap: 2.25rem;
+.match-page:not(:has(.apply-bar)) {
+  padding-bottom: 4rem;
+}
+.match-page :is(h1, h2):focus:not(:focus-visible) {
+  outline: none;
+}
+/* The bar at the lower edge must not cover what has the focus. */
+.match-page :focus-visible {
+  scroll-margin-bottom: 11rem;
+}
+.match-page fieldset,
+.match-step,
+.match-pictures,
+.part-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.picture-picker h2:focus:not(:focus-visible) {
-  outline: none;
+.match-page fieldset {
+  gap: 2.5rem;
 }
-.picture-picker h3 {
+.match-step h2 + p {
+  margin-top: 0.3rem;
+}
+.match-head small {
+  display: block;
+  margin-top: 0.3rem;
+}
+.entry-rows,
+.entry-news,
+.arranged {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entry-rows {
+  display: grid;
+  gap: 0.5rem;
+}
+.entry-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--surface);
+  border: 3px solid transparent;
+}
+.entry-rows li.on {
+  border-color: var(--fold);
+}
+.entry-rows button {
+  display: grid;
+  grid-template-columns: 2rem 8rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  font-weight: 400;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.entry-rows button::before {
+  content: none;
+}
+.entry-rows button :is(img, svg) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  object-fit: contain;
+}
+.entry-rows .about-entry {
+  display: grid;
+}
+.entry-rows a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+.entry-rows .box {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 2px solid var(--line);
+  transform: skewX(var(--lean));
+}
+.entry-rows .on .box {
+  background: var(--fold);
+  border-color: var(--fold);
+}
+.entry-rows .on .box::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.9rem;
+  margin-top: -0.2rem;
+  border: solid var(--on-fold);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+.entry-search {
+  display: grid;
+  gap: 0.35rem;
+}
+.entry-search form {
+  max-width: 48rem;
+}
+.entry-search input {
+  min-width: 0;
+}
+.entry-news {
+  display: grid;
+  gap: 0.5rem;
+}
+.entry-news li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* One part after the other, each opening below its row. Wide pages: the rows left, the open one right. */
+.parts-box {
+  container-type: inline-size;
+}
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  align-content: start;
+}
+.accordion.part {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  min-height: 4.4rem;
+  padding: 0.4rem 3.6rem 0.4rem 0.8rem;
+  background: var(--surface);
+  border: 3px solid transparent;
+}
+.accordion.part[aria-expanded="true"] {
+  border-color: var(--fold);
+}
+.accordion.part::before {
+  inset: calc(50% - 1.1rem) 0.6rem auto auto;
+  height: 2.2rem;
+}
+.accordion.part .arrow {
+  right: 1.15rem;
+}
+.part .thumb {
+  display: grid;
+  place-items: center;
+  height: 3.3rem;
+}
+.part .thumb img {
+  max-width: 100%;
+  max-height: 3.3rem;
+}
+.part .thumb[data-kind="logo"] {
+  padding: 0.2rem;
+  background: var(--line);
+}
+/* Without the place of the arrow. */
+.part .thumb svg.lines {
+  position: static;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--text);
+  stroke-width: 2;
+  transform: none;
+}
+.part-name {
+  display: grid;
+}
+.part-panel {
+  padding: 0.5rem 0 1.25rem;
+}
+@container (min-width: 50rem) {
+  .parts {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    gap: 0.5rem 2rem;
+  }
+  .accordion.part {
+    grid-column: 1;
+  }
+  .part-panel {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    padding: 0;
+  }
+  .accordion.part .arrow {
+    transform: rotate(-90deg);
+  }
+}
+
+.match-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 3px solid var(--line);
+  cursor: pointer;
+}
+.match-text.chosen {
+  border-color: var(--fold);
+}
+.match-text > button[aria-pressed] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 400;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.match-text > button[aria-pressed]::before {
+  content: none;
+}
+.match-text .tag {
+  margin: 0 0 0 auto;
+}
+.match-text .markdown {
+  gap: 0.6rem;
+  font-size: 1rem;
+}
+.match-text .markdown :is(h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 1.05rem;
+}
+/* Line clamping cannot count through a grid, so margins stand in for the gap. */
+.match-text .markdown.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.match-text .markdown.clamped > * + * {
+  margin-top: 0.6rem;
+}
+
+.match-pictures h3,
+.offer-filter h3 {
   margin: 0;
   font-size: 1.15rem;
   font-stretch: 115%;
 }
-.picture-picker .cover-kind {
-  --shape: 2 / 3;
-  --tile: 6.5rem;
-}
-.picture-picker .banner-kind {
-  --shape: 31 / 10;
-  --tile: 15rem;
-}
-.picture-picker .logo-kind {
-  --shape: 2 / 1;
-  --tile: 9rem;
-}
-.picture-picker .screenshots-kind {
-  --shape: 16 / 9;
-  --tile: 9rem;
-}
-.picture-picker .now {
+.offer-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem 1rem;
 }
-.picture-picker .now img {
+.match-pictures .choice {
+  gap: 0.25rem;
+}
+.arranged {
+  display: flex;
+  gap: 0.5rem;
+  padding: 3px;
+  overflow-x: auto;
+}
+.arranged li {
+  position: relative;
+  flex: none;
+  width: 9rem;
+}
+.arranged :is(img, .no-picture) {
   display: block;
-  max-width: 100%;
-  height: 4rem;
-  object-fit: contain;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
-/* White and dark lettering must both show on the flat surface. */
-.picture-picker .logo-kind :is(.now img, .offers img) {
-  padding: 0.4rem;
-  background: var(--line);
+.arranged .no-picture {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+.arranged div {
+  display: flex;
+}
+.arranged button.icon {
+  flex: 1;
+}
+.arranged .number,
+.offers .number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 2rem;
+  padding: 0.1rem 0.5rem;
+  font-weight: 800;
+  color: var(--on-fold);
+  background: var(--fold);
 }
 .offers {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));
-  gap: 0.75rem 0.5rem;
+  gap: 0.6rem;
   align-items: start;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.offers[data-kind="cover"] {
+  --shape: 2 / 3;
+  --tile: 7rem;
+}
+.offers[data-kind="banner"] {
+  --shape: 31 / 10;
+  --tile: 15rem;
+}
+.offers[data-kind="logo"] {
+  --shape: 8 / 3;
+  --tile: 9rem;
+}
+.offers[data-kind="screenshots"] {
+  --shape: 16 / 9;
+  --tile: 9rem;
+}
 .offers li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 0.25rem;
+  position: relative;
 }
 .offers .tile {
   display: grid;
@@ -2391,7 +2564,8 @@ button.danger::before {
   background: var(--surface);
   border: 3px solid var(--line);
 }
-.offers .tile::before {
+.offers .tile::before,
+.offers .zoom::before {
   content: none;
 }
 .offers .tile:hover:not(:disabled) {
@@ -2400,47 +2574,92 @@ button.danger::before {
 .offers .tile[aria-pressed="true"] {
   border-color: var(--fold);
 }
-.offers .tile > :is(img, .auto) {
-  width: 100%;
-  aspect-ratio: var(--shape);
-}
 .offers .tile > img {
   display: block;
+  width: 100%;
+  aspect-ratio: var(--shape);
   object-fit: contain;
 }
-.offers .auto {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  font-size: 0.9rem;
+/* White and dark lettering must both show on the flat surface. */
+.offers[data-kind="logo"] img {
+  padding: 0.4rem;
+  background: var(--line);
 }
 .offers .caption {
   padding: 0.15rem 0.25rem;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.offers .auto + .caption {
-  white-space: normal;
 }
 .offers .tile[aria-pressed="true"] .caption {
   color: var(--on-fold);
   background: var(--fold);
 }
-.offers .tile {
-  position: relative;
-}
-.offers .number {
+.offers .zoom {
   position: absolute;
-  top: 0;
-  left: 0;
-  min-width: 2rem;
-  padding: 0.1rem 0.5rem;
-  font-weight: 800;
-  color: var(--on-fold);
-  background: var(--fold);
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+}
+.zoom svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+/* Summary and buttons stay at the lower edge, above the music. */
+.apply-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0.7rem var(--gutter);
+  background: var(--surface);
+  border-top: 2px solid var(--line);
+}
+.match-page:has(~ .player) .apply-bar {
+  bottom: var(--player);
+}
+.apply-bar > div {
+  flex: 1 1 15rem;
+}
+@media (max-width: 30rem) {
+  .entry-rows li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry-rows button {
+    grid-template-columns: 1.8rem 5.5rem minmax(0, 1fr);
+    gap: 0.7rem;
+    padding: 0.5rem;
+  }
+  /* In line with the title. */
+  .entry-rows a {
+    justify-self: start;
+    margin-left: 8.9rem;
+    padding: 0;
+  }
+  .apply-bar > div {
+    flex-basis: 100%;
+    font-size: 0.9rem;
+  }
+  .apply-bar button {
+    flex: 1 0 auto;
+    padding-inline: 1rem;
+  }
 }
 
 .error {

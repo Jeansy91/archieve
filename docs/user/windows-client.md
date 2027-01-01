@@ -9,11 +9,11 @@ The client shows the same library as the browser and can also install, update, s
 
 ## Install it
 
-1. Download the file ending in `-setup.exe` from the [latest release](https://github.com/Jeansy91/archieve/releases/latest).
+1. Open your server in the browser, sign in and click **Client** at the top, then **Client für Windows herunterladen**. If the browser asks, keep the file.
 2. Start it. It is not signed, so Windows warns you: click **More info** and **Run anyway**.
-3. Enter the address of your server, for example `nas:8080`, and sign in.
+3. Enter the address of your server and sign in. The page with the download shows it to copy.
 
-The release also has the SHA-256 checksum of the file. Builds of the current development state are on GitHub under **Actions**, **Client**, if you are signed in there.
+You get the client that belongs to the version of your server. If the server has none, for example because its image was built by hand, the button leads to the [latest release](https://github.com/Jeansy91/archieve/releases/latest) on GitHub: take the file ending in `-setup.exe`. The release also has its SHA-256 checksum.
 
 ## Install a game
 

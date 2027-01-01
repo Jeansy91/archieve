@@ -198,7 +198,7 @@ Then click **Ordner einlesen** in the library.
 
 Is your collection somewhere else? Write `ARCHIEVE_GAMES_PATH=/path/to/games` into a file named `.env` and run `docker compose up -d` again. User 1654 needs access, see [write permission](docs/admin/games-folder.md#write-permission).
 
-To install and play, get the [Windows client](docs/user/windows-client.md) from the [latest release](https://github.com/Jeansy91/archieve/releases/latest).
+To install and play, get the [Windows client](docs/user/windows-client.md): click **Client** at the top of the page.
 
 <details>
 <summary><b>Names of folders and files</b></summary>

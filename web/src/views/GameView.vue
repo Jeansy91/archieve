@@ -36,6 +36,15 @@ const listOf = (isNewest: boolean) => {
 const olderVersions = "Ältere Versionen";
 const showOlder = ref(false);
 
+const installRow = "Installieren";
+const forWindows = computed(() => !!versions.value?.some((v) => v.system === "windows"));
+/** What the browser says about installing. The client has its install button instead. */
+const install = computed(() => {
+  if (inClient) return "";
+  if (forWindows.value) return "Mit dem Windows-Client";
+  return versions.value?.length === 0 ? "Noch nicht möglich" : "";
+});
+
 const matchRow = "Zuordnung";
 const shops: Record<string, string> = { steam: "Steam", gog: "GOG", wikidata: "Wikipedia" };
 /** Where the entry of the game is, if it has one with a page. */
@@ -56,8 +65,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     [matchRow, shop.value],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
-    // The client says this next to its install button.
-    ["Installieren", !inClient && versions.value?.length === 0 ? "Noch nicht möglich" : ""],
+    [installRow, install.value],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
   ];
@@ -238,6 +246,9 @@ onMounted(() =>
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>
+              </dd>
+              <dd v-else-if="name === installRow && forWindows">
+                <RouterLink to="/windows-client">{{ value }}</RouterLink>
               </dd>
               <dd v-else-if="name === matchRow">
                 <a :href="game.match.address!" :title="game.match.name ?? undefined" target="_blank" rel="noopener noreferrer">{{ value }}</a>

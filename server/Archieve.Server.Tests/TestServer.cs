@@ -30,6 +30,9 @@ public sealed class TestServer(
     /// <summary>Does not exist until a test creates it.</summary>
     public string MoreGames => Games + "-more";
 
+    /// <summary>Holds the installer of the Windows client. Does not exist until a test creates it.</summary>
+    public string Client => Games + "-client";
+
     public TestClock Clock { get; } = new();
 
     public string Data => _data;
@@ -39,6 +42,7 @@ public sealed class TestServer(
         builder.UseSetting("ARCHIEVE_DATA", _data);
         builder.UseSetting("ARCHIEVE_GAMES", Games);
         builder.UseSetting("ARCHIEVE_MORE_GAMES", MoreGames);
+        builder.UseSetting("ARCHIEVE_CLIENT", Client);
         builder.UseSetting("ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE", attemptsPerMinute.ToString());
         builder.UseSetting("ARCHIEVE_STEAMGRIDDB_KEY", FakeWeb.Key);
         builder.ConfigureTestServices(s =>
@@ -105,7 +109,7 @@ public sealed class TestServer(
         await base.DisposeAsync();
         SqliteConnection.ClearAllPools();
         Directory.Delete(_data, recursive: true);
-        foreach (var folder in new[] { Games, MoreGames }.Where(Directory.Exists))
+        foreach (var folder in new[] { Games, MoreGames, Client }.Where(Directory.Exists))
             Directory.Delete(folder, recursive: true);
     }
 }

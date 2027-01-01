@@ -23,7 +23,7 @@ public class PackageTests
         }
         var admin = await server.CreateAdminAsync();
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
-        var game = Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games);
+        var game = Assert.Single((await TestServer.WaitForBackgroundAsync(admin)).Games);
         return (admin, $"/api/games/{game.Id}");
     }
 

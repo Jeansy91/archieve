@@ -24,6 +24,7 @@ public class LibraryTests
     {
         var response = await admin.PostAsync("/api/library/scan", null, Ct);
         response.EnsureSuccessStatusCode();
+        await TestServer.WaitForBackgroundAsync(admin);
         return (await response.Content.ReadFromJsonAsync<ScanResult>(Ct))!;
     }
 
@@ -175,8 +176,6 @@ public class LibraryTests
         AddGame(server, "Gothic II [Gold Edition] (2003)");
         AddGame(server, "Portal [Gold Edition] (2007)");
         await ScanAsync(admin);
-        while ((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.CoversLoading)
-            await Task.Delay(20, Ct);
         await using (var scope = server.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();

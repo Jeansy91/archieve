@@ -754,41 +754,7 @@ form.toolbar {
   justify-content: flex-end;
   gap: 0.6rem;
 }
-/* The whole row opens the older versions. */
-.facts div:has(> dt > button) {
-  display: block;
-}
-.facts div:has(> dt > button) dd {
-  padding-top: 0.35rem;
-}
-.facts button {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  min-height: 2.75rem;
-  margin: -0.6rem 0;
-  padding: 0;
-  font-weight: inherit;
-  font-stretch: inherit;
-  text-align: left;
-  color: inherit;
-}
-.facts button::before {
-  background: none;
-}
-.facts button:hover {
-  color: var(--text);
-}
-.facts button span {
-  margin-left: auto;
-  font-weight: 650;
-  color: var(--text);
-}
-.facts button[aria-expanded="true"] svg {
-  transform: scaleY(-1);
-}
-.facts svg {
+.system {
   flex: none;
   width: 1.35rem;
   height: 1.35rem;
@@ -797,9 +763,6 @@ form.toolbar {
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-.facts button svg {
-  color: var(--text);
 }
 .order {
   margin: 0;
@@ -839,6 +802,61 @@ form.toolbar {
   font-weight: 650;
   text-align: right;
   overflow-wrap: anywhere;
+}
+/* Accordion: the arrow sits on its own small plane, the open part on a surface. */
+.accordion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 2.9rem 0 0;
+  font-weight: 650;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.accordion::before {
+  inset: 0.5rem 0.15rem 0.5rem auto;
+  box-sizing: border-box;
+  width: 2.4rem;
+  background: none;
+  border: 2px solid var(--line);
+}
+.accordion:hover::before {
+  border-color: currentColor;
+}
+.accordion[aria-expanded="true"]::before {
+  background: var(--fold);
+  border-color: var(--fold);
+}
+.accordion svg {
+  position: absolute;
+  right: 0.7rem;
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+.accordion[aria-expanded="true"] svg {
+  color: var(--on-fold);
+  transform: scaleY(-1);
+}
+.facts div:has(> dt > .accordion) {
+  display: block;
+  padding: 0;
+}
+/* Reaches out to both sides, so that the text stays in line with the other rows. */
+.facts div:has(> dt > .accordion[aria-expanded="true"]) {
+  margin: 0 -0.75rem;
+  padding: 0 0.75rem;
+  background: var(--surface);
+  border-color: transparent;
+}
+.facts dt:has(> .accordion) + dd {
+  padding: 0.35rem 0 0.9rem;
 }
 @media (max-width: 48rem) {
   .planes > div {

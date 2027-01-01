@@ -123,10 +123,9 @@ onMounted(() =>
           <dl class="facts">
             <div v-for="[name, value] in facts" :key="name">
               <dt v-if="name === olderVersions && Array.isArray(value)">
-                <button :aria-expanded="showOlder" @click="showOlder = !showOlder">
-                  {{ name }}
-                  <span>{{ value.length }}</span>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
+                <button class="accordion" :aria-expanded="showOlder" @click="showOlder = !showOlder">
+                  {{ value.length === 1 ? "1 ältere Version" : `${value.length} ältere Versionen` }}
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
                 </button>
               </dt>
               <dt v-else>{{ name }}</dt>

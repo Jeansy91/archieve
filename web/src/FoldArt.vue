@@ -1,6 +1,6 @@
 <template>
   <svg class="fold-art" viewBox="-34 -34 68 68" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path d="M-7-37H6L-19 35H-38Z" fill="var(--fold)" />
+    <path d="M-7-37H6L1-22.6V-14H-1.98L-19 35H-38Z" fill="var(--fold)" />
     <path d="M-6-37H7L38 35H19Z" fill="var(--deep)" />
     <path
       d="M0-14 5.9 3.9 24.7 4 9.5 15.1 15.3 33 0 22-15.3 33-9.5 15.1-24.7 4-5.9 3.9Z"

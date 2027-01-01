@@ -15,6 +15,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Keeps files that you have added or changed when updating
 - Updates can [list files to delete](docs/admin/versions.md#what-an-update-contains), also when a game is installed from several packages
 
+### Fixed
+
+- Logo no longer shows a small notch above the tip of the star.
+
 ## [0.1.0] - 2027-01-01
 
 The first public version.

@@ -118,6 +118,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<DateTime?>("WriterCheckedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("WritingRequested")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("Year")
                         .HasColumnType("INTEGER");
 

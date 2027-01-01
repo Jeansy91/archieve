@@ -69,8 +69,16 @@ services.AddHttpClient<Wikipedia>(c =>
 }).RemoveAllLoggers();
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());
+services.AddSingleton(s => new AiSettings(Path.Combine(dataDir, "ai.json"), s.GetRequiredService<ILogger<AiSettings>>()));
+services.AddSingleton<AiClient>();
+services.AddSingleton<IDescriptionWriter, AiWriter>();
+services.AddSingleton<WriterSchedule>();
+// Redirects would carry the key elsewhere, and logged requests could show it.
+AddAiClient(AiClient.HttpName, TimeSpan.FromMinutes(5));
+AddAiClient(AiClient.LocalHttpName, TimeSpan.FromMinutes(45));
 services.AddSingleton<DetailsFetcher>();
 services.AddHostedService<DetailsBackground>();
+services.AddHostedService<WriterBackground>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
@@ -141,6 +149,7 @@ AdminEndpoints.Map(api);
 LibraryEndpoints.Map(api);
 DownloadEndpoints.Map(api);
 ExtraEndpoints.Map(api);
+AiEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.
@@ -164,6 +173,17 @@ async Task ScanAfterRestoreAsync()
         app.Logger.LogWarning(e, "A games folder cannot be read.");
     }
 }
+
+void AddAiClient(string name, TimeSpan timeout) =>
+    services.AddHttpClient(name, c => c.Timeout = timeout)
+        .ConfigurePrimaryHttpMessageHandler((handler, _) =>
+        {
+            if (handler is HttpClientHandler client)
+                client.AllowAutoRedirect = false;
+            else if (handler is SocketsHttpHandler sockets)
+                sockets.AllowAutoRedirect = false;
+        })
+        .RemoveAllLoggers();
 
 void AddCoverSource<T>() where T : class, ICoverSource
 {

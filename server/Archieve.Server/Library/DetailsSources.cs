@@ -10,12 +10,16 @@ namespace Archieve.Server.Library;
 /// <param name="Language">"de" or "en".</param>
 /// <param name="Summary">A short introduction as HTML.</param>
 /// <param name="Text">The long text as HTML.</param>
-public record SourceText(string Source, string Language, string? Summary, string? Text);
+/// <param name="Full">A longer one as HTML, only as material for the writer. Null if that is <paramref name="Text"/>.</param>
+public record SourceText(string Source, string Language, string? Summary, string? Text, string? Full = null);
 
 /// <param name="Pictures">The first one is the large picture of the game's page.</param>
 /// <param name="Claim">How Wikidata knows this game, for example "P1733=400".</param>
+/// <param name="Name">What a shop calls the game, if it may mean another one than Archieve. Null if that is not checked.</param>
+/// <param name="Former">The German description as Archieve made it before, to recognise texts that nobody edited.</param>
 public record GameDetails(
-    string Source, string? Genre, string? Developer, int? Year, List<byte[]> Pictures, List<SourceText> Texts, string? Claim);
+    string Source, string? Genre, string? Developer, int? Year, List<byte[]> Pictures, List<SourceText> Texts, string? Claim,
+    string? Former = null, string? Name = null);
 
 /// <summary>A website that describes games.</summary>
 public interface IDetailsSource
@@ -61,7 +65,8 @@ public partial class SteamStore
                 ? await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Full : s.Thumbnail), "steamstatic.com", ct)
                 : [],
             StoreText.Texts(source, (data.ShortDescription, data.About), (english?.ShortDescription, english?.About)),
-            $"P1733={id}");
+            $"P1733={id}",
+            StoreText.Former(data.ShortDescription));
     }
 
     private async Task<PageData?> PageAsync(long id, string language, CancellationToken ct)
@@ -74,7 +79,9 @@ public partial class SteamStore
 
 public partial class GogCatalog
 {
-    private record PageAnswer(string? Slug, PageText? Description, List<PageScreenshot>? Screenshots);
+    private record PageAnswer(
+        string? Title, [property: JsonPropertyName("release_date")] string? ReleaseDate,
+        string? Slug, PageText? Description, List<PageScreenshot>? Screenshots);
     private record PageText(string? Lead, string? Full);
     private record PageScreenshot([property: JsonPropertyName("formatted_images")] List<PageImage>? Images);
     private record PageImage(
@@ -103,7 +110,7 @@ public partial class GogCatalog
             source,
             product?.Genres?.FirstOrDefault()?.Name,
             product?.Developers?.FirstOrDefault(),
-            StoreText.YearIn(product?.ReleaseDate),
+            StoreText.YearIn(product?.ReleaseDate ?? page?.ReleaseDate ?? english?.ReleaseDate),
             withPictures
                 ? await http.GetPicturesAsync(
                     shots.OfType<string>().Select(a => a.StartsWith("//", StringComparison.Ordinal) ? "https:" + a : a),
@@ -111,7 +118,10 @@ public partial class GogCatalog
                 : [],
             StoreText.Texts(source, Long(page), Long(english)),
             // Wikidata stores the address of the shop page, not the number.
-            string.IsNullOrEmpty(slug) ? null : $"P2725=game/{slug}");
+            string.IsNullOrEmpty(slug) ? null : $"P2725=game/{slug}",
+            StoreText.Former(page?.Description?.Lead) ?? StoreText.Former(page?.Description?.Full),
+            // Found by the title only, which also accepts similar ones.
+            product?.Title ?? english?.Title ?? page?.Title);
 
         // The lead is a shortened copy of the full text.
         static (string?, string?) Long(PageAnswer? page) =>
@@ -135,6 +145,7 @@ public static partial class StoreText
 {
     private const int MaxLength = 700;
     private const int MaxFallbackLength = 2000;
+    private const int MaxPlainLength = 12_000;
     private const string Item = "- ";
     private const string Heading = "### ";
 
@@ -143,6 +154,29 @@ public static partial class StoreText
     /// Null if nothing is left.
     /// </summary>
     public static string? ToMarkdown(string? html) => Render(Blocks(html ?? ""), MaxLength);
+
+    /// <summary>What <see cref="ToMarkdown"/> made before headings without text were dropped.</summary>
+    public static string? Former(string? html) => Render(Blocks(html ?? ""), MaxLength, keepEmptyHeadings: true);
+
+    /// <summary>Everything a source says as clean text, cut at the end of a paragraph, as material for the writer.</summary>
+    public static string Plain(SourceText source)
+    {
+        var summary = Blocks(source.Summary ?? "").ToList();
+        var rest = Useful(Blocks(source.Full ?? source.Text ?? "")).Where(b => summary.All(s => s.Text != b.Text));
+        var result = new StringBuilder();
+        foreach (var (prefix, text) in summary.Concat(rest))
+        {
+            var line = (prefix == Item ? Item : "") + text;
+            if (result.Length + line.Length + 1 > MaxPlainLength)
+            {
+                if (result.Length == 0)
+                    result.Append(Shorten(line, MaxPlainLength));
+                break;
+            }
+            result.Append(result.Length == 0 ? "" : "\n").Append(line);
+        }
+        return result.ToString();
+    }
 
     /// <summary>What is shown while nobody writes a better text: the first source that has one in the language.</summary>
     public static string? Fallback(IEnumerable<SourceText> texts, string language) =>
@@ -176,9 +210,15 @@ public static partial class StoreText
     // Stores answer in English when they have no German text.
     private static bool IsEnglish(string? html)
     {
-        var words = Word().Matches(AnyTag().Replace(html ?? "", " ")).Select(m => m.Value.ToLowerInvariant()).ToList();
-        var english = words.Count(EnglishWords.Contains);
-        return english >= 2 && english > words.Count(GermanWords.Contains);
+        var (english, german) = CommonWords(AnyTag().Replace(html ?? "", " "));
+        return english >= 2 && english > german;
+    }
+
+    /// <summary>How many words of a text are typical for each language.</summary>
+    internal static (int English, int German) CommonWords(string text)
+    {
+        var words = Word().Matches(text).Select(m => m.Value.ToLowerInvariant()).ToList();
+        return (words.Count(EnglishWords.Contains), words.Count(GermanWords.Contains));
     }
 
     /// <summary>The number in "steam:400" and the like, or null.</summary>
@@ -190,7 +230,8 @@ public static partial class StoreText
     public static int? YearIn(string? date) =>
         Year().Match(date ?? "") is { Success: true } match ? int.Parse(match.Value) : null;
 
-    private static string? Render(IEnumerable<(string Prefix, string Text)> blocks, int maxLength)
+    private static string? Render(
+        IEnumerable<(string Prefix, string Text)> blocks, int maxLength, bool keepEmptyHeadings = false)
     {
         var all = blocks.ToList();
         var result = new StringBuilder();
@@ -200,7 +241,7 @@ public static partial class StoreText
         for (var i = 0; i < all.Count; i++)
         {
             var (prefix, text) = all[i];
-            if (prefix == Heading && (i + 1 == all.Count || all[i + 1].Prefix == Heading))
+            if (!keepEmptyHeadings && prefix == Heading && (i + 1 == all.Count || all[i + 1].Prefix == Heading))
                 continue;
             var gap = result.Length == 0 ? "" : prefix == Item && last == Item ? "\n" : "\n\n";
             var room = maxLength - result.Length - gap.Length - prefix.Length;
@@ -208,7 +249,7 @@ public static partial class StoreText
                 break;
             result.Append(gap).Append(prefix).Append(Escape(Shorten(text, Math.Max(room, 1))));
             last = prefix;
-            if (prefix != Heading)
+            if (prefix != Heading || keepEmptyHeadings)
                 end = result.Length;
             if (text.Length > room)
                 break;

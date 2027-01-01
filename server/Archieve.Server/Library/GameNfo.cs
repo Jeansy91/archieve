@@ -103,12 +103,12 @@ public class GameNfo
         Set("developer", game.Developer);
         SetDescription("description", "founddescription", game.Description, game.OwnDescription);
         SetDescription("description_en", "founddescription_en", game.DescriptionEn, game.OwnDescriptionEn);
-        // Their presence says that the texts need not be looked up again.
-        if (game.TextsCheckedAt is not null)
-        {
+        // Also known while a source is missing, so that the written texts are not taken for old ones.
+        if (game.TextsCheckedAt is not null || game.DescriptionBy is not null)
             Set("descriptionby", game.DescriptionBy);
+        // Its presence says that the texts need not be looked up again.
+        if (game.TextsCheckedAt is not null)
             Set("descriptionsources", game.DescriptionSources);
-        }
         Set("versions", null).Add(game.VersionOrder?.Select(v => new XElement("version", Clean(v))));
         var start = Child(_document.Root!, "startfiles");
         Set(start, "windows", game.StartFileWindows);

@@ -15,13 +15,13 @@ public class DescriptionTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string Steam(string summary, string about) => """
+    internal static string Steam(string summary, string about) => """
         {"400":{"success":true,"data":{"short_description":"SUMMARY","about_the_game":"ABOUT",
           "genres":[{"description":"Action"}],"developers":["Valve"],"release_date":{"date":"10. Okt. 2007"},
           "screenshots":[{"path_full":"https://shared.akamai.steamstatic.com/0.jpg"}]}}}
         """.Replace("SUMMARY", summary).Replace("ABOUT", about);
 
-    private static FakeWeb Web() => new()
+    internal static FakeWeb Web() => new()
     {
         ["store.steampowered.com/api/storesearch/"] = """{"items":[{"id":400,"name":"Portal"}]}""",
         ["store.steampowered.com/api/appdetails?l=german"] = Steam(
@@ -46,27 +46,27 @@ public class DescriptionTests
             """{"query":{"pages":[{"extract":"Portal is a video game by Valve."}]}}""",
     };
 
-    private sealed class FakeWriter : IDescriptionWriter
+    internal sealed class FakeWriter : IDescriptionWriter
     {
         public bool IsConfigured { get; set; } = true;
-        public string Name => "Testmodell";
         public Exception? Failure { get; set; }
         public List<(string Title, IReadOnlyList<SourceText> Sources)> Calls { get; } = [];
 
-        public Task<GameTexts?> WriteAsync(string title, IReadOnlyList<SourceText> sources, CancellationToken ct)
+        public Task<GameTexts?> WriteAsync(string title, string? edition, IReadOnlyList<SourceText> sources, CancellationToken ct)
         {
             Calls.Add((title, sources));
             return Failure is not null
                 ? Task.FromException<GameTexts?>(Failure)
                 : Task.FromResult<GameTexts?>(new GameTexts(
-                    new GameText("Ein *Rätsel*.", "Portale setzen.", ["Eine Kanone", " "]),
-                    new GameText("A puzzle.", null, [])));
+                    new GameText("", "Ein *Rätsel*.",
+                        [new GameSection("Spielprinzip", "Portale setzen.", [new GamePoint("", "Eine Kanone"), new GamePoint(" ", " ")])], ""),
+                    new GameText("", "A puzzle.", [], ""), "Testmodell"));
         }
     }
 
-    private const string WrittenGerman = "Ein \\*Rätsel\\*.\n\n### Spielprinzip\n\nPortale setzen.\n\n### Merkmale\n\n- Eine Kanone";
+    private const string WrittenGerman = "Ein \\*Rätsel\\*.\n\n## Spielprinzip\n\nPortale setzen.\n\n- Eine Kanone";
 
-    private static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title = "Portal")
+    internal static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title = "Portal")
     {
         Directory.CreateDirectory(Path.Combine(server.Games, title));
         var admin = await server.CreateAdminAsync();
@@ -74,23 +74,23 @@ public class DescriptionTests
         return (admin, Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id);
     }
 
-    private static async Task ScanAsync(HttpClient admin)
+    internal static async Task ScanAsync(HttpClient admin)
     {
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         while ((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.CoversLoading)
             await Task.Delay(20, Ct);
     }
 
-    private static async Task<GamePage> PageAsync(HttpClient client, Guid id) =>
+    internal static async Task<GamePage> PageAsync(HttpClient client, Guid id) =>
         (await client.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!;
 
-    private static async Task<GamePage> LoadAsync(HttpClient client, Guid id)
+    internal static async Task<GamePage> LoadAsync(HttpClient client, Guid id)
     {
         (await client.PostAsync($"/api/games/{id}/details", null, Ct)).EnsureSuccessStatusCode();
         return await PageAsync(client, id);
     }
 
-    private static DetailsFetcher Fetcher(TestServer server) => server.Services.GetRequiredService<DetailsFetcher>();
+    internal static DetailsFetcher Fetcher(TestServer server) => server.Services.GetRequiredService<DetailsFetcher>();
 
     private static async Task EditAsync(HttpClient client, Guid id, string? text, string? language) =>
         (await client.PutAsJsonAsync($"/api/games/{id}/description", new DescriptionChange(text, language), Ct))
@@ -125,7 +125,7 @@ public class DescriptionTests
         Assert.All(web.Log.Where(r => r.Address.Host.Contains("wiki")),
             r => Assert.Equal("Archieve/1.0 (self-hosted game library)", r.Agent));
 
-        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var (title, sources) = Assert.Single(writer.Calls);
         Assert.Equal("Portal", title);
         Assert.Equal(["de", "en", "de", "en", "de", "en"], sources.Select(s => s.Language));
@@ -210,7 +210,7 @@ public class DescriptionTests
         await EditAsync(admin, id, "My text", "en");
 
         await LoadAsync(admin, id);
-        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var page = await PageAsync(admin, id);
         Assert.Equal(new Descriptions(new("Mein Text", true), new("My text", true)), page.Descriptions);
         Assert.True(page.HasOwnDescription);
@@ -237,7 +237,7 @@ public class DescriptionTests
             game.Element("description_en")!.Value = "By hand";
         });
         writer.IsConfigured = true;
-        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var page = await PageAsync(admin, id);
         Assert.Equal(new Descriptions(new("Von Hand", true), new("By hand", true)), page.Descriptions);
         var nfo = XDocument.Load(NfoOf(server)).Root!;
@@ -279,6 +279,7 @@ public class DescriptionTests
         await using var server = new TestServer(web: Web(), writer: writer);
         var (admin, id) = await AddGameAsync(server);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         await EditAsync(admin, id, "My text", "en");
         var before = await PageAsync(admin, id);
         Assert.Equal(("Testmodell", WrittenGerman), (before.DescriptionBy, before.Description));
@@ -293,6 +294,7 @@ public class DescriptionTests
         Assert.Equal((before.DescriptionBy, before.DescriptionSources), (after.DescriptionBy, after.DescriptionSources));
         // Banner and logo are still looked for, but no texts.
         await Fetcher(second).FetchNextAsync(Ct);
+        Assert.False(await Fetcher(second).WriteNextAsync(Ct));
         Assert.DoesNotContain(silent.Log, r => r.Address.Host.Contains("wiki") || r.Address.AbsolutePath.Contains("appdetails"));
         Assert.Empty(unused.Calls);
 
@@ -313,7 +315,8 @@ public class DescriptionTests
         writer.IsConfigured = true;
         int Pictures() => web.Log.Count(r => r.Address.AbsolutePath == "/0.jpg");
         var pictures = Pictures();
-        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
+        Assert.False(await Fetcher(server).WriteNextAsync(Ct));
         Assert.False(await Fetcher(server).FetchNextAsync(Ct));
         Assert.Single(writer.Calls);
         Assert.Equal(pictures, Pictures());
@@ -323,29 +326,32 @@ public class DescriptionTests
         // Looking again after a scan keeps the written text.
         await ScanAsync(admin);
         await Fetcher(server).FetchNextAsync(Ct);
+        await Fetcher(server).WriteNextAsync(Ct);
         Assert.Single(writer.Calls);
         Assert.Equal(WrittenGerman, (await PageAsync(admin, id)).Description);
     }
 
-    public static TheoryData<Exception> Failures => [new HttpRequestException(), new System.Text.Json.JsonException(), new TaskCanceledException()];
+    public static TheoryData<Exception> Failures => [new HttpRequestException(), new TaskCanceledException()];
 
     [Theory]
     [MemberData(nameof(Failures))]
-    public async Task A_failing_writer_leaves_the_cleaned_text_and_gets_another_try(Exception failure)
+    public async Task An_unreachable_writer_leaves_the_cleaned_text_and_gets_another_try(Exception failure)
     {
         var writer = new FakeWriter { Failure = failure };
         await using var server = new TestServer(web: Web(), writer: writer);
         var (admin, id) = await AddGameAsync(server);
 
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var page = await PageAsync(admin, id);
         Assert.Equal((German, null, "Valve"), (page.Description, page.DescriptionBy, page.Developer));
-        Assert.False(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.False(await Fetcher(server).WriteNextAsync(Ct));
         Assert.Single(writer.Calls);
 
         writer.Failure = null;
-        server.Clock.Advance(DetailsFetcher.Pause);
-        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        server.Clock.Advance(TimeSpan.FromMinutes(10));
+        // A round may have just ended.
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct) || await Fetcher(server).WriteNextAsync(Ct));
         Assert.Equal(WrittenGerman, (await PageAsync(admin, id)).Description);
     }
 
@@ -357,7 +363,8 @@ public class DescriptionTests
         var (admin, id) = await AddGameAsync(server);
         await LoadAsync(admin, id);
         await Fetcher(server).FetchNextAsync(Ct);
-        Assert.False(await Fetcher(server).FetchNextAsync(Ct));
+        await Fetcher(server).WriteNextAsync(Ct);
+        Assert.False(await Fetcher(server).WriteNextAsync(Ct));
         Assert.Empty(writer.Calls);
         Assert.Null((await PageAsync(admin, id)).Description);
     }
@@ -379,11 +386,13 @@ public class DescriptionTests
         Assert.Equal((German, "Valve", 1), (page.Description, page.Developer, page.Pictures.Count));
         // Nothing is written from half of the texts, and the source gets its pause.
         Assert.False(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.False(await Fetcher(server).WriteNextAsync(Ct));
         Assert.Empty(writer.Calls);
 
         web.Failures.Clear();
         server.Clock.Advance(DetailsFetcher.Pause);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         Assert.Contains("gog:9 wikipedia:de:", (await PageAsync(admin, id)).DescriptionSources);
         Assert.Single(writer.Calls);
     }

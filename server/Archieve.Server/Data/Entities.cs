@@ -115,6 +115,9 @@ public class Game
     /// <summary>When the writer was last done with the game, even if it wrote nothing.</summary>
     public DateTime? WriterCheckedAt { get; set; }
 
+    /// <summary>An admin wants the writer to write the texts again.</summary>
+    public bool WritingRequested { get; set; }
+
     public string? Genre { get; set; }
     public string? Developer { get; set; }
     public int? Year { get; set; }

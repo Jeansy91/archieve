@@ -15,13 +15,23 @@ public sealed class FakeWeb : HttpMessageHandler
     private readonly Dictionary<string, string> _pages = [];
 
     public Dictionary<string, HttpStatusCode> Failures { get; } = [];
+
+    /// <summary>Hosts that answer by themselves, whatever the request carries. They get the request's body too.</summary>
+    public Dictionary<string, Func<HttpRequestMessage, string, CancellationToken, Task<HttpResponseMessage>>> Services { get; } = [];
     public int Requests { get; private set; }
     public List<(Uri Address, string Agent)> Log { get; } = [];
 
     /// <summary>JSON text, or "bild" for a picture.</summary>
     public string this[string address] { set => _pages[address] = value; }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        if (Services.TryGetValue(request.RequestUri!.Host, out var service))
+            return await service(request, request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct), ct);
+        return Answer(request);
+    }
+
+    private HttpResponseMessage Answer(HttpRequestMessage request)
     {
         Requests++;
         var uri = request.RequestUri!;
@@ -31,16 +41,16 @@ public sealed class FakeWeb : HttpMessageHandler
         // The key belongs to SteamGridDB's API and to nobody else.
         var key = request.Headers.Authorization?.Parameter;
         if (key != (uri.Host == "www.steamgriddb.com" ? Key : null))
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+            return new HttpResponseMessage(HttpStatusCode.BadRequest);
         if (Failures.TryGetValue(uri.Host, out var failure))
-            return Task.FromResult(new HttpResponseMessage(failure));
+            return new HttpResponseMessage(failure);
         if (PageFor(uri) is not { } page)
-            return Task.FromResult(uri.AbsolutePath.EndsWith(".jpg") || uri.AbsolutePath.EndsWith(".png") || uri.Host == "www.steamgriddb.com"
+            return uri.AbsolutePath.EndsWith(".jpg") || uri.AbsolutePath.EndsWith(".png") || uri.Host == "www.steamgriddb.com"
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)
-                : Json("{}"));
-        return Task.FromResult(page == "bild"
+                : Json("{}");
+        return page == "bild"
             ? new HttpResponseMessage { Content = new ByteArrayContent(Picture) }
-            : Json(page));
+            : Json(page);
     }
 
     private string? PageFor(Uri uri)

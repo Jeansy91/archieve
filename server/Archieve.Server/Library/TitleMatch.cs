@@ -10,6 +10,9 @@ public static partial class TitleMatch
     /// <summary>The title without additions in brackets, such as "(GOG)".</summary>
     public static string SearchTerm(string title) => Brackets().Replace(title, " ").Trim();
 
+    /// <summary>Whether both name the same game, word for word.</summary>
+    public static bool IsSame(string title, string name) => Words(SearchTerm(title)) is var words && words == Words(SearchTerm(name));
+
     /// <summary>
     /// Searches also return games that are only loosely similar. No cover is better than a wrong one,
     /// so one title has to contain the other. Their numbers must agree: "Doom" is not "Doom 3".

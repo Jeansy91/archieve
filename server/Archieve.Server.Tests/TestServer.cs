@@ -6,12 +6,16 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Archieve.Server.Tests;
 
 /// <summary>The real server with its own empty database and a clock the test can move.</summary>
 /// <param name="web">Answers in place of the cover websites. Tests never reach the real ones.</param>
-public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null, IDescriptionWriter? writer = null)
+/// <param name="network">Leaves the real HTTP handlers in place, only for tests with a server of their own.</param>
+public sealed class TestServer(
+    int attemptsPerMinute = 1000, FakeWeb? web = null, IDescriptionWriter? writer = null, bool network = false,
+    ILoggerProvider? logs = null)
     : WebApplicationFactory<Program>
 {
     public const string Password = "ein gutes Passwort";
@@ -26,6 +30,8 @@ public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null
 
     public TestClock Clock { get; } = new();
 
+    public string Data => _data;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ARCHIEVE_DATA", _data);
@@ -38,7 +44,10 @@ public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null
             s.AddSingleton<TimeProvider>(Clock);
             if (writer is not null)
                 s.AddSingleton(writer);
-            s.ConfigureHttpClientDefaults(c => c.ConfigurePrimaryHttpMessageHandler(() => _web));
+            if (logs is not null)
+                s.AddLogging(l => l.AddProvider(logs).SetMinimumLevel(LogLevel.Trace));
+            if (!network)
+                s.ConfigureHttpClientDefaults(c => c.ConfigurePrimaryHttpMessageHandler(() => _web));
         });
     }
 

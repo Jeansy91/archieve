@@ -129,11 +129,19 @@ Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. F
 
 Archieve sucht Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie im Ordner des Spiels. Beschreibungen sammelt es auf Deutsch und Englisch aus allen Quellen: Steam, GOG und Wikipedia (gefunden über Wikidata). Gezeigt wird der aufgeräumte Text der ersten Quelle in dieser Reihenfolge. Das läuft langsam im Hintergrund, etwa zehn Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
 
-Später soll eine KI aus diesen Texten einheitliche Beschreibungen schreiben. Dafür ist noch kein Anbieter eingebaut.
-
 Jedes Konto hat eine Sprache für Beschreibungen, Deutsch oder Englisch. Fehlt ein Text in dieser Sprache, zeigt Archieve den anderen. Die Auswahl gibt es bisher nur in der API (`PUT /api/account/description-language`).
 
 Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Markdown. Die gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Bilder in Markdown zeigt Archieve als Link.
+
+### Texte von einer KI schreiben lassen
+
+Auf Wunsch schreibt eine KI aus den gesammelten Texten eine Beschreibung auf Deutsch und Englisch, für alle Spiele im gleichen Aufbau. Ein Admin trägt dafür in den Einstellungen der Weboberfläche den Anbieter (Claude, OpenAI, Gemini oder „Andere“), den API-Schlüssel und das Modell ein. Einen kostenlosen Schlüssel für Gemini gibt es unter [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+
+An den Anbieter gehen der Titel, die Edition und die Texte von Steam, GOG und Wikipedia, sonst nichts. Das läuft im Hintergrund, ein Spiel nach dem anderen. Jeder Text wird in einem zweiten Schritt gegen die Quellen geprüft und nachgebessert. Das verdoppelt die Anfragen mindestens, und Fehler sind trotzdem möglich. Du kannst jede Beschreibung selbst bearbeiten, dein Text gilt dann und wird nie überschrieben. Ist das Limit beim Anbieter erreicht, etwa das Tageslimit eines kostenlosen Zugangs, macht Archieve Pause und später von selbst weiter.
+
+Der Schlüssel liegt nur in `/data/ai.json`, nicht in der Datenbank und damit nicht in den Sicherungen. Änderst du den Anbieter oder die Adresse, musst du ihn neu eingeben.
+
+Unter „Andere“ trägst du jeden Dienst ein, der die Schnittstelle von OpenAI versteht, auch ein eigenes [Ollama](https://ollama.com) mit der Adresse `http://<host>:11434/v1/`. Es braucht dafür einen Kontext von mindestens 16.000 Tokens, stelle also bei Ollama `OLLAMA_CONTEXT_LENGTH=16384` oder mehr ein. Ohne Grafikkarte dauert ein Spiel lange.
 
 ## Nutzer einladen
 

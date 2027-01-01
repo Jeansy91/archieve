@@ -16,6 +16,9 @@
   --hit: #ff8a5c;
   --lean: -8deg;
   --gutter: clamp(1rem, 3vw, 2.5rem);
+  /* Height of the sticky top bar, set by TopBar.vue. */
+  --topbar: 0px;
+  scroll-padding-top: var(--topbar);
   font-family: "Archivo Variable", system-ui, "Segoe UI", sans-serif;
   line-height: 1.5;
   color: var(--text);
@@ -53,6 +56,10 @@ body {
   margin: 0;
   overflow-x: clip;
 }
+/* The bars at the top are inside the scroll padding, so focusing in them would scroll the page. */
+:root:has(.topbar-box:focus-within, .inst:focus-within) {
+  scroll-padding-top: 0;
+}
 h1,
 h2 {
   margin: 0;
@@ -85,8 +92,10 @@ small {
 
 /* The header asks for the width of the page, which in the client is less than the window. */
 .topbar-box {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 5;
+  background: var(--bg);
   container-type: inline-size;
 }
 .topbar {
@@ -139,6 +148,15 @@ nav a.router-link-exact-active {
 .menu-group {
   display: contents;
 }
+/* Just wide enough for all links of an admin. */
+@container (max-width: 72rem) {
+  .topbar {
+    column-gap: 1rem;
+  }
+  nav {
+    column-gap: 0.8rem;
+  }
+}
 /* A narrow page, where the links would wrap: one row, the links in a panel below it. */
 @container (max-width: 62rem) {
   .topbar {
@@ -162,7 +180,7 @@ nav a.router-link-exact-active {
     right: 0;
     left: 0;
     display: none;
-    max-height: calc(100dvh - 4.55rem);
+    max-height: calc(100dvh - var(--topbar));
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--surface);
@@ -402,11 +420,32 @@ form.toolbar {
   flex: none;
 }
 
+/* One line at every width, which scrolls sideways. */
 .filters {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  align-items: center;
   padding: 0 var(--gutter) 1rem;
+}
+/* Room for the leaning edges and the focus outline, which the scroller would cut off. */
+.filters > [role="group"] {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  scroll-padding-inline: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.filters .turn {
+  flex: none;
+  padding: 0 0 0 0.75rem;
+}
+/* Narrow, so that a phone keeps room for the genres. */
+.filters .turn button {
+  padding-inline: 0.9rem;
 }
 .filters button {
   flex: none;
@@ -419,12 +458,6 @@ form.toolbar {
 .choice button[aria-pressed="true"]::before {
   background: var(--fold);
   border-color: var(--fold) !important;
-}
-@media (max-width: 48rem) {
-  .filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
 }
 
 .results {
@@ -440,7 +473,7 @@ form.toolbar {
   --height: clamp(22rem, 100dvh - 13rem, 44rem);
   --reach: calc(var(--height) * 0.1405);
   position: sticky;
-  top: 0;
+  top: var(--topbar);
   display: block;
   height: var(--height);
   /* The lean moves the upper edge to the right, so leave room for it there. */
@@ -497,7 +530,7 @@ form.toolbar {
 }
 .hits a {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  grid-template-columns: calc(5.5rem * 2 / 3) minmax(0, 1fr);
   gap: 1.25rem;
   align-items: center;
   padding: 0.35rem 0.75rem;
@@ -507,21 +540,12 @@ form.toolbar {
 .hits a:focus-visible {
   background: var(--surface);
 }
-.hits a > div:first-child {
-  height: 5.5rem;
-  overflow: hidden;
-  transform: skewX(var(--lean));
-}
-/* tan(8deg) * 5.5/4.5 = 17% */
 .hits img,
 .hits svg {
   display: block;
-  width: 120%;
-  height: 100%;
-  margin-left: -10%;
+  width: 100%;
+  height: 5.5rem;
   object-fit: cover;
-  object-position: 50% 30%;
-  transform: skewX(calc(-1 * var(--lean)));
 }
 .hits strong {
   font-size: 1.1rem;
@@ -542,6 +566,7 @@ form.toolbar {
   .best {
     --height: 22rem;
     position: relative;
+    top: 0;
     margin-right: calc(-1 * var(--reach));
   }
   .hits {
@@ -550,7 +575,7 @@ form.toolbar {
 }
 .letters {
   position: sticky;
-  top: 0;
+  top: var(--topbar);
   z-index: 1;
   display: flex;
   flex-wrap: nowrap;
@@ -575,48 +600,41 @@ form.toolbar {
 .letters button:focus-visible {
   outline-offset: -3px;
 }
-/* Every game is a picture. The rows lean alternately, like folded paper. */
+/* Every game is a picture, whole and upright, with its title on a plate below. */
 .wall {
-  display: grid;
-  gap: 5px;
+  container-type: inline-size;
+  /* Keeps the letters on the tiles below the sticky bar. */
+  isolation: isolate;
   padding: 0.5rem var(--gutter) 3rem;
-  overflow: clip;
 }
 .wall ul {
   display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: 5px;
+  /* At least two columns, however narrow the page is. */
+  grid-template-columns: repeat(auto-fill, minmax(min(143px, calc(50% - 3.5px)), 1fr));
+  gap: 9px 7px;
   margin: 0;
   padding: 0;
   list-style: none;
-  --tilt: var(--lean);
-  transform: skewX(var(--tilt));
 }
-.wall ul:nth-child(even) {
-  --tilt: calc(-1 * var(--lean));
+@container (max-width: 699.98px) {
+  .wall ul {
+    grid-template-columns: repeat(auto-fill, minmax(min(103px, calc(50% - 3.5px)), 1fr));
+  }
 }
 .wall li {
   position: relative;
-  aspect-ratio: 4 / 7;
-  overflow: hidden;
+  /* Behind picture and plate, so that rounding cannot leave a seam between them. */
   background: var(--surface);
   scroll-margin-top: 3.25rem;
 }
-/* Wider than the tile, so that the upright picture fills the leaning corners: tan(8deg) * 7/4 = 25%. */
 .wall img,
 .wall svg {
-  position: absolute;
-  top: 0;
-  left: -12.5%;
-  width: 125%;
-  height: calc(100% - 2.9rem);
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
   object-fit: cover;
-  object-position: 50% 30%;
-  transform: skewX(calc(-1 * var(--tilt)));
 }
 .wall p {
-  position: absolute;
-  inset: auto 0 0;
   display: grid;
   align-items: center;
   height: 2.9rem;
@@ -625,7 +643,6 @@ form.toolbar {
 }
 .wall p span {
   display: grid;
-  transform: skewX(calc(-1 * var(--tilt)));
 }
 .wall p strong {
   display: -webkit-box;
@@ -652,39 +669,33 @@ form.toolbar {
 .wall a:focus-visible small {
   color: inherit;
 }
-/* A new letter: a thin edge along the first game, with the letter in the corner. */
+/* A new letter: a block at the left end of the title plate of its first game. */
 .wall h2 {
   position: absolute;
-  inset: 0 auto 0 0;
+  bottom: 0;
+  left: 0;
   z-index: 1;
-  width: 5px;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 2.9rem;
+  margin: 0;
   font-size: 1.05rem;
   color: var(--on-deep);
   background: var(--deep);
   pointer-events: none;
 }
-.wall h2 span {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  background: inherit;
-}
-.wall h2 b {
-  transform: skewX(calc(-1 * var(--tilt)));
+.wall h2 + a p {
+  padding-left: calc(1.9rem + 0.6rem);
 }
 .wall a {
-  position: absolute;
-  inset: 0;
+  display: block;
   text-decoration: none;
 }
 .wall a:hover p,
 .wall a:focus-visible p {
   color: var(--on-fold);
   background: var(--fold);
-}
-.wall a:focus-visible {
-  outline-offset: -3px;
 }
 
 /* One game: a large picture, two planes folded over its lower edge, then the facts. */
@@ -787,12 +798,11 @@ form.toolbar {
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
-.install .field {
+.install > .field {
   max-width: 20rem;
 }
 /* Paths can be long. */
-.install .field.program,
-.install .field.target {
+.install > .field.program {
   width: fit-content;
   min-width: min(20rem, 100%);
   max-width: 100%;
@@ -891,16 +901,6 @@ form.toolbar {
 .menu button:focus-visible {
   outline-offset: -3px;
 }
-.install .where {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-.install .where a {
-  font-size: 0.9rem;
-  font-weight: 600;
-}
 .done {
   width: calc(100% - 0.5rem);
   height: 0.9rem;
@@ -912,60 +912,6 @@ form.toolbar {
 .done > div {
   height: 100%;
   background: var(--fold);
-}
-
-/* A window over the page (ModalDialog.vue). The dialog covers all of it, so that lists can leave the panel. */
-.modal {
-  width: 100%;
-  max-width: none;
-  height: 100dvh;
-  max-height: none;
-  margin: 0;
-  padding: 1rem;
-  color: var(--text);
-  background: none;
-  border: 0;
-  overscroll-behavior: contain;
-}
-.modal[open] {
-  display: flex;
-}
-.modal::backdrop {
-  background: color-mix(in srgb, var(--bg) 80%, transparent);
-}
-.modal-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-  width: min(32rem, 100%);
-  height: max-content;
-  margin: auto;
-  padding: clamp(1rem, 4vw, 1.75rem);
-  overflow-wrap: anywhere;
-  background: var(--surface);
-  border: 2px solid var(--line);
-}
-.modal-panel header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-.modal-panel h2 {
-  min-width: 0;
-  padding-top: 0.6rem;
-}
-.modal-panel header button {
-  margin-right: -0.5rem;
-}
-.modal-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  justify-items: start;
-}
-.modal .field p {
-  font-weight: 500;
 }
 
 /* Browser: installing on one of the own PCs. */
@@ -1370,7 +1316,7 @@ form.toolbar {
 }
 .kinds {
   position: sticky;
-  top: 0;
+  top: var(--topbar);
   z-index: 2;
   display: flex;
   overflow-x: auto;
@@ -1557,8 +1503,8 @@ button.icon:hover:not(:disabled) {
   color: var(--hit);
 }
 
-/* Books, videos and pictures: leaning planes with upright content. */
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child {
+/* Books, videos, pictures and thumbnails: leaning planes with upright content. */
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child {
   display: block;
   width: 100%;
   padding: 0;
@@ -1566,16 +1512,16 @@ button.icon:hover:not(:disabled) {
   background: var(--surface);
   transform: skewX(var(--lean));
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child::before {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child::before {
   content: none;
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:focus-visible {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child:focus-visible {
   outline-offset: -3px;
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:hover {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child:hover {
   filter: brightness(1.12);
 }
-:is(.books, .videos, .pictures) :is(img, canvas, video) {
+:is(.books, .videos, .pictures, .thumbs) :is(img, canvas, video) {
   display: block;
   height: 100%;
   object-fit: cover;
@@ -1648,7 +1594,8 @@ button.icon:hover:not(:disabled) {
 }
 /* tan(8deg) * 10/16 = 9% */
 .videos video,
-.pictures img {
+.pictures img,
+.thumbs img {
   width: 110%;
   margin-left: -5%;
 }
@@ -1715,7 +1662,8 @@ button.icon:hover:not(:disabled) {
   padding-top: 0.5rem;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pictures ul {
+  .pictures ul,
+  .filters > [role="group"] {
     scroll-behavior: smooth;
   }
 }
@@ -1852,6 +1800,60 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+/* A window over the page (ModalDialog.vue). The dialog covers all of it, so that lists can leave the panel. */
+.modal {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text);
+  background: none;
+  border: 0;
+  overscroll-behavior: contain;
+}
+.modal[open] {
+  display: flex;
+}
+.modal::backdrop {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+.modal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  width: min(32rem, 100%);
+  height: max-content;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+.modal-panel header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.modal-panel h2 {
+  min-width: 0;
+  padding-top: 0.6rem;
+}
+.modal-panel header button {
+  margin-right: -0.5rem;
+}
+.modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+}
+.modal .field p {
+  font-weight: 500;
+}
+
 .viewer {
   width: 100%;
   max-width: none;
@@ -1894,8 +1896,67 @@ input[type="range"]::-moz-range-thumb {
   min-height: 0;
   object-fit: contain;
 }
+/* Enlarged, a small picture would only be blurry. */
+.stage > img.own-size {
+  object-fit: scale-down;
+}
 .stage > p {
   padding: var(--gutter);
+}
+/* The picture takes what the row below leaves, however large it is itself. */
+.stage:has(+ .thumbs) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.thumbs {
+  --thumb: 4.5rem;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: safe center;
+  gap: 0.4rem;
+  margin: 0;
+  /* Room for the focus outline and for what the lean adds: tan(8deg) / 2 = 7% */
+  padding: 0.6rem calc(var(--thumb) * 0.071 + 0.4rem);
+  list-style: none;
+  background: var(--surface);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.thumbs li {
+  flex: none;
+  height: var(--thumb);
+  aspect-ratio: 16 / 10;
+}
+.thumbs li > button:first-child {
+  position: relative;
+  height: 100%;
+}
+.thumbs li > button:first-child:focus-visible {
+  outline-offset: 2px;
+}
+.thumbs button:not([aria-current]) img {
+  opacity: 0.55;
+}
+.thumbs button:not([aria-current]):is(:hover, :focus-visible) img {
+  opacity: 1;
+}
+/* A frame and a bar, so that the current one does not depend on brightness alone. */
+.thumbs button[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: solid var(--hit);
+  border-width: 2px 2px 0.45rem;
+}
+@media (max-width: 32rem), (max-height: 34rem) {
+  .thumbs {
+    --thumb: 3rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thumbs {
+    scroll-behavior: smooth;
+  }
 }
 .pdf {
   display: flex;
@@ -2395,11 +2456,6 @@ button.danger::before {
 .matches .name strong {
   font-size: 1.1rem;
 }
-.matches .picker {
-  flex-basis: 100%;
-  margin-top: 0.75rem;
-}
-
 /* Wishes: questions and forms take their own line below a row. */
 .matches .more {
   flex-basis: 100%;
@@ -2408,27 +2464,13 @@ button.danger::before {
   outline: none;
 }
 
-/* Choosing the entry of a game. */
-.picker,
-.picker fieldset {
+/* Searching for a game to wish for. */
+.picker {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.picker fieldset {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.picker h2:focus:not(:focus-visible) {
-  outline: none;
-}
-/* The search of the picker with its hint and status, closer together than the parts around. */
-.picker .search {
-  display: grid;
-  gap: 0.35rem;
 }
 .candidates {
   display: grid;
@@ -2464,82 +2506,6 @@ button.danger::before {
   gap: 0.5rem 1rem;
   margin-top: auto;
 }
-.candidates .choice {
-  gap: 0.25rem;
-}
-/* What an entry would bring. */
-.preview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.6rem;
-  align-self: stretch;
-}
-.preview .markdown {
-  gap: 0.6rem;
-  font-size: 0.95rem;
-}
-.preview .markdown :is(h2, h3, h4, h5, h6) {
-  margin: 0;
-  font-size: 1rem;
-}
-/* Three lines. Line clamping cannot count through a grid. Loading takes the same room. */
-.preview .markdown.clamped {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-.preview .waiting {
-  min-height: 4.5em;
-  font-size: 0.95rem;
-  color: var(--muted);
-}
-.preview .pictures {
-  --height: 5.5rem;
-  min-width: 0;
-}
-/* Logos and covers are shown as a whole. */
-.preview .pictures li > button:first-child {
-  background: var(--line);
-}
-.preview .pictures img {
-  width: 86%;
-  margin: 0 auto;
-  object-fit: contain;
-}
-.candidates > li:has(.preview.open) {
-  grid-column: 1 / -1;
-}
-/* The entry's own picture moves beside the text. */
-@media (min-width: 48rem) {
-  .candidates > li:has(.preview.open) {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .candidates > li:has(.preview.open) > :is(img, svg) {
-    flex: none;
-    width: 14rem;
-    margin: 0.9rem 0 0 1rem;
-  }
-  .candidates > li:has(.preview.open) > div {
-    min-width: 0;
-  }
-}
-/* The list of entries has no markers, the text keeps its own. */
-.preview .markdown ul {
-  list-style: disc;
-}
-.preview .markdown ol {
-  list-style: decimal;
-}
-.apply {
-  display: grid;
-  gap: 0.6rem;
-}
-.candidates .tags {
-  display: flex;
-  gap: 0.25rem;
-}
 .candidates .tag {
   margin: 0;
 }
@@ -2574,77 +2540,345 @@ button.danger::before {
   transform: rotate(45deg);
 }
 
-/* Admin: choosing the pictures of a game by hand. */
-.picture-picker,
-.picture-picker fieldset,
-.picture-picker fieldset > section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.9rem;
-  min-width: 0;
+/* Admin: the entries of a game, and what to take from them. */
+.match-page {
+  gap: 2.5rem;
+  padding-bottom: 0;
   overflow-wrap: anywhere;
 }
-.picture-picker fieldset {
-  gap: 2.25rem;
+.match-page:not(:has(.apply-bar)) {
+  padding-bottom: 4rem;
+}
+.match-page :is(h1, h2):focus:not(:focus-visible) {
+  outline: none;
+}
+/* The bar at the lower edge must not cover what has the focus. */
+.match-page :focus-visible {
+  scroll-margin-bottom: 11rem;
+}
+.match-page fieldset,
+.match-step,
+.match-pictures,
+.part-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-content: start;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.picture-picker h2:focus:not(:focus-visible) {
-  outline: none;
+.match-page fieldset {
+  gap: 2.5rem;
 }
-.picture-picker h3 {
+.match-step h2 + p {
+  margin-top: 0.3rem;
+}
+.match-head small {
+  display: block;
+  margin-top: 0.3rem;
+}
+.entry-rows,
+.entry-news,
+.arranged {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.entry-rows {
+  display: grid;
+  gap: 0.5rem;
+}
+.entry-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: var(--surface);
+  border: 3px solid transparent;
+}
+.entry-rows li.on {
+  border-color: var(--fold);
+}
+.entry-rows button {
+  display: grid;
+  grid-template-columns: 2rem 8rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  font-weight: 400;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.entry-rows button::before {
+  content: none;
+}
+.entry-rows button :is(img, svg) {
+  display: block;
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  object-fit: contain;
+}
+.entry-rows .about-entry {
+  display: grid;
+}
+.entry-rows a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+.entry-rows .box {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 2px solid var(--line);
+  transform: skewX(var(--lean));
+}
+.entry-rows .on .box {
+  background: var(--fold);
+  border-color: var(--fold);
+}
+.entry-rows .on .box::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.9rem;
+  margin-top: -0.2rem;
+  border: solid var(--on-fold);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+}
+.entry-search {
+  display: grid;
+  gap: 0.35rem;
+}
+.entry-search form {
+  max-width: 48rem;
+}
+.entry-search input {
+  min-width: 0;
+}
+.entry-news {
+  display: grid;
+  gap: 0.5rem;
+}
+.entry-news li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+/* One part after the other, each opening below its row. Wide pages: the rows left, the open one right. */
+.parts-box {
+  container-type: inline-size;
+}
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  align-content: start;
+}
+.accordion.part {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 0.9rem;
+  min-height: 4.4rem;
+  padding: 0.4rem 3.6rem 0.4rem 0.8rem;
+  background: var(--surface);
+  border: 3px solid transparent;
+}
+.accordion.part[aria-expanded="true"] {
+  border-color: var(--fold);
+}
+.accordion.part::before {
+  inset: calc(50% - 1.1rem) 0.6rem auto auto;
+  height: 2.2rem;
+}
+.accordion.part .arrow {
+  right: 1.15rem;
+}
+.part .thumb {
+  display: grid;
+  place-items: center;
+  height: 3.3rem;
+}
+.part .thumb img {
+  max-width: 100%;
+  max-height: 3.3rem;
+}
+.part .thumb[data-kind="logo"] {
+  padding: 0.2rem;
+  background: var(--line);
+}
+/* Without the place of the arrow. */
+.part .thumb svg.lines {
+  position: static;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--text);
+  stroke-width: 2;
+  transform: none;
+}
+.part-name {
+  display: grid;
+}
+.part-panel {
+  padding: 0.5rem 0 1.25rem;
+}
+@container (min-width: 50rem) {
+  .parts {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    gap: 0.5rem 2rem;
+  }
+  .accordion.part {
+    grid-column: 1;
+  }
+  .part-panel {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    padding: 0;
+  }
+  .accordion.part .arrow {
+    transform: rotate(-90deg);
+  }
+}
+
+.match-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 0.9rem 1rem;
+  background: var(--surface);
+  border: 3px solid var(--line);
+  cursor: pointer;
+}
+.match-text.chosen {
+  border-color: var(--fold);
+}
+.match-text > button[aria-pressed] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 400;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.match-text > button[aria-pressed]::before {
+  content: none;
+}
+.match-text .tag {
+  margin: 0 0 0 auto;
+}
+.match-text .markdown {
+  gap: 0.6rem;
+  font-size: 1rem;
+}
+.match-text .markdown :is(h2, h3, h4, h5, h6) {
+  margin: 0;
+  font-size: 1.05rem;
+}
+/* Line clamping cannot count through a grid, so margins stand in for the gap. */
+.match-text .markdown.clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.match-text .markdown.clamped > * + * {
+  margin-top: 0.6rem;
+}
+
+.match-pictures h3,
+.offer-filter h3 {
   margin: 0;
   font-size: 1.15rem;
   font-stretch: 115%;
 }
-.picture-picker .cover-kind {
-  --shape: 2 / 3;
-  --tile: 6.5rem;
-}
-.picture-picker .banner-kind {
-  --shape: 31 / 10;
-  --tile: 15rem;
-}
-.picture-picker .logo-kind {
-  --shape: 2 / 1;
-  --tile: 9rem;
-}
-.picture-picker .screenshots-kind {
-  --shape: 16 / 9;
-  --tile: 9rem;
-}
-.picture-picker .now {
+.offer-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem 1rem;
 }
-.picture-picker .now img {
+.match-pictures .choice {
+  gap: 0.25rem;
+}
+.arranged {
+  display: flex;
+  gap: 0.5rem;
+  padding: 3px;
+  overflow-x: auto;
+}
+.arranged li {
+  position: relative;
+  flex: none;
+  width: 9rem;
+}
+.arranged :is(img, .no-picture) {
   display: block;
-  max-width: 100%;
-  height: 4rem;
-  object-fit: contain;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
 }
-/* White and dark lettering must both show on the flat surface. */
-.picture-picker .logo-kind :is(.now img, .offers img) {
-  padding: 0.4rem;
-  background: var(--line);
+.arranged .no-picture {
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+}
+.arranged div {
+  display: flex;
+}
+.arranged button.icon {
+  flex: 1;
+}
+.arranged .number,
+.offers .number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 2rem;
+  padding: 0.1rem 0.5rem;
+  font-weight: 800;
+  color: var(--on-fold);
+  background: var(--fold);
 }
 .offers {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));
-  gap: 0.75rem 0.5rem;
+  gap: 0.6rem;
   align-items: start;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.offers[data-kind="cover"] {
+  --shape: 2 / 3;
+  --tile: 7rem;
+}
+.offers[data-kind="banner"] {
+  --shape: 31 / 10;
+  --tile: 15rem;
+}
+.offers[data-kind="logo"] {
+  --shape: 8 / 3;
+  --tile: 9rem;
+}
+.offers[data-kind="screenshots"] {
+  --shape: 16 / 9;
+  --tile: 9rem;
+}
 .offers li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  gap: 0.25rem;
+  position: relative;
 }
 .offers .tile {
   display: grid;
@@ -2656,7 +2890,8 @@ button.danger::before {
   background: var(--surface);
   border: 3px solid var(--line);
 }
-.offers .tile::before {
+.offers .tile::before,
+.offers .zoom::before {
   content: none;
 }
 .offers .tile:hover:not(:disabled) {
@@ -2665,47 +2900,92 @@ button.danger::before {
 .offers .tile[aria-pressed="true"] {
   border-color: var(--fold);
 }
-.offers .tile > :is(img, .auto) {
-  width: 100%;
-  aspect-ratio: var(--shape);
-}
 .offers .tile > img {
   display: block;
+  width: 100%;
+  aspect-ratio: var(--shape);
   object-fit: contain;
 }
-.offers .auto {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  font-size: 0.9rem;
+/* White and dark lettering must both show on the flat surface. */
+.offers[data-kind="logo"] img {
+  padding: 0.4rem;
+  background: var(--line);
 }
 .offers .caption {
   padding: 0.15rem 0.25rem;
   overflow: hidden;
-  font-size: 0.8rem;
+  font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.offers .auto + .caption {
-  white-space: normal;
 }
 .offers .tile[aria-pressed="true"] .caption {
   color: var(--on-fold);
   background: var(--fold);
 }
-.offers .tile {
-  position: relative;
-}
-.offers .number {
+.offers .zoom {
   position: absolute;
-  top: 0;
-  left: 0;
-  min-width: 2rem;
-  padding: 0.1rem 0.5rem;
-  font-weight: 800;
-  color: var(--on-fold);
-  background: var(--fold);
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+}
+.zoom svg {
+  width: 1.3rem;
+  height: 1.3rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+/* Summary and buttons stay at the lower edge, above the music. */
+.apply-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0.7rem var(--gutter);
+  background: var(--surface);
+  border-top: 2px solid var(--line);
+}
+.match-page:has(~ .player) .apply-bar {
+  bottom: var(--player);
+}
+.apply-bar > div {
+  flex: 1 1 15rem;
+}
+@media (max-width: 30rem) {
+  .entry-rows li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .entry-rows button {
+    grid-template-columns: 1.8rem 5.5rem minmax(0, 1fr);
+    gap: 0.7rem;
+    padding: 0.5rem;
+  }
+  /* In line with the title. */
+  .entry-rows a {
+    justify-self: start;
+    margin-left: 8.9rem;
+    padding: 0;
+  }
+  .apply-bar > div {
+    flex-basis: 100%;
+    font-size: 0.9rem;
+  }
+  .apply-bar button {
+    flex: 1 0 auto;
+    padding-inline: 1rem;
+  }
 }
 
 .error {
@@ -2883,6 +3163,12 @@ button.danger::before {
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
+}
+/* These lean along with their plane, so that nothing of the small picture is cut off. */
+.inst .cover > :is(img, svg) {
+  width: 100%;
+  margin-left: 0;
+  transform: none;
 }
 .inst .text {
   flex: 1;

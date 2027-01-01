@@ -30,6 +30,14 @@ const menu = ref<HTMLElement | null>(null);
 const inside = (node: EventTarget | null) =>
   node instanceof Node && !!(button.value?.contains(node) || menu.value?.contains(node));
 
+// The bar stays at the top. What sticks or scrolls below it needs its height, which is measured
+// because the links can wrap and the text size varies.
+const box = ref<HTMLElement | null>(null);
+const root = document.documentElement;
+const sizes = new ResizeObserver(() =>
+  root.style.setProperty("--topbar", `${Math.floor(box.value!.getBoundingClientRect().height)}px`),
+);
+
 const route = useRoute();
 watch(
   () => route.fullPath,
@@ -61,17 +69,21 @@ function onPointer(event: PointerEvent) {
 }
 
 onMounted(() => {
+  sizes.observe(box.value!);
   document.addEventListener("keydown", onKey);
   document.addEventListener("pointerdown", onPointer);
 });
 onUnmounted(() => {
+  sizes.disconnect();
+  // The sign-in pages have no bar.
+  root.style.removeProperty("--topbar");
   document.removeEventListener("keydown", onKey);
   document.removeEventListener("pointerdown", onPointer);
 });
 </script>
 
 <template>
-  <div class="topbar-box">
+  <div ref="box" class="topbar-box">
     <header class="topbar" @focusout="focusLeft">
       <RouterLink to="/" class="brand"><AppLogo />Archieve</RouterLink>
       <button

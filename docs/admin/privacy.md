@@ -13,7 +13,7 @@ There is no telemetry, no account with us and no cloud. Your browser and the cli
 | SteamGridDB | only with your key | the title |
 | The AI provider you choose | only if you set it up | title, edition and the texts found |
 
-These services also see the address of your internet connection. For a single game you can prevent the lookup with **kein Eintrag** in its [matching](metadata.md#matching), but the first lookup happens soon after the game is added. There is no switch for the whole library yet.
+These services also see the address of your internet connection. For a single game you can prevent the lookup by marking no entry in its [matching](metadata.md#matching), but the first lookup happens soon after the game is added. There is no switch for the whole library yet.
 
 Pictures and texts are downloaded once and then come from your server. The fonts do too.
 

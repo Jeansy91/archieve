@@ -4,43 +4,39 @@ Archieve looks up each game and loads a cover, banner, logo, screenshots, genre,
 
 ## Matching
 
-Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry, unless an admin [chooses texts and pictures separately](#texts-and-pictures-separately).
+Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry, unless an admin [chooses pictures by hand](#choosing-pictures-by-hand).
 
 With a large library, the first matching can take an hour or more, because Steam and Wikidata limit the number of requests. It continues by itself in the background.
 
 - **Certain:** the name and the year fit.
 - **Uncertain:** everything else. Archieve shows its best guess for now.
 
-Admins find uncertain games under **Zuordnung** (matching) in the top bar. On the page of any game, **Zuordnung ändern** does the same. You can choose:
+Admins find uncertain games under **Zuordnung** (matching) in the top bar, where **Auswählen** (choose) opens the page of that game. On the page of any game, **Texte und Bilder auswählen** (choose texts and pictures) leads there too.
 
-- one of the suggestions
-- a result of the search (you can change the search term there; title and folder of the game stay as they are)
-- the address of a page at Steam, GOG, Wikipedia or Wikidata
-- **kein Eintrag** (no entry): Archieve then looks nothing up for this game
+### Which entries are this game
 
-Each suggestion shows what it would bring: the beginning of the text, and with **Vorschau** (preview) the whole text and the pictures. For assigned and fitting entries this loads by itself, for the others when you press **Vorschau**.
+Mark all entries that are right, also from several shops, up to five, for example the ones at Steam and at GOG. If yours is missing, search for another term or paste the address of a page at Steam, GOG, Wikipedia or Wikidata. Title and folder of the game stay as they are.
 
-Archieve never changes your choice by itself. If you choose another entry, it removes what it loaded for the old one. Your own texts and pictures stay.
+- If you mark nothing, Archieve looks nothing up for this game.
+- **Automatisch suchen** (search automatically) gives a game you have decided on back to Archieve.
 
-### Texts and pictures separately
+### What Archieve takes from them
 
-**Wählen** takes one entry for everything. With **Texte und Bilder getrennt wählen** you decide which entries the **Texte** (texts) and which the **Bilder** (pictures) come from, then **Übernehmen** (apply).
+- **Text:** every marked entry shows its whole text, you choose the one that leads. It also gives genre, developer and year, the others complement it.
+- **Cover, banner, logo and gameplay pictures:** see [choosing pictures by hand](#choosing-pictures-by-hand). Without your choice, Archieve takes the best from the marked entries.
 
-- Each can use up to five entries, which complement each other, for example texts from Steam and GOG, pictures from GOG.
-- The entry you chose first goes before the others. For the texts it also gives genre, developer and year.
-- Wikipedia has texts only.
-- If you choose no entry for the pictures, they follow the texts.
+**Übernehmen** (apply) saves everything at once. Applying an uncertain match as it is confirms it.
 
-Changing only the pictures leaves the texts alone, also a text written by an AI. Changing only the texts leaves the pictures alone, unless they follow the texts.
+Archieve never changes your choice by itself. If you remove an entry, it removes what it loaded from it. Your own texts and pictures stay.
 
 ![Uncertain games with their suggestions](../screenshots/matching-light.webp)
 
 ## Choosing pictures by hand
 
-**Bilder auswählen** (choose pictures) on the game's page shows what is there for the cover, banner, logo and the gameplay pictures, from all entries of the game and from SteamGridDB. You choose one cover, banner and logo, and up to twelve gameplay pictures in the order you pick them. **Automatisch** (automatic) leaves the choice to Archieve again.
+The same page lists what the marked entries and SteamGridDB have for each kind. Mix them as you like: one cover, banner and logo, and up to twelve gameplay pictures from different entries, in the order you want. The filter shows one source only, the magnifier shows a picture large. **Archieve wählen lassen** (let Archieve choose) leaves a kind to Archieve again.
 
-- Your choice stays when the entries for the pictures change.
-- It ends when you choose another entry for everything, or when you delete the chosen file from the folder.
+- Your choice stays when the entries change, as long as the entry it comes from is still marked.
+- It ends when you delete the chosen file from the folder.
 - [Your own pictures](#your-own-pictures) stay. Where Archieve does not know whether a picture is yours, it asks before replacing it.
 
 ## Covers

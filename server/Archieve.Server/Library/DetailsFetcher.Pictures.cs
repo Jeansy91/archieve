@@ -2,8 +2,6 @@ using Archieve.Server.Data;
 
 namespace Archieve.Server.Library;
 
-public enum PickError { NoGame, OwnFile, UnknownFile, Stuck }
-
 /// <summary>A picture an admin chose, loaded already.</summary>
 public record ChosenPicture(string Id, byte[] Content);
 
@@ -11,75 +9,94 @@ public record ChosenPicture(string Id, byte[] Content);
 public partial class DetailsFetcher
 {
     /// <summary>
-    /// Gives a game the pictures an admin chose. An empty list of a kind ends the choice, then Archieve looks again.
+    /// Takes over the pictures an admin chose, and ends the choices of entries that the game loses. The caller holds
+    /// the lock.
     /// </summary>
-    /// <param name="replace">Kinds whose files of unknown origin may be replaced.</param>
-    /// <returns>Null if done, otherwise what stood in the way and for which kind. Then nothing was chosen.</returns>
-    public async Task<(PickError Error, string Kind)?> PickAsync(
-        Guid id, Dictionary<string, List<ChosenPicture>> chosen, List<string> replace)
+    /// <param name="removed">Entries that the game is about to lose.</param>
+    /// <returns>Ended: a choice ended, so that Archieve has to look for a picture again.</returns>
+    private async Task<(Choosing Result, string Kind, bool Ended)> ChangePicksAsync(
+        ArchieveDb db, Game game, Dictionary<string, List<ChosenPicture>> chosen, List<string> replace, List<string> removed,
+        CancellationToken ct)
     {
-        var ct = CancellationToken.None;
-        await _lock.WaitAsync(ct);
-        try
+        var picked = chosen.Where(c => c.Value.Count > 0).ToDictionary();
+        foreach (var kind in picked.Keys)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
-            if (await db.Games.FindAsync([id], ct) is not { IsMissing: false } game)
-                return (PickError.NoGame, "");
-            await media.UpdateAsync(db, game, ct: ct);
-            // A change in "game.nfo" that still waits must not take away what is chosen now.
-            await MatchAsync(db, game, ct);
+            var state = media.StateOf(game, kind);
+            if (state == PictureState.Own)
+                return (Choosing.OwnFile, kind, false);
+            if (state == PictureState.Unknown && !replace.Contains(kind))
+                return (Choosing.UnknownFile, kind, false);
+        }
+        var ended = chosen.Where(c => c.Value.Count == 0 && game.IsPicked(c.Key)).Select(c => c.Key).ToList();
+        foreach (var kind in GameMedia.Kinds.Where(k => !chosen.ContainsKey(k)))
+        {
+            var all = game.Picks.Where(p => p.Kind == kind).ToList();
+            var rest = all.Where(p => !PictureOffers.IsFrom(p.Id, removed)).ToList();
+            if (rest.Count == all.Count)
+                continue;
+            // The other screenshots stay, if the stored ones still are the chosen ones.
+            if (kind == GameMedia.ScreenshotKind && rest.Count > 0 && await StoredScreenshotsAsync(game, all, rest) is { } kept)
+                picked[kind] = kept;
+            else
+                ended.Add(kind);
+        }
+        if (picked.Count == 0 && ended.Count == 0)
+            return (Choosing.Done, "", false);
 
-            var picked = chosen.Where(c => c.Value.Count > 0).ToList();
-            foreach (var (kind, _) in picked)
+        string? stuck = null;
+        await media.UpdateAsync(db, game, async () =>
+        {
+            var written = game.WrittenPictures;
+            foreach (var kind in picked.Keys)
             {
-                var state = media.StateOf(game, kind);
-                if (state == PictureState.Own)
-                    return (PickError.OwnFile, kind);
-                if (state == PictureState.Unknown && !replace.Contains(kind))
-                    return (PickError.UnknownFile, kind);
+                if (replace.Contains(kind))
+                    media.AdoptPictures(game, kind);
+                media.RemovePictures(game, kind);
+                // A file that stays would count more than the choice.
+                if (media.HasPictures(game, kind))
+                    stuck = kind;
             }
-            var ended = chosen.Where(c => c.Value.Count == 0 && game.IsPicked(c.Key)).Select(c => c.Key).ToList();
-
-            string? stuck = null;
-            await media.UpdateAsync(db, game, async () =>
-            {
-                foreach (var (kind, _) in picked)
-                {
-                    if (replace.Contains(kind))
-                        media.AdoptPictures(game, kind);
-                    media.RemovePictures(game, kind);
-                    // A file that stays would count more than the choice.
-                    if (media.HasPictures(game, kind))
-                        stuck = kind;
-                }
-                if (stuck is not null)
-                    return;
-                foreach (var kind in ended)
-                {
-                    game.Picks = [.. game.Picks.Where(p => p.Kind != kind)];
-                    Forget(game, kind);
-                    if (kind == GameMedia.CoverKind)
-                        game.CoverCheckedAt = null;
-                    else
-                        game.ArtCheckedAt = null;
-                }
-                foreach (var (kind, pictures) in picked)
-                    await KeepAsync(game, kind, pictures);
-            }, ct);
             if (stuck is not null)
-                return (PickError.Stuck, stuck);
+            {
+                game.WrittenPictures = written;
+                return;
+            }
+            foreach (var kind in ended)
+            {
+                game.Picks = [.. game.Picks.Where(p => p.Kind != kind)];
+                Forget(game, kind);
+                if (kind == GameMedia.CoverKind)
+                    game.CoverCheckedAt = null;
+                else
+                    game.ArtCheckedAt = null;
+            }
+            foreach (var (kind, pictures) in picked)
+                await KeepAsync(game, kind, pictures);
+        }, ct);
+        if (stuck is not null)
+            return (Choosing.Stuck, stuck, false);
 
-            // Writes the files, now that the old ones are gone.
-            await media.UpdateAsync(db, game, ct: ct);
-            if (ended.Count > 0 && game.MatchState is not null)
-                await LoadAsync(scope, db, game, ct);
+        // Writes the files, now that the old ones are gone.
+        await media.UpdateAsync(db, game, ct: ct);
+        return (Choosing.Done, "", ended.Count > 0);
+    }
+
+    // The contents of the screenshots to keep, or null if what is stored is not what was chosen.
+    private async Task<List<ChosenPicture>?> StoredScreenshotsAsync(Game game, List<PicturePick> all, List<PicturePick> keep)
+    {
+        if (game.PictureCount != all.Count || media.StateOf(game, GameMedia.ScreenshotKind) != PictureState.Free)
             return null;
-        }
-        finally
+        var kept = new List<ChosenPicture>();
+        foreach (var pick in keep)
         {
-            _lock.Release();
+            if (store.Open(game.Id, $"{all.IndexOf(pick)}") is not { } stored)
+                return null;
+            await using var content = stored.Content;
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy);
+            kept.Add(new(pick.Id, copy.ToArray()));
         }
+        return kept;
     }
 
     private async Task KeepAsync(Game game, string kind, List<ChosenPicture> pictures)
@@ -107,7 +124,7 @@ public partial class DetailsFetcher
                 game.LogoSource = source;
                 break;
             default:
-                (game.PicturesSource, game.PictureCount) = (source, pictures.Count);
+                (game.PicturesSource, game.PictureCount, game.SmallPictures) = (source, pictures.Count, false);
                 break;
         }
         game.Picks = [.. game.Picks.Where(p => p.Kind != kind), .. pictures.Select(p => new PicturePick(kind, p.Id))];
@@ -134,7 +151,7 @@ public partial class DetailsFetcher
             default:
                 for (var i = 0; i < GameMedia.MaxScreenshots; i++)
                     store.Delete(game.Id, $"{i}");
-                (game.PicturesSource, game.PictureCount) = (null, 0);
+                (game.PicturesSource, game.PictureCount, game.SmallPictures) = (null, 0, false);
                 break;
         }
     }

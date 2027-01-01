@@ -17,9 +17,11 @@ You get the client that belongs to the version of your server. If the server has
 
 ## Install a game
 
-Open its page and click **Installieren**. The first time you choose a folder for your games. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
+Open its page and click **Installieren**. A window opens that shows the version and the folder the game goes to, with its free space. If there are several versions or folders, you choose them there. **Installieren** in that window starts the download, **Abbrechen** closes it.
 
-If there are several versions, you can choose one. Games are installed one after another.
+The first time, click **Ordner wählen** in the window and choose a folder for your games. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
+
+Games are installed one after another.
 
 **Space:** 7z and ZIP archives are unpacked while they are downloaded, so you need only the space for the finished game. The client checks beforehand whether it is there.
 
@@ -31,10 +33,10 @@ If there are several versions, you can choose one. Games are installed one after
 
 - You need at least one folder. **Ordner hinzufügen** adds another, one per drive.
 - New games go into the default folder, marked **Standard**. **Als Standard** makes another one the default.
-- If you have several folders, you can choose one under **Installieren in** before you install a game.
+- If you have several folders, you can choose one under **Installieren in** in the window for installing a game.
 - **Ändern** picks another folder in place of one, **Entfernen** takes it off the list. Neither moves or deletes files: games that are installed there stay in their folder and keep working.
 
-**Ordner verwalten** on a game's page leads there too.
+**Ordner verwalten** in that window leads there too.
 
 ## Interrupted downloads
 
@@ -80,6 +82,6 @@ The client deletes only folders that it has created. It recognizes them by the f
 
 **The server is not found.** Enter the address exactly as in the browser, with the port. **Anderer Server** on the sign-in page changes it.
 
-**Not enough space.** The message says how much is missing. Free some space, or [add a folder](#install-folders) on another drive and choose it under **Installieren in**. With **Als Standard** it gets the next games too.
+**Not enough space.** The message says how much is missing. Free some space and click **Fortsetzen**. Or click **Verwerfen**, [add a folder](#install-folders) on another drive, then click **Installieren** again and choose it under **Installieren in**. With **Als Standard** it gets the next games too.
 
 **A game does not start.** Choose another file with the gear (**Startdatei ändern**). Some games need software that is missing on your computer, see above.

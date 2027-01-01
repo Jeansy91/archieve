@@ -172,58 +172,46 @@ export interface GameMatch extends Candidates {
   /** The entries chosen for the pictures, empty if they follow the texts. */
   pictures: Candidate[];
   searchTerm: string;
-  /** Pictures in the game's folder of which nobody knows whether the user put them there. */
-  unknownPictures: number;
+  /** The game has a description of its own, which stays whatever is matched. */
+  ownText: boolean;
+  /** Always all four: cover, banner, logo, screenshots. */
+  pictureKinds: PictureState[];
 }
 
-export type MatchChange = { replacePictures: boolean } & (
-  | { mode: "entry" | "none" | "auto"; source: string | null }
-  /** Texts and pictures apart, each in its order. No pictures: they follow the texts. */
-  | { mode: "entries"; source: null; texts: string[]; pictures: string[] }
-);
-
 export type PictureKind = "cover" | "banner" | "logo" | "screenshots";
+
+export interface PictureState {
+  kind: PictureKind;
+  /** "own": the user's picture stays. "unknown": nobody knows whose the files are. */
+  state: "free" | "unknown" | "own";
+  /** Ids chosen by hand, in their order. Empty: Archieve chooses. */
+  picked: string[];
+  /** Addresses of what the game has now. */
+  current: string[];
+}
+
+export interface MatchChange {
+  source: string | null;
+  /** "entries": other entries or another text. "pictures": only pictures were chosen. */
+  mode: "entries" | "pictures" | "none" | "auto";
+  replacePictures: boolean;
+  /** Texts and pictures apart, each in its order. No pictures: they follow the texts. */
+  texts?: string[];
+  pictures?: string[];
+  /** Missing kind: unchanged. Empty: Archieve chooses again. */
+  picks?: Partial<Record<PictureKind, string[]>>;
+  /** Kinds in state "unknown" whose files may be replaced. */
+  replace?: PictureKind[];
+}
 
 /** What an entry would bring. Texts are Markdown. */
 export interface MatchPreview {
   de: string | null;
   en: string | null;
-  pictures: { id: string; kind: PictureKind; preview: string }[];
+  pictures: { id: string; kind: PictureKind; shop: "Steam" | "GOG" | "SteamGridDB"; title: string; preview: string }[];
   /** A website did not answer. */
   problem: string | null;
 }
-
-export interface PictureOffer {
-  id: string;
-  shop: "Steam" | "GOG" | "SteamGridDB";
-  title: string;
-  preview: string;
-  /** The place in what was chosen by hand, starting with 1. */
-  picked: number | null;
-}
-
-export interface PictureChoices {
-  kind: PictureKind;
-  /** "own": the user's picture stays. "unknown": nobody knows whose the files are. */
-  state: "free" | "unknown" | "own";
-  /** An admin chose by hand. */
-  isPicked: boolean;
-  /** Addresses of what the game has now. */
-  current: string[];
-  offers: PictureOffer[];
-}
-
-export interface PictureOffers {
-  /** Always all four: cover, banner, logo, screenshots. */
-  kinds: PictureChoices[];
-  problem: string | null;
-}
-
-/** Missing: unchanged. Empty: Archieve chooses again. */
-export type PictureChange = Partial<Record<PictureKind, string[]>> & {
-  /** Kinds in state "unknown" whose files may be replaced. */
-  replace?: PictureKind[];
-};
 
 export type AiProvider = "claude" | "openai" | "gemini" | "other";
 
@@ -492,22 +480,13 @@ const withPictures = <T extends Candidates>(found: T): T => ({ ...found, candida
 
 async function gameMatch(id: string): Promise<GameMatch> {
   const found = withPictures(await request<GameMatch>("GET", `/games/${id}/match`));
-  return { ...found, texts: found.texts.map(withPicture), pictures: found.pictures.map(withPicture) };
+  const pictureKinds = found.pictureKinds.map((k) => ({ ...k, current: k.current.map(fileAddress) }));
+  return { ...found, texts: found.texts.map(withPicture), pictures: found.pictures.map(withPicture), pictureKinds };
 }
 
 async function matchPreview(id: string, source: string): Promise<MatchPreview> {
   const found = await request<MatchPreview>("GET", `/games/${id}/match/preview/${encodeURIComponent(source)}`);
   return { ...found, pictures: found.pictures.map((p) => ({ ...p, preview: fileAddress(p.preview) })) };
-}
-
-async function pictureOffers(id: string): Promise<PictureOffers> {
-  const found = await request<PictureOffers>("GET", `/games/${id}/pictures/offers`);
-  const kinds = found.kinds.map((k) => ({
-    ...k,
-    current: k.current.map(fileAddress),
-    offers: k.offers.map((o) => ({ ...o, preview: fileAddress(o.preview) })),
-  }));
-  return { ...found, kinds };
 }
 
 async function matches(): Promise<Matches> {
@@ -584,9 +563,6 @@ export const api = {
   matches,
   match: gameMatch,
   matchPreview,
-  pictureOffers,
-  /** Takes a while: the chosen pictures are loaded. */
-  setPictures: (id: string, change: PictureChange) => page("PUT", `/games/${id}/pictures`, change),
   searchMatch: async (id: string, query: string) =>
     withPictures(await request<Candidates>("GET", `/games/${id}/match/search?query=${encodeURIComponent(query)}`)),
   /** Takes a while: details, pictures and texts are loaded again. */

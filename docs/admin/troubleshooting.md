@@ -27,7 +27,7 @@ Covers and texts are then only in `/data` and not in the games folders. Give use
 
 ## Wrong cover or wrong text
 
-The game is matched with the wrong entry. Choose the right one under **Zuordnung ändern**, see [matching](metadata.md#matching). It helps to put the year into the folder's name.
+The game is matched with the wrong entry. Choose the right one with **Texte und Bilder auswählen** on the game's page, see [matching](metadata.md#matching). It helps to put the year into the folder's name.
 
 ## No cover
 

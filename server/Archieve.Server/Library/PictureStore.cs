@@ -18,7 +18,7 @@ public class PictureStore(string folder)
     /// <summary>Returns false if the content is not a picture that browsers show.</summary>
     public async Task<bool> SaveAsync(Guid game, byte[] content, string? name = null)
     {
-        if (content.LongLength > MaxBytes || TypeOf(content) is null)
+        if (!IsUsable(content))
             return false;
 
         Directory.CreateDirectory(folder);
@@ -28,6 +28,8 @@ public class PictureStore(string folder)
         File.Move(temporary, PathFor(game, name), overwrite: true);
         return true;
     }
+
+    public static bool IsUsable(byte[] content) => content.LongLength <= MaxBytes && TypeOf(content) is not null;
 
     public bool Has(Guid game, string? name = null) => File.Exists(PathFor(game, name));
 

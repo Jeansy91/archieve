@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, onUpdated, ref } from "vue";
+import { ref } from "vue";
 import MediaIcon from "./MediaIcon.vue";
+import { useSideways } from "./lib/sideways";
 
 defineProps<{
   pictures: { key: string; name: string; address: string }[];
@@ -9,25 +10,10 @@ defineProps<{
   /** Two rows instead of one. */
   double?: boolean;
 }>();
-const emit = defineEmits<{ view: [index: number]; broken: [key: string] }>();
+const emit = defineEmits<{ view: [index: number] }>();
 
 const strip = ref<HTMLUListElement | null>(null);
-const before = ref(false);
-const after = ref(false);
-
-function update() {
-  const { scrollLeft, clientWidth, scrollWidth } = strip.value!;
-  before.value = scrollLeft > 1;
-  after.value = scrollLeft + clientWidth < scrollWidth - 1;
-}
-const observer = new ResizeObserver(update);
-onMounted(() => observer.observe(strip.value!));
-// Other pictures do not change the size of the row itself.
-onUpdated(update);
-onBeforeUnmount(() => observer.disconnect());
-
-// A little less than what is visible, so that the eye finds its place again.
-const turn = (direction: number) => strip.value!.scrollBy({ left: direction * strip.value!.clientWidth * 0.85 });
+const { before, after, update, turn } = useSideways(strip);
 </script>
 
 <template>
@@ -38,7 +24,7 @@ const turn = (direction: number) => strip.value!.scrollBy({ left: direction * st
     <ul ref="strip" :class="{ double }" @scroll.passive="update">
       <li v-for="(picture, index) in opening ? pictures.slice(1) : pictures" :key="picture.key">
         <button :aria-label="`${picture.name} ansehen`" :title="picture.name" @click="emit('view', opening ? index + 1 : index)">
-          <img :src="picture.address" alt="" loading="lazy" decoding="async" @error="emit('broken', picture.key)" />
+          <img :src="picture.address" alt="" loading="lazy" decoding="async" />
         </button>
       </li>
     </ul>

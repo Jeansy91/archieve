@@ -116,15 +116,9 @@ export interface Tile {
   letter?: string;
 }
 
-/** Rows of equal length. */
-export function tileRows(groups: LetterGroup[], columns: number): Tile[][] {
-  const tiles = groups.flatMap(({ letter, games }) =>
-    games.map((game, i): Tile => (i === 0 ? { game, letter } : { game })),
-  );
-  const rows: Tile[][] = [];
-  for (let i = 0; i < tiles.length; i += columns) rows.push(tiles.slice(i, i + columns));
-  return rows;
-}
+/** The games of all letters in one list. */
+export const tilesOf = (groups: LetterGroup[]): Tile[] =>
+  groups.flatMap(({ letter, games }) => games.map((game, i): Tile => (i === 0 ? { game, letter } : { game })));
 
 const sizeFormat = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 3 });
 

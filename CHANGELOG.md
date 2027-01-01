@@ -6,24 +6,29 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
+- The large view of gameplay pictures shows all of them as small pictures below, to jump to one
 - Creating the first account needs a [token from the server's log](docs/admin/installation.md#start), so that nobody else can take over a new server
 - The log no longer lists every request and database command, so that messages are easy to find
 - On phones and other narrow screens the top bar stays in one row, with the links under **Menü**
+- The top bar stays visible while scrolling
+- The library and the search results show covers upright and as a whole
+- The genres stay on one line that scrolls sideways
 - The logo on the pages for setup and sign-in is no longer cut off in large windows
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
 - Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.
 - Users can [wish for games](docs/user/wishes.md) that are missing and join the wishes of others. Admins [accept or decline](docs/admin/wishes.md) them, with price and link to Steam or GOG. Archieve ticks a wish off once the game is in a games folder.
-- Admins can [choose texts and pictures separately](docs/admin/metadata.md#texts-and-pictures-separately) when matching a game, each from several entries, for example texts from Steam and GOG and pictures from GOG. The list of uncertain games names the folder of each.
-- Admins can [choose cover, banner, logo and gameplay pictures by hand](docs/admin/metadata.md#choosing-pictures-by-hand) on the page of a game, and see the text and pictures of an entry before matching
+- Admins [match a game on a page of its own](docs/admin/metadata.md#matching): they mark all entries that are right, also from several shops, and choose the text among them. The list of uncertain games names the folder of each.
+- On the same page, admins can [choose cover, banner, logo and gameplay pictures by hand](docs/admin/metadata.md#choosing-pictures-by-hand), mixed from all marked entries and in their own order
 - Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts from Wikipedia keep a small link to the article.
 - The button for a [new text by the AI](docs/admin/ai-texts.md) shows that it is being written. The finished text appears by itself, and a failure is shown with its reason.
 
 ### Windows client
 
-- A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and you can choose the folder when installing a game
+- A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and a window for installing a game lets you choose version and folder
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating
+- The pictures of the installed games are no longer cut off at their leaning edges
 - Updates can [list files to delete](docs/admin/versions.md#what-an-update-contains), also when a game is installed from several packages
 
 ### Fixed
@@ -34,6 +39,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Matching no longer gets stuck because Wikidata refuses too many requests. Archieve asks more slowly and waits as long as Wikidata says.
 - A title that the search of GOG cannot handle no longer holds up the other games
 - Titles with a dash, such as "Name - Subtitle", are found at Steam, and unrelated games from GOG no longer show up when matching
+- All gameplay pictures are loaded in full size, not only the first. Small ones already there are replaced, your own and chosen pictures stay.
+- The large view of gameplay pictures no longer enlarges small ones, which only made them blurry
 
 ## [0.1.0] - 2027-01-01
 

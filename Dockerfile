@@ -7,7 +7,7 @@ RUN npm ci
 COPY web .
 RUN npm run build
 
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS server
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS server
 WORKDIR /src
 COPY server/Directory.Build.props ./
 COPY server/Archieve.Server/Archieve.Server.csproj Archieve.Server/

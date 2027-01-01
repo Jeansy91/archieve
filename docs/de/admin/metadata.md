@@ -4,43 +4,39 @@ Archieve sucht zu jedem Spiel ein Cover, Banner, Logo, Screenshots, Genre, Entwi
 
 ## Zuordnung
 
-Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Alles, was aus dem Netz kommt, folgt diesem Eintrag, außer ein Admin [wählt Texte und Bilder getrennt](#texte-und-bilder-getrennt).
+Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Alles, was aus dem Netz kommt, folgt diesem Eintrag, außer ein Admin [wählt Bilder von Hand](#bilder-von-hand-auswählen).
 
 Bei einer großen Bibliothek kann die erste Zuordnung eine Stunde oder länger dauern, weil Steam und Wikidata die Zahl der Anfragen begrenzen. Sie läuft von selbst im Hintergrund weiter.
 
 - **Sicher:** Name und Jahr passen.
 - **Unsicher:** alles andere. Archieve zeigt dann vorläufig die beste Vermutung.
 
-Admins finden unsichere Spiele in der oberen Leiste unter **Zuordnung**. Auf der Seite jedes Spiels geht dasselbe mit **Zuordnung ändern**. Zur Wahl stehen:
+Admins finden unsichere Spiele in der oberen Leiste unter **Zuordnung**, dort öffnet **Auswählen** die Seite zum Spiel. Auf der Seite jedes Spiels führt **Texte und Bilder auswählen** ebenfalls dorthin.
 
-- einer der Vorschläge
-- ein Treffer der Suche (den Suchbegriff kannst du dabei ändern, Titel und Ordner des Spiels bleiben)
-- die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata
-- **kein Eintrag**: Dann sucht Archieve für dieses Spiel nichts
+### Welche Einträge sind dieses Spiel
 
-Jeder Vorschlag zeigt, was er mitbringt: den Anfang des Textes und mit **Vorschau** den ganzen Text und die Bilder. Bei zugeordneten und passenden Einträgen lädt das von selbst, bei den anderen, wenn du auf **Vorschau** drückst.
+Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zum Beispiel die von Steam und von GOG. Fehlt deiner, suche nach einem anderen Begriff oder füge die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata ein. Titel und Ordner des Spiels bleiben.
 
-Deine Wahl ändert Archieve nie von selbst. Wählst du einen anderen Eintrag, entfernt es, was es für den alten geladen hat. Deine eigenen Texte und Bilder bleiben.
+- Markierst du nichts, sucht Archieve für dieses Spiel nichts mehr.
+- **Automatisch suchen** gibt ein Spiel, über das du entschieden hast, wieder an Archieve.
 
-### Texte und Bilder getrennt
+### Was Archieve davon nimmt
 
-**Wählen** nimmt einen Eintrag für alles. Mit **Texte und Bilder getrennt wählen** bestimmst du, aus welchen Einträgen die **Texte** und aus welchen die **Bilder** kommen, und dann **Übernehmen**.
+- **Text:** Jeder markierte Eintrag zeigt seinen ganzen Text, du wählst den, der vorgeht. Er gibt auch Genre, Entwickler und Jahr vor, die anderen ergänzen ihn.
+- **Cover, Banner, Logo und Gameplay-Bilder:** siehe [Bilder von Hand auswählen](#bilder-von-hand-auswählen). Ohne deine Wahl nimmt Archieve das Beste aus den markierten Einträgen.
 
-- Für beides sind bis zu fünf Einträge möglich, die sich ergänzen, zum Beispiel Texte von Steam und GOG, Bilder von GOG.
-- Der zuerst gewählte Eintrag geht vor. Bei den Texten gibt er auch Genre, Entwickler und Jahr vor.
-- Wikipedia liefert nur Texte.
-- Wählst du für die Bilder keinen Eintrag, folgen sie den Texten.
+**Übernehmen** speichert alles auf einmal. Übernimmst du eine unsichere Zuordnung, wie sie ist, ist sie damit bestätigt.
 
-Änderst du nur die Bilder, bleiben die Texte, auch ein Text der KI. Änderst du nur die Texte, bleiben die Bilder, außer sie folgen den Texten.
+Deine Wahl ändert Archieve nie von selbst. Entfernst du einen Eintrag, entfernt es, was es von ihm geladen hat. Deine eigenen Texte und Bilder bleiben.
 
 ![Unsichere Spiele mit ihren Vorschlägen](../../screenshots/matching-light.webp)
 
 ## Bilder von Hand auswählen
 
-**Bilder auswählen** auf der Seite des Spiels zeigt, was es für Cover, Banner, Logo und Gameplay-Bilder gibt, aus allen Einträgen des Spiels und von SteamGridDB. Du wählst je ein Cover, Banner und Logo und bis zu zwölf Gameplay-Bilder in der Reihenfolge, in der du sie anklickst. **Automatisch** überlässt die Wahl wieder Archieve.
+Dieselbe Seite zeigt je Art, was die markierten Einträge und SteamGridDB anbieten. Du kannst beliebig mischen: je ein Cover, Banner und Logo und bis zu zwölf Gameplay-Bilder aus verschiedenen Einträgen, in deiner Reihenfolge. Der Filter zeigt nur eine Quelle, die Lupe zeigt ein Bild groß. **Archieve wählen lassen** überlässt eine Art wieder Archieve.
 
-- Deine Wahl bleibt, wenn sich die Einträge für die Bilder ändern.
-- Sie endet, wenn du für alles einen anderen Eintrag wählst oder die gewählte Datei aus dem Ordner löschst.
+- Deine Wahl bleibt, wenn sich die Einträge ändern, solange der Eintrag markiert ist, aus dem sie stammt.
+- Sie endet, wenn du die gewählte Datei aus dem Ordner löschst.
 - [Eigene Bilder](#eigene-bilder) bleiben. Weiß Archieve nicht, ob ein Bild von dir ist, fragt es, bevor es das Bild ersetzt.
 
 ## Cover

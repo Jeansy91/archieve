@@ -27,7 +27,7 @@ Cover und Texte liegen dann nur in `/data` und nicht in den Spieleordnern. Gib d
 
 ## Falsches Cover oder falscher Text
 
-Das Spiel ist dem falschen Eintrag zugeordnet. Wähle den richtigen unter **Zuordnung ändern**, siehe [Zuordnung](metadata.md#zuordnung). Es hilft, das Jahr in den Ordnernamen zu schreiben.
+Das Spiel ist dem falschen Eintrag zugeordnet. Wähle den richtigen mit **Texte und Bilder auswählen** auf der Seite des Spiels, siehe [Zuordnung](metadata.md#zuordnung). Es hilft, das Jahr in den Ordnernamen zu schreiben.
 
 ## Kein Cover
 

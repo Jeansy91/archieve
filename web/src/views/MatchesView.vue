@@ -1,33 +1,19 @@
 <script setup lang="ts">
-import { nextTick, onMounted, onUnmounted, reactive, ref } from "vue";
+import { nextTick, onMounted, onUnmounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
-import MatchPicker from "../MatchPicker.vue";
-import { api, ApiError, type GamePage, type Matches } from "../lib/api";
+import { api, ApiError, type Matches } from "../lib/api";
+import { matchVisit } from "../lib/matching";
 import { session } from "../lib/session";
 
+const router = useRouter();
 const matches = ref<Matches | null>(null);
 const error = ref("");
 const done = ref("");
-/** Games whose picker is open. Several may be, so that a slow one does not hold up the next. */
-const opened = reactive(new Set<string>());
 
-// Counts the choices, so that an older answer does not bring a game back.
-let choices = 0;
 async function refresh() {
-  const before = choices;
   try {
-    const fresh = await api.matches();
-    if (before !== choices) return;
-    // A game with an open picker stays where it is, whatever happened meanwhile.
-    // Behind the same neighbour as before: a moved row would lose the focus.
-    const old = matches.value?.open ?? [];
-    old.forEach((game, index) => {
-      if (!opened.has(game.id) || fresh.open.some((g) => g.id === game.id)) return;
-      const before = old.slice(0, index).reverse();
-      const neighbour = before.find((b) => fresh.open.some((g) => g.id === b.id));
-      fresh.open.splice(fresh.open.findIndex((g) => g.id === neighbour?.id) + 1, 0, game);
-    });
-    matches.value = fresh;
+    matches.value = await api.matches();
     error.value = "";
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
@@ -36,40 +22,31 @@ async function refresh() {
   }
 }
 
+function open(id: string) {
+  const ids = matches.value!.open.map((g) => g.id);
+  const index = ids.indexOf(id);
+  matchVisit.value = { id, next: [...ids.slice(index + 1), ...ids.slice(0, index).reverse()] };
+  router.push({ name: "match", params: { id } });
+}
+
+/** Back from a game: tell that it was saved and go on with the next one, or stay at the same. */
+async function returned() {
+  const visit = matchVisit.value;
+  matchVisit.value = null;
+  if (!visit || !matches.value) return;
+  if (visit.savedTitle !== undefined) done.value = `„${visit.savedTitle}“ ist gespeichert.`;
+  await nextTick();
+  const ids = visit.savedTitle === undefined ? [visit.id] : (visit.next ?? []);
+  ids.map((id) => document.getElementById(`choose-${id}`)).find(Boolean)?.focus();
+}
+
 let timer: ReturnType<typeof setInterval>;
-onMounted(() => {
-  refresh();
+onMounted(async () => {
   timer = setInterval(refresh, 15_000);
+  await refresh();
+  await returned();
 });
 onUnmounted(() => clearInterval(timer));
-
-const focus = async (id: string | undefined) => {
-  await nextTick();
-  if (id) document.getElementById(`choose-${id}`)?.focus();
-};
-
-function open(id: string) {
-  done.value = "";
-  opened.add(id);
-}
-
-function close(id: string) {
-  opened.delete(id);
-  focus(id);
-}
-
-function saved(game: GamePage) {
-  const list = matches.value!.open;
-  const index = list.findIndex((g) => g.id === game.id);
-  // Only whoever is still at this game is taken to the next one.
-  const here = document.activeElement === document.body || !!document.getElementById(`match-${game.id}`)?.contains(document.activeElement);
-  choices++;
-  opened.delete(game.id);
-  list.splice(index, 1);
-  done.value = `„${game.title}“ ist gespeichert.`;
-  if (here) focus((list[index] ?? list[index - 1])?.id);
-  refresh();
-}
 </script>
 
 <template>
@@ -88,7 +65,7 @@ function saved(game: GamePage) {
       </p>
       <p v-if="done" class="success" role="status">{{ done }}</p>
       <ul v-if="matches.open.length" class="matches">
-        <li v-for="game in matches.open" :id="`match-${game.id}`" :key="game.id">
+        <li v-for="game in matches.open" :key="game.id">
           <div class="cover"><GamePicture :game="game" /></div>
           <div class="name">
             <strong>{{ game.title }}</strong>
@@ -96,16 +73,9 @@ function saved(game: GamePage) {
             <small>Ordner: {{ game.folder }}</small>
             <small>{{ game.suggestion ? `Vermutung: ${game.suggestion}` : "Nichts gefunden" }}</small>
           </div>
-          <button
-            v-if="!opened.has(game.id)"
-            :id="`choose-${game.id}`"
-            class="quiet"
-            :aria-label="`Auswählen für ${game.title}`"
-            @click="open(game.id)"
-          >
+          <button :id="`choose-${game.id}`" class="quiet" :aria-label="`Auswählen für ${game.title}`" @click="open(game.id)">
             Auswählen
           </button>
-          <MatchPicker v-else :id="game.id" :title="game.title" @saved="saved" @cancel="close(game.id)" />
         </li>
       </ul>
       <p v-else-if="!matches.pending">Alle Spiele sind zugeordnet.</p>

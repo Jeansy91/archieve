@@ -19,7 +19,7 @@ public class CoverRun(List<ICoverSource> sources)
     public bool KeyRefused { get; set; }
 }
 
-public enum Choosing { Done, NoGame, NoEntry }
+public enum Choosing { Done, NoGame, NoEntry, NotOffered, OwnFile, UnknownFile, Stuck }
 
 // Which entry online a game is, and what follows when that changes.
 public partial class DetailsFetcher
@@ -55,11 +55,20 @@ public partial class DetailsFetcher
         }
     }
 
-    /// <summary>Gives a game the entries an admin chose, and loads what changes with them.</summary>
-    /// <param name="mode">"entry", "entries", "none" or "auto".</param>
-    /// <param name="texts">The leading one first, empty for "none" and "auto".</param>
+    /// <summary>
+    /// Gives a game the entries and pictures an admin chose, in one go, and loads what changes with them.
+    /// </summary>
+    /// <param name="mode">"entry", "entries", "pictures", "none" or "auto".</param>
+    /// <param name="texts">The leading one first, empty for "pictures", "none" and "auto".</param>
     /// <param name="pictures">Empty if they follow the texts.</param>
-    public async Task<Choosing> ChooseAsync(Guid id, string mode, List<string> texts, List<string> pictures, bool replacePictures)
+    /// <param name="picks">Pictures by kind, loaded already. An empty list of a kind ends its choice.</param>
+    /// <param name="replace">Kinds whose files of unknown origin a pick may replace.</param>
+    /// <returns>
+    /// Unless done, what stood in the way and for which kind of picture. Then nothing was chosen.
+    /// </returns>
+    public async Task<(Choosing Result, string Kind)> ChooseAsync(
+        Guid id, string mode, List<string> texts, List<string> pictures, bool replacePictures,
+        Dictionary<string, List<ChosenPicture>> picks, List<string> replace)
     {
         var ct = CancellationToken.None;
         await _lock.WaitAsync(ct);
@@ -68,63 +77,85 @@ public partial class DetailsFetcher
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
             if (await db.Games.FindAsync([id], ct) is not { IsMissing: false } game)
-                return Choosing.NoGame;
+                return (Choosing.NoGame, "");
             await media.UpdateAsync(db, game, ct: ct);
+            var keepsEntries = mode == "pictures";
+            // A change in "game.nfo" that still waits must not take away what is chosen now.
+            if (keepsEntries)
+                await MatchAsync(db, game, ct);
+
+            var before = game.TextLinks().Concat(game.PictureEntries).Select(l => l.Source).Distinct().ToList();
+            List<string> after = keepsEntries ? before : [.. texts.Concat(pictures).Distinct()];
+            if (picks.Values.SelectMany(p => p).Any(p => !PictureOffers.IsChoosable(p.Id, after)))
+                return (Choosing.NotOffered, "");
 
             // Another game also ends what was chosen picture by picture.
             var dropPicks = mode is "auto" or "none" || mode == "entry" && texts[0] != game.DetailsSource;
             if (pictures.SequenceEqual(texts))
                 pictures = [];
             var isChosen = texts.Count > 0;
-            var newTexts = !isChosen || game.ReloadRequested || !texts.SequenceEqual(game.TextLinks().Select(l => l.Source));
-            var newPictures = !isChosen || replacePictures || game.PicturesReloadRequested || dropPicks && game.Picks.Count > 0
-                || game.ReloadRequested && game.PictureEntries.Count == 0
-                || !(pictures.Count > 0 ? pictures : texts).SequenceEqual(game.PictureLinks().Select(l => l.Source));
-
+            bool newTexts = false, newPictures = false;
             var links = game.TextLinks().Concat(game.PictureEntries).DistinctBy(l => l.Source).ToDictionary(l => l.Source);
-            foreach (var source in texts.Concat(pictures).Distinct())
+            if (!keepsEntries)
             {
-                var isNew = !links.ContainsKey(source);
-                // So that what is loaded now is asked again.
-                if (isNew || newPictures)
-                    matcher.Forget(source);
-                if (!isNew)
-                    continue;
-                var (found, failed) = await matcher.ByIdAsync(game, source, ct);
-                // Without an answer the choice counts anyway.
-                if (found is null && failed.Count == 0)
-                    return Choosing.NoEntry;
-                links[source] = new(source, found?.Names.FirstOrDefault(), found?.Address ?? GameMatcher.AddressOf(source));
+                newTexts = !isChosen || game.ReloadRequested || !texts.SequenceEqual(game.TextLinks().Select(l => l.Source));
+                newPictures = !isChosen || replacePictures || game.PicturesReloadRequested || dropPicks && game.Picks.Count > 0
+                    || game.ReloadRequested && game.PictureEntries.Count == 0
+                    || !(pictures.Count > 0 ? pictures : texts).SequenceEqual(game.PictureLinks().Select(l => l.Source));
+
+                foreach (var source in after)
+                {
+                    var isNew = !links.ContainsKey(source);
+                    // So that what is loaded now is asked again.
+                    if (isNew || newPictures)
+                        matcher.Forget(source);
+                    if (!isNew)
+                        continue;
+                    var (found, failed) = await matcher.ByIdAsync(game, source, ct);
+                    // Without an answer the choice counts anyway.
+                    if (found is null && failed.Count == 0)
+                        return (Choosing.NoEntry, "");
+                    links[source] = new(source, found?.Names.FirstOrDefault(), found?.Address ?? GameMatcher.AddressOf(source));
+                }
             }
 
-            if (newTexts)
-                await ForgetTextsAsync(db, game, ct);
-            if (newPictures)
-                await ForgetPicturesAsync(db, game, dropPicks, ct);
-            await media.UpdateAsync(db, game, () =>
+            // The pictures first: what is chosen then is left alone below, so nothing else is loaded in its place.
+            List<string> removed = mode == "entries" ? [.. before.Except(after)] : [];
+            var (result, kind, ended) = await ChangePicksAsync(db, game, picks, replace, removed, ct);
+            if (result != Choosing.Done)
+                return (result, kind);
+
+            if (!keepsEntries)
             {
-                var first = isChosen ? links[texts[0]] : null;
-                (game.DetailsSource, game.MatchName, game.MatchAddress) = (first?.Source, first?.Name, first?.Address);
-                game.MoreTexts = [.. texts.Skip(1).Select(s => links[s])];
-                game.PictureEntries = [.. pictures.Select(s => links[s])];
-                game.MatchState = isChosen ? "manual" : mode == "none" ? "none" : null;
-                (game.ReloadRequested, game.PicturesReloadRequested) = (false, false);
+                if (newTexts)
+                    await ForgetTextsAsync(db, game, ct);
                 if (newPictures)
+                    await ForgetPicturesAsync(db, game, dropPicks, ct);
+                await media.UpdateAsync(db, game, () =>
                 {
-                    game.ReplacePictures = replacePictures && mode != "none";
-                    // The consent is for the pictures that are there now, however long the new ones take.
-                    if (game.ReplacePictures)
-                        media.AdoptPictures(game);
-                }
-                return Task.CompletedTask;
-            }, ct);
+                    var first = isChosen ? links[texts[0]] : null;
+                    (game.DetailsSource, game.MatchName, game.MatchAddress) = (first?.Source, first?.Name, first?.Address);
+                    game.MoreTexts = [.. texts.Skip(1).Select(s => links[s])];
+                    game.PictureEntries = [.. pictures.Select(s => links[s])];
+                    game.MatchState = isChosen ? "manual" : mode == "none" ? "none" : null;
+                    (game.ReloadRequested, game.PicturesReloadRequested) = (false, false);
+                    if (newPictures)
+                    {
+                        game.ReplacePictures = replacePictures && mode != "none";
+                        // The consent is for the pictures that are there now, however long the new ones take.
+                        if (game.ReplacePictures)
+                            media.AdoptPictures(game);
+                    }
+                    return Task.CompletedTask;
+                }, ct);
+            }
             // The same entries again only confirm them.
-            if (!newTexts && !newPictures)
-                return Choosing.Done;
+            if (!newTexts && !newPictures && !ended)
+                return (Choosing.Done, "");
             await MatchAsync(db, game, ct);
             if (game.MatchState is not null)
                 await LoadAsync(scope, db, game, ct);
-            return Choosing.Done;
+            return (Choosing.Done, "");
         }
         finally
         {

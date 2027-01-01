@@ -13,7 +13,7 @@ Es gibt keine Telemetrie, kein Konto bei uns und keine Cloud. Dein Browser und d
 | SteamGridDB | nur mit deinem Schlüssel | der Titel |
 | Der KI-Anbieter deiner Wahl | nur wenn du ihn einrichtest | Titel, Edition und die gefundenen Texte |
 
-Diese Dienste sehen auch die Adresse deines Internetanschlusses. Für ein einzelnes Spiel schaltest du die Suche mit **kein Eintrag** in der [Zuordnung](metadata.md#zuordnung) ab, die erste Suche läuft aber schon kurz nach dem Hinzufügen. Einen Schalter für die ganze Bibliothek gibt es noch nicht.
+Diese Dienste sehen auch die Adresse deines Internetanschlusses. Für ein einzelnes Spiel schaltest du die Suche ab, indem du in der [Zuordnung](metadata.md#zuordnung) keinen Eintrag markierst, die erste Suche läuft aber schon kurz nach dem Hinzufügen. Einen Schalter für die ganze Bibliothek gibt es noch nicht.
 
 Bilder und Texte werden einmal geladen und kommen danach von deinem Server. Die Schriften auch.
 

@@ -9,6 +9,7 @@ import CredentialsView from "./views/CredentialsView.vue";
 import GameView from "./views/GameView.vue";
 import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
+import MatchView from "./views/MatchView.vue";
 import MatchesView from "./views/MatchesView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import UsersView from "./views/UsersView.vue";
@@ -29,6 +30,7 @@ export const router = createRouter({
     { path: "/", name: "library", component: LibraryView },
     { path: "/spiel/:id", name: "game", component: GameView, props: true },
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
+    { path: "/spiel/:id/zuordnung", name: "match", component: MatchView, props: true, meta: { admin: true } },
     { path: "/wuensche", name: "wishes", component: WishesView },
     { path: "/konto", name: "account", component: AccountView },
     // The client does not offer itself: there, the address leads to the library.

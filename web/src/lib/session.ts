@@ -1,17 +1,32 @@
 import { reactive } from "vue";
 import { api, type User } from "./api";
+import { client, inClient } from "./client";
 
 export const session = reactive({
   loaded: false,
+  /** Only the client has to be told where the server is. Its address, or null in a browser. */
+  server: null as string | null,
   setupRequired: false,
   user: null as User | null,
 });
 
+/** Does nothing in the client as long as no server was chosen. */
 export async function loadSession() {
+  if (inClient) {
+    session.server = await client.server();
+    if (!session.server) return;
+  }
   const status = await api.status();
   session.setupRequired = status.setupRequired;
   session.user = status.user;
   session.loaded = true;
+}
+
+export async function leaveServer() {
+  await client.disconnect();
+  session.loaded = false;
+  session.server = null;
+  session.user = null;
 }
 
 export function signedIn(user: User) {

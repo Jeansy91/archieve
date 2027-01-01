@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [Semantic Versioning](https://semver.org). Below 1.0, a new minor version may contain breaking changes.
+
+## [Unreleased]
+
+## [0.1.0] - 2027-01-01
+
+The first public version.
+
+### Server
+
+- Reads any number of games folders with games as 7z, ZIP or unpacked, and takes title, edition and year from the name
+- Recognizes versions, updates and systems by their names, and games from GOG by their files
+- Matches each game with an entry at Steam, GOG or Wikidata and loads cover, pictures, details and texts for it
+- Saves everything about a game in its folder, with a readable `game.nfo`
+- Descriptions in German and English, optionally written by an AI and compared with the sources
+- Extras such as soundtracks, manuals and artbooks with player and viewers
+- Accounts by invitation link, admin rights, a daily copy of the database that is restored by itself
+
+### Windows client (early version)
+
+- Shows the library and installs, starts and removes games
+- Unpacks 7z and ZIP while downloading, and continues interrupted downloads
+- Lists installed games in a bar that also works without the server
+- Tested mainly on Linux so far. The installer is not signed.
+
+[Unreleased]: https://github.com/Jeansy91/archieve/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Jeansy91/archieve/releases/tag/v0.1.0

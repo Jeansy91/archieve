@@ -8,4 +8,5 @@ Selbstgehostete Spielebibliothek: Server im Docker-Container, Web-Oberfläche, s
 - Stil „Falz“: flache Flächen in den Logofarben, um 8 Grad geneigt, Text darauf aufrecht. Schrift Archivo, Überschriften breit. Keine Verläufe, Schatten oder runden Ecken. Farben nur über die Variablen in `web/src/style.css`, immer hell und dunkel. Akkordeons nutzen die Klasse `accordion`: Pfeil auf eigener geneigter Fläche, offen auf `--surface`.
 - Angaben und Bilder eines Spiels gehören in dessen Ordner (`Library/GameNfo.cs`, `Library/GameMedia.cs`), die Datenbank ist dafür nur der Cache. Änderungen daran laufen über `GameMedia.UpdateAsync`. Spieldateien, fremde NFO-Dateien und eigene Bilder der Nutzer nie ändern.
 - Neue Endpunkte brauchen einen Test in `server/Archieve.Server.Tests` (echter Server, eigene leere Datenbank).
-- Befehle zum Bauen und Testen stehen in der `README.md`.
+- Befehle zum Bauen und Testen stehen in der `CONTRIBUTING.md`.
+- Das Repository ist öffentlich. Website und Wiki entstehen aus `docs/`, Englisch und Deutsch immer zusammen ändern. Bilder nur mit erfundenen Spielen.

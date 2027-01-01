@@ -1,0 +1,96 @@
+# Cover, Angaben und Zuordnung
+
+Archieve sucht zu jedem Spiel ein Cover, Banner, Logo, Screenshots, Genre, Entwickler und Beschreibungen. Alles davon speichert es im Ordner des Spiels.
+
+## Zuordnung
+
+Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Alles, was aus dem Netz kommt, folgt diesem Eintrag.
+
+- **Sicher:** Name und Jahr passen.
+- **Unsicher:** alles andere. Archieve zeigt dann vorläufig die beste Vermutung.
+
+Admins finden unsichere Spiele in der oberen Leiste unter **Zuordnung**. Auf der Seite jedes Spiels geht dasselbe mit **Zuordnung ändern**. Zur Wahl stehen:
+
+- einer der Vorschläge
+- ein Treffer der Suche
+- die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata
+- **kein Eintrag**: Dann sucht Archieve für dieses Spiel nichts
+
+Deine Wahl ändert Archieve nie von selbst. Wählst du einen anderen Eintrag, entfernt es, was es für den alten geladen hat. Deine eigenen Texte und Bilder bleiben.
+
+![Unsichere Spiele mit ihren Vorschlägen](../../screenshots/matching-light.webp)
+
+## Cover
+
+Archieve nimmt das erste, das es findet:
+
+1. das Cover im Ordner des Spiels
+2. SteamGridDB, wenn du einen Schlüssel einträgst
+3. Steam oder GOG
+4. sonst eine Zeichnung
+
+SteamGridDB hat die größte Auswahl, auch für alte Spiele. Der Schlüssel ist kostenlos: Melde dich auf [steamgriddb.com](https://www.steamgriddb.com) an, erstelle ihn in den Einstellungen unter **API** und trage ihn in die `.env` ein:
+
+```sh
+ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
+```
+
+Starte danach mit `docker compose up -d` neu.
+
+Nach dem Hinzufügen vieler Spiele erscheinen die Cover nach und nach, weil Steam nur wenige Anfragen erlaubt. Für die Angaben braucht Archieve etwa eine Minute für zehn Spiele.
+
+## Was im Ordner liegt
+
+```
+Kilometer Null [Gold Edition] (2021)/
+  v2.7.7z
+  game.nfo
+  cover.jpg
+  banner.jpg
+  logo.png
+  Screenshots/
+    01.jpg
+```
+
+Bei einem Spiel, das nur aus einem Archiv besteht, liegt alles daneben: `Halbmast.nfo`, `Halbmast.jpg`, `Halbmast-banner.jpg`, `Halbmast-logo.png`, `Halbmast-screenshot-01.jpg`.
+
+Der Ordner hat Vorrang vor der Datenbank. Du kannst alles von Hand ändern und die Ordner danach neu einlesen.
+
+### Eigene Bilder
+
+Lege ein Bild mit demselben Namen in den Ordner, als `.jpg`, `.png` oder `.webp` bis 10 MB. `folder.jpg` gilt auch als Cover. In `Screenshots` zählen die ersten zwölf nach Name. Deine Bilder ersetzt Archieve nicht, außer du stimmst beim Wählen eines anderen Eintrags zu.
+
+### game.nfo
+
+Eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler und Beschreibungen. Diese Elemente möchtest du vielleicht ändern:
+
+| Element | Bedeutung |
+|---|---|
+| `title`, `edition`, `year`, `genre`, `developer` | wie auf der Seite gezeigt |
+| `description`, `description_en` | deutscher und englischer Text in Markdown. Änderst du ihn, gilt er als dein eigener und wird nie überschrieben. |
+| `source` | der Eintrag, zum Beispiel `<source match="manual">steam:400</source>` |
+| `startfiles` | welche Datei das Spiel startet, siehe unten |
+
+Ein leeres Element heißt „gibt es nicht“. Fehlt ein Element, behält Archieve, was es weiß. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` eines anderen Programms, rührt Archieve sie nicht an.
+
+### Welche Datei das Spiel startet
+
+Meist findet der Client sie am Namen, sonst fragt er einmal. Du kannst sie für alle festlegen:
+
+```xml
+<startfiles>
+  <windows>Bin/Game.exe</windows>
+</startfiles>
+```
+
+Der Pfad gilt ab dem Ordner des installierten Spiels. `linux` und `mac` gehen genauso.
+
+## Beschreibungen
+
+Archieve sammelt deutsche und englische Texte von Steam, GOG und Wikipedia, soweit sie zum Eintrag gehören, und zeigt den ersten davon aufgeräumt an. Jeder Nutzer wählt eine [Sprache](../user/account.md#sprache-der-beschreibungen).
+
+Mit **Beschreibung bearbeiten** schreiben Admins einen eigenen Text in Markdown. Der gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Eine [KI](ai-texts.md) kann aus den Quellen einheitliche Texte schreiben.
+
+## Edition
+
+**Edition angeben** auf der Seite des Spiels setzt, ändert oder entfernt die Edition.

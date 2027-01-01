@@ -1,0 +1,66 @@
+# Spieleordner
+
+Jeder Unterordner ist ein Spiel. Auch eine einzelne ZIP- oder 7z-Datei ist ein Spiel.
+
+```
+games/
+  Nordlicht (2019)/
+    v1.2.7z
+  Kilometer Null [Gold Edition] (2021)/
+    Kilometer.exe
+    data/
+  Halbmast (2017).zip
+```
+
+Hast du etwas hinzugefügt oder geändert, klicke in der Bibliothek auf **Ordner einlesen**. Von selbst schaut Archieve nicht nach.
+
+## Namen
+
+Am besten ist das Muster `Titel [Edition] (Jahr)`. Edition und Jahr darfst du weglassen. Das Jahr hilft aber sehr, das richtige Cover und die richtige Beschreibung zu finden, etwa wenn es ein Original und eine Neuauflage gibt.
+
+| Ordner | Wird zu |
+|---|---|
+| `Nordlicht (2019)` | Titel „Nordlicht“, Jahr 2019 |
+| `Kilometer Null [Gold Edition] (2021)` | dazu die Edition „Gold Edition“ |
+| `Kilometer_Null` | Titel „Kilometer Null“ |
+
+Benennst du einen Ordner um, erkennt Archieve das Spiel wieder. Fehlt ein Ordner, verschwindet das Spiel aus der Bibliothek und kommt mit dem Ordner zurück.
+
+Ordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve.
+
+## Was als Spiel zählt
+
+- **Archive:** `.7z` und `.zip`. RAR und geteilte Archive (`.7z.001`) erkennt Archieve nicht.
+- **Entpackt:** die Dateien eines portablen Spiels, direkt im Ordner des Spiels oder in einem [Versionsordner](versions.md).
+- **Installer und Disc-Abbilder:** Archieve zeigt das Spiel an, kann es aber noch nicht installieren.
+
+Spiele von GOG erkennt Archieve an ihren Dateien, egal wo sie liegen. Nur in 7z-Archive schaut es dafür nicht hinein.
+
+## Weitere Ordner
+
+Du kannst beliebig viele Ordner verwenden. Lege neben der `compose.yaml` eine `compose.override.yaml` an, mit einer Zeile pro Ordner:
+
+```yaml
+services:
+  archieve:
+    volumes:
+      - /mnt/user/spiele-gog:/more-games/gog
+      - /mnt/user/spiele-alt:/more-games/alt
+```
+
+Links steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wahl. Ändere diesen Namen später nicht, sonst hält Archieve die Spiele darin für neue. Starte mit `docker compose up -d` neu und lies die Ordner ein. Entfernst du eine Zeile, verschwinden ihre Spiele beim nächsten Einlesen aus der Bibliothek.
+
+## Schreibrecht
+
+Archieve ändert nie deine Spieldateien. Es legt Bilder und eine Datei `game.nfo` dazu, siehe [Cover, Angaben und Zuordnung](metadata.md#was-im-ordner-liegt). Dafür muss der Nutzer 1654 schreiben dürfen.
+
+- **Ein Ordner nur für Archieve:** `sudo chown -R 1654:1654 /pfad/zu/spielen`, nach neuen Spielen noch einmal
+- **Ein Ordner, den auch andere nutzen,** behält seinen Besitzer, wenn du dem Nutzer 1654 zusätzlich Zugriff gibst:
+
+  ```sh
+  sudo setfacl -R -m u:1654:rwX,d:u:1654:rwX /pfad/zu/spielen
+  ```
+
+  Der Befehl steckt im Paket `acl`, und das Dateisystem muss ACLs unterstützen. Ordner, die du verschiebst statt kopierst, behalten ihre alten Rechte. Führe ihn danach noch einmal aus. Auf einem NAS geht dasselbe oft in dessen Weboberfläche.
+
+Darf Archieve nicht schreiben, funktioniert alles andere trotzdem. Nach dem Einlesen sagt es dir, wie viele Ordner das betrifft.

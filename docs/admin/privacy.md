@@ -1,0 +1,35 @@
+# Privacy and security
+
+There is no telemetry, no account with us and no cloud. Your browser and the client talk only to your server.
+
+## What leaves your server
+
+| To | When | What |
+|---|---|---|
+| Steam, GOG | for each game | the title, to find covers, details and texts |
+| Wikidata, Wikipedia | for each game | the title |
+| SteamGridDB | only with your key | the title |
+| The AI provider you choose | only if you set it up | title, edition and the texts found |
+
+These services also see the address of your internet connection. For a single game you can prevent the lookup with **kein Eintrag** in its [matching](metadata.md#matching), but the first lookup happens soon after the game is added. There is no switch for the whole library yet.
+
+Pictures and texts are downloaded once and then come from your server. The fonts do too.
+
+## What is stored
+
+- **Passwords** only as hashes (PBKDF2).
+- **Sessions** last 30 days and are renewed when used. Changing the password signs out all other devices.
+- **Invitations** are valid for 7 days and for one account.
+- **The key for the AI** in plain text in `/data/ai.json`, readable only on the server. The app never shows it again.
+- **The client** keeps its session in your Windows user folder, not encrypted.
+
+Archieve does not record who plays what.
+
+## Advice
+
+- Create the admin account right after the first start.
+- Do not put Archieve on the internet without HTTPS. A VPN is the safest way, see [reverse proxy and HTTPS](reverse-proxy.md).
+- Invite only people you trust: every account can download every game.
+- Share games only with people who are allowed to use them.
+
+Please report security problems privately, see [SECURITY.md](../../SECURITY.md).

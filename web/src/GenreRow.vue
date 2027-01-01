@@ -37,9 +37,10 @@ onActivated(() => {
 </script>
 
 <template>
-  <div class="filters">
-    <div ref="row" role="group" aria-label="Genre" @scroll.passive="update">
-      <button class="quiet" :aria-pressed="!chosen" @click="choose('', $event)">Alle {{ all }}</button>
+  <div class="filters" role="group" aria-label="Genre">
+    <!-- Stays in place while the genres scroll by. -->
+    <button class="quiet" :aria-pressed="!chosen" @click="emit('choose', '')">Alle {{ all }}</button>
+    <div ref="row" class="genres" @scroll.passive="update">
       <button v-for="name in genres" :key="name" class="quiet" :aria-pressed="chosen === name" @click="choose(name, $event)">
         {{ name }} {{ counts.get(name) ?? 0 }}
       </button>

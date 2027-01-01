@@ -40,6 +40,7 @@ services.AddSingleton(TimeProvider.System);
 services.AddSingleton(new GamesFolder(Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games")));
 services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
+services.AddSingleton<GamePackages>();
 services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();
 services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());

@@ -55,6 +55,14 @@ export interface GamePage extends Omit<Game, "picture"> {
   detailsPending: boolean;
 }
 
+export interface GameVersion {
+  /** Null if the name of the file does not tell. */
+  version: string | null;
+  system: "windows" | "linux" | "mac";
+  /** The newest one for its system. */
+  isNewest: boolean;
+}
+
 export interface ScanResult {
   added: number;
   missing: number;
@@ -105,6 +113,8 @@ export const api = {
     request<void>("PUT", "/account/password", { current, new: next }),
   library: () => request<Library>("GET", "/library"),
   game: (id: string) => request<GamePage>("GET", `/games/${id}`),
+  /** Empty if the game cannot be installed yet. */
+  versions: async (id: string) => (await request<{ versions: GameVersion[] }>("GET", `/games/${id}/versions`)).versions,
   loadDetails: (id: string) => request<GamePage>("POST", `/games/${id}/details`),
   setEdition: (id: string, edition: string) => request<GamePage>("PUT", `/games/${id}/edition`, { edition }),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),

@@ -30,6 +30,18 @@ Unterordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve, etwa `_
 
 Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
 
+### Versionen und Updates
+
+Im Ordner eines Spiels liegt jede Version als 7z, als ZIP oder entpackt in einem Unterordner. Der Name sagt, was es ist:
+
+| Name | Bedeutung |
+| --- | --- |
+| `v1.2.7z` | vollständige Version 1.2 |
+| `v1.1-to-v1.2.7z` | Update, das nur die Änderungen von 1.1 zu 1.2 enthält |
+| `v1.2-linux.7z`, `v1.2-mac.7z` | Version für Linux oder Mac, sonst gilt Windows |
+
+Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Neu ist die Version, zu der die Updates führen, sonst entscheidet das Datum der Datei. Unterordner wie `Portal - Soundtrack`, `Installer` und `Crack` gehören nicht zum Spiel. Liegt nur ein ISO oder ein Installer im Ordner, zeigt Archieve das Spiel an, kann es aber noch nicht installieren.
+
 ### Namen und Editionen
 
 Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Die Edition übernimmt Archieve nur beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.

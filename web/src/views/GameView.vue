@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import GamePicture from "../GamePicture.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, type GamePage } from "../lib/api";
+import { api, type GamePage, type GameVersion } from "../lib/api";
 import { formatSize } from "../lib/games";
 import { session } from "../lib/session";
 
@@ -11,6 +11,17 @@ const props = defineProps<{ id: string }>();
 const { busy, error, run } = useAction();
 const game = ref<GamePage | null>(null);
 const searching = ref(false);
+const versions = ref<GameVersion[] | null>(null);
+
+const systems = { windows: "Windows", linux: "Linux", mac: "Mac" };
+const namesOf = (list: GameVersion[]) => {
+  // Windows is the normal case and only worth a word next to another system.
+  const mixed = versions.value?.some((v) => v.system !== "windows");
+  return list
+    .filter((v) => v.version || mixed)
+    .map((v) => [v.version, mixed && (v.version ? `(${systems[v.system]})` : systems[v.system])].filter(Boolean).join(" "))
+    .join(", ");
+};
 
 const facts = computed(() => {
   if (!game.value) return [];
@@ -20,6 +31,9 @@ const facts = computed(() => {
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
+    ["Version", namesOf(versions.value?.filter((v) => v.isNewest) ?? [])],
+    ["Ältere Versionen", namesOf(versions.value?.filter((v) => !v.isNewest) ?? [])],
+    ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
   ].filter(([, value]) => value);
@@ -40,6 +54,8 @@ const save = () =>
 onMounted(() =>
   run(async () => {
     game.value = await api.game(props.id);
+    // The page is complete without them, for example while the drive is not connected.
+    api.versions(props.id).then((found) => (versions.value = found), () => {});
     if (!game.value.detailsPending) return;
     // What is known already shows at once, the rest follows.
     searching.value = true;

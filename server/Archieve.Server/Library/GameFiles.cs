@@ -1,6 +1,6 @@
 namespace Archieve.Server.Library;
 
-/// <param name="Path">Relative to the game, with "/" between folders.</param>
+/// <param name="Path">Relative to the package, with "/" between folders.</param>
 /// <param name="Version">Changes with the file, so a client knows what it has to fetch again.</param>
 public record GameFile(string Path, long Size, string Version);
 
@@ -15,40 +15,67 @@ public class GameFiles(GamesFolder folder)
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
-    public bool IsArchive(string game) => File.Exists(Path.Combine(folder.Path, game));
+    /// <summary>The files of a game that lies unpacked in its folder, without extras.</summary>
+    public static IEnumerable<FileInfo> LooseFiles(DirectoryInfo root) =>
+        root.EnumerateFiles("*", Everything).Where(f => !GamePackages.IsExtra(PathIn(root, f).Split('/')[0]));
 
     /// <param name="game">Name of the game's folder or archive.</param>
+    /// <param name="package">See <see cref="GamePackage.Name"/>.</param>
+    /// <returns>Null if the game has no such package.</returns>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
-    public List<GameFile> List(string game)
+    public List<GameFile>? List(string game, string package)
     {
-        var root = Path.Combine(folder.Path, game);
-        if (new FileInfo(root) is { Exists: true } archive)
-            return [new GameFile(game, archive.Length, VersionOf(archive))];
-        return [.. new DirectoryInfo(root).EnumerateFiles("*", Everything)
-            .Select(f => new GameFile(
-                Path.GetRelativePath(root, f.FullName).Replace(Path.DirectorySeparatorChar, '/'), f.Length, VersionOf(f)))
+        var path = Path.Combine(folder.Path, game);
+        if (!File.Exists(path) && !Directory.Exists(path))
+            throw new DirectoryNotFoundException(path);
+        if (Locate(game, package) is not { } found)
+            return null;
+        if (found is FileInfo archive)
+            return GamePackages.IsArchive(archive.Name) ? [new GameFile(archive.Name, archive.Length, VersionOf(archive))] : null;
+
+        var root = (DirectoryInfo)found;
+        return [.. (package == "" ? LooseFiles(root) : root.EnumerateFiles("*", Everything))
+            .Select(f => new GameFile(PathIn(root, f), f.Length, VersionOf(f)))
             .OrderBy(f => f.Path, StringComparer.Ordinal)];
     }
 
-    /// <summary>Returns null if the game has no such file.</summary>
-    public FileInfo? Find(string game, string path)
+    /// <summary>Returns null if the package has no such file.</summary>
+    public FileInfo? Find(string game, string package, string path) => Locate(game, package) switch
     {
-        var current = Path.Combine(folder.Path, game);
-        if (IsArchive(game))
-            return path == game ? new FileInfo(current) : null;
+        FileInfo archive => path == archive.Name ? archive : null,
+        DirectoryInfo root => Inside(root, path) as FileInfo,
+        _ => null,
+    };
 
+    private FileSystemInfo? Locate(string game, string package)
+    {
+        var path = Path.Combine(folder.Path, game);
+        if (new FileInfo(path) is { Exists: true } archive)
+            return package == game ? archive : null;
+        var root = new DirectoryInfo(path);
+        if (package == "")
+            return root;
+        return package.Contains('/') ? null : Inside(root, package);
+    }
+
+    private static FileSystemInfo? Inside(DirectoryInfo root, string path)
+    {
+        FileSystemInfo current = root;
         foreach (var part in path.Split('/'))
         {
             if (part is "" or "." or ".." || part.Contains('\0') || part.Contains(Path.DirectorySeparatorChar)
                 || part.Contains(Path.VolumeSeparatorChar) && OperatingSystem.IsWindows())
                 return null;
-            current = Path.Combine(current, part);
-            var entry = new FileInfo(current);
-            if ((!entry.Exists && !Directory.Exists(current)) || entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            var next = Path.Combine(current.FullName, part);
+            current = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
+            if (!current.Exists || current.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 return null;
         }
-        return new FileInfo(current) is { Exists: true } file ? file : null;
+        return current;
     }
+
+    private static string PathIn(DirectoryInfo root, FileInfo file) =>
+        Path.GetRelativePath(root.FullName, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
 
     public static string VersionOf(FileInfo file) => $"{file.Length:x}-{file.LastWriteTimeUtc.Ticks:x}";
 }

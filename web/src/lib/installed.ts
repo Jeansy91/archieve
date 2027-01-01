@@ -20,7 +20,7 @@ export const working = ({ status }: Job) => status === "loading" || status === "
 export const blocked = (update: GameUpdate | null) => !!update && (update.begun || update.status === "applying");
 
 /** Undefined as long as the size is unknown. */
-export const percentOf = ({ done, total }: Job) =>
+export const percentOf = ({ done, total }: Pick<Job, "done" | "total">) =>
   total ? Math.min(100, Math.floor((done / total) * 100)) : undefined;
 
 /** How far a job that is loading, unpacking or applying has come, in words. */

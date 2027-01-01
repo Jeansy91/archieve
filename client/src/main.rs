@@ -1,38 +1,49 @@
 // No console window next to the app on Windows.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod awake;
 mod connection;
 mod drives;
 mod games;
 mod lzma;
+mod orders;
 mod programs;
 mod remote;
+mod shell;
 mod unpack;
 
 use std::{path::PathBuf, sync::Arc};
 
 use connection::{Answer, Connection};
 use games::{Choice, Games, Overview};
+use orders::Orders;
+use serde::Serialize;
 use tauri::{
     AppHandle, Emitter, Manager, State, UriSchemeContext, UriSchemeResponder, Wry,
     http::{Request, Response, StatusCode, header},
     ipc,
 };
 use tauri_plugin_dialog::DialogExt;
+use tokio::sync::Notify;
 
 /// The address of the server, or null if none was chosen yet.
 #[tauri::command]
-fn server(connection: State<'_, Connection>) -> Option<String> {
+fn server(connection: State<'_, Arc<Connection>>) -> Option<String> {
     connection.server()
 }
 
 #[tauri::command]
-async fn connect(address: String, connection: State<'_, Connection>) -> Result<(), String> {
+async fn connect(address: String, connection: State<'_, Arc<Connection>>) -> Result<(), String> {
     connection.connect(&address).await
 }
 
 #[tauri::command]
-fn disconnect(connection: State<'_, Connection>) -> Result<(), String> {
+async fn disconnect(
+    connection: State<'_, Arc<Connection>>,
+    orders: State<'_, Arc<Orders>>,
+) -> Result<(), String> {
+    // The consent to orders was for this server, which is told while there is still a session.
+    orders.switch_off().await;
     connection.disconnect()
 }
 
@@ -42,7 +53,7 @@ async fn request(
     method: String,
     path: String,
     body: Option<serde_json::Value>,
-    connection: State<'_, Connection>,
+    connection: State<'_, Arc<Connection>>,
 ) -> Result<Option<Answer>, String> {
     Ok(connection.request(&method, &path, body).await)
 }
@@ -53,7 +64,7 @@ async fn part(
     path: String,
     begin: u64,
     end: u64,
-    connection: State<'_, Connection>,
+    connection: State<'_, Arc<Connection>>,
 ) -> Result<ipc::Response, String> {
     let part = connection.part(&path, begin, end).await;
     part.map(ipc::Response::new).ok_or("no answer".into())
@@ -65,7 +76,7 @@ async fn download(
     path: String,
     name: String,
     app: AppHandle,
-    connection: State<'_, Connection>,
+    connection: State<'_, Arc<Connection>>,
 ) -> Result<String, String> {
     let folder = app
         .path()
@@ -172,7 +183,7 @@ fn install(
     let _ = app.emit("games", ());
     tauri::async_runtime::spawn(async move {
         let games = app.state::<Arc<Games>>();
-        games.install(&app.state::<Connection>(), &id).await;
+        games.install(&app.state::<Arc<Connection>>(), &id).await;
     });
     Ok(())
 }
@@ -190,13 +201,18 @@ fn update(
     let _ = app.emit("games", ());
     tauri::async_runtime::spawn(async move {
         let games = app.state::<Arc<Games>>();
-        games.install(&app.state::<Connection>(), &id).await;
+        games.install(&app.state::<Arc<Connection>>(), &id).await;
     });
     Ok(())
 }
 
 #[tauri::command]
-async fn cancel_install(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+async fn cancel_install(
+    id: String,
+    games: State<'_, Arc<Games>>,
+    orders: State<'_, Arc<Orders>>,
+) -> Result<(), String> {
+    orders.cancelled_here(&id);
     background(&games, move |games| games.cancel(&id)).await
 }
 
@@ -224,7 +240,7 @@ async fn choose_program(
 async fn refresh_starts(
     id: String,
     games: State<'_, Arc<Games>>,
-    connection: State<'_, Connection>,
+    connection: State<'_, Arc<Connection>>,
 ) -> Result<(), String> {
     games.refresh_starts(&connection, &id).await
 }
@@ -236,6 +252,32 @@ async fn start(
     games: State<'_, Arc<Games>>,
 ) -> Result<(), String> {
     background(&games, move |games| games.start(&id, entry)).await?
+}
+
+#[derive(Serialize)]
+struct Remoting {
+    enabled: bool,
+    problem: Option<String>,
+}
+
+/// Whether installing from the web is on, and what is in its way.
+#[tauri::command]
+fn remote(orders: State<'_, Arc<Orders>>) -> Remoting {
+    Remoting {
+        enabled: orders.enabled(),
+        problem: orders.problem(),
+    }
+}
+
+#[tauri::command]
+async fn set_remote(enabled: bool, orders: State<'_, Arc<Orders>>) -> Result<(), String> {
+    match enabled {
+        true => orders.switch_on(),
+        false => {
+            orders.switch_off().await;
+            Ok(())
+        }
+    }
 }
 
 /// Pictures, music and videos: "archieve://localhost/api/games/…/cover" is fetched from the server, with the user's session.
@@ -264,7 +306,7 @@ fn media(
             responder.respond(response.expect("the headers are valid"));
             return;
         }
-        let response = match app.state::<Connection>().media(path, range).await {
+        let response = match app.state::<Arc<Connection>>().media(path, range).await {
             Some(media) => {
                 let mut response = Response::builder()
                     .status(media.status)
@@ -289,7 +331,19 @@ fn media(
 }
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        // Has to be the first one. A second start only shows the window.
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
+            if !arguments.iter().any(|a| a == shell::HIDDEN) {
+                shell::show(app);
+            }
+        }))
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .args([shell::HIDDEN])
+                .build(),
+        )
+        .plugin(tauri_plugin_notification::init())
         // Opens links to other websites in the browser.
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
@@ -313,17 +367,36 @@ fn main() {
             programs_of,
             choose_program,
             refresh_starts,
-            start
+            start,
+            remote,
+            set_remote
         ])
+        .on_window_event(shell::window_event)
         .setup(|app| {
             let folder = app.path().app_local_data_dir()?;
-            app.manage(Connection::load(folder.join("connection.json")));
-            let window = app.handle().clone();
-            app.manage(Arc::new(Games::load(&folder, move || {
+            let connection = Arc::new(Connection::load(folder.join("connection.json")));
+            app.manage(connection.clone());
+            let wake = Arc::new(Notify::new());
+            let (window, agent) = (app.handle().clone(), wake.clone());
+            let games = Arc::new(Games::load(&folder, move || {
                 let _ = window.emit("games", ());
-            })));
+                agent.notify_one();
+            }));
+            app.manage(games.clone());
+            let host = shell::App(app.handle().clone());
+            let orders = Arc::new(Orders::load(&folder, games, connection, wake, host));
+            app.manage(orders.clone());
+            shell::open(app.handle());
+            tauri::async_runtime::spawn(async move { orders.run().await });
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("Archieve could not start");
+    app.run(|_app, _event| {
+        // A click on the icon in the dock brings a hidden window back.
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen { .. } = _event {
+            shell::show(_app);
+        }
+    });
 }

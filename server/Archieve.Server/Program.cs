@@ -65,6 +65,7 @@ services.AddSingleton<SourcePauses>();
 services.AddSingleton<GameMatcher>();
 services.AddSingleton<PictureOffers>();
 services.AddSingleton<WishList>();
+services.AddSingleton<DeviceHub>();
 // The order counts: the first source that has a cover wins.
 AddCoverSource<SteamGridDb>();
 AddCoverSource<GogCatalog>();
@@ -184,6 +185,7 @@ AiEndpoints.Map(api);
 MatchEndpoints.Map(api);
 PictureEndpoints.Map(api);
 WishEndpoints.Map(api);
+DeviceEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.

@@ -8,7 +8,7 @@ Choose German or English. This affects only the descriptions of the games, the a
 
 ## Change your password
 
-Enter the current and the new one, with at least 10 characters. All other devices are signed out.
+Enter the current and the new one, with at least 10 characters. All other devices are signed out, also [connected PCs](install-from-web.md#your-pcs).
 
 ## Delete your account
 

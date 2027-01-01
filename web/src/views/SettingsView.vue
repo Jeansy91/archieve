@@ -3,6 +3,7 @@ import { nextTick, ref } from "vue";
 import { useAction } from "../lib/action";
 import { told } from "../lib/api";
 import { client, type GamesFolder } from "../lib/client";
+import RemoteAccess from "../RemoteAccess.vue";
 import { spaceText, watchSpace } from "../lib/folders";
 import { countGames } from "../lib/games";
 import { installed, refresh } from "../lib/installed";
@@ -147,5 +148,7 @@ async function keep(path: string) {
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button data-add :disabled="busy || !installed.loaded" @click="add">Ordner hinzufügen</button>
     </section>
+
+    <RemoteAccess />
   </main>
 </template>

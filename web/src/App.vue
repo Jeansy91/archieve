@@ -6,6 +6,7 @@ import MusicPlayer from "./MusicPlayer.vue";
 import TopBar from "./TopBar.vue";
 import { useAction } from "./lib/action";
 import { inClient } from "./lib/client";
+import { loadInstalls } from "./lib/installs";
 import { installed } from "./lib/installed";
 import { stop } from "./lib/player";
 import { leaveServer, session, signOut } from "./lib/session";
@@ -28,7 +29,10 @@ watch(
   },
 );
 
-watch([() => session.user?.id, () => router.currentRoute.value.fullPath], loadWishNews);
+watch([() => session.user?.id, () => router.currentRoute.value.fullPath], () => {
+  void loadWishNews();
+  void loadInstalls();
+});
 
 const reload = () => location.reload();
 

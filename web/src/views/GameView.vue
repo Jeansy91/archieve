@@ -6,6 +6,7 @@ import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MediaViewer from "../MediaViewer.vue";
 import PictureStrip from "../PictureStrip.vue";
+import RemoteInstall from "../RemoteInstall.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage, type GameVersion, type GameVersions, type MatchLink } from "../lib/api";
@@ -41,15 +42,6 @@ const listOf = (isNewest: boolean) => {
 const olderVersions = "Ältere Versionen";
 const showOlder = ref(false);
 
-const installRow = "Installieren";
-const forWindows = computed(() => !!versions.value?.some((v) => v.system === "windows"));
-/** What the browser says about installing. The client has its install button instead. */
-const install = computed(() => {
-  if (inClient) return "";
-  if (forWindows.value && game.value?.isReady !== false) return "Mit dem Windows-Client";
-  return versions.value?.length === 0 || game.value?.isReady === false ? "Noch nicht möglich" : "";
-});
-
 const matchRow = "Zuordnung";
 const picturesRow = "Bilder";
 const shopOf = (entry: MatchLink) => shopName(entry.source) ?? entry.name ?? "Eintrag";
@@ -68,7 +60,8 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     [picturesRow, match.pictures.length],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
-    [installRow, install.value],
+    // Otherwise there is a button for it. The client tells more.
+    ["Installieren", !inClient && versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
   ];
@@ -117,7 +110,8 @@ onMounted(() =>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" :is-ready="game.isReady !== false" />
-          <div v-if="manages && game.isReady === false" class="doubt">
+          <RemoteInstall v-else :id="id" :size="game.size" :versions="content" :is-ready="game.isReady !== false" />
+          <div v-if="game.isReady === false && !inClient" class="doubt">
             <p class="problem">Dieses Spiel ist noch nicht freigegeben.</p>
           </div>
           <div v-if="game.description" class="description">
@@ -160,9 +154,6 @@ onMounted(() =>
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>
-              </dd>
-              <dd v-else-if="name === installRow && forWindows && game.isReady !== false">
-                <RouterLink to="/windows-client">{{ value }}</RouterLink>
               </dd>
               <dd v-else>{{ value }}</dd>
             </div>

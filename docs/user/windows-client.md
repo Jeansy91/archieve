@@ -23,6 +23,8 @@ The first time, click **Ordner wählen** in the window and choose a folder for y
 
 Games are installed one after another.
 
+You can also start it [from the browser or your phone](install-from-web.md).
+
 **Space:** 7z and ZIP archives are unpacked while they are downloaded, so you need only the space for the finished game. The client checks beforehand whether it is there.
 
 **Memory:** large 7z archives can need up to 4 GB of free memory to unpack.

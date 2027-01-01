@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import AppLogo from "./AppLogo.vue";
 import MediaIcon from "./MediaIcon.vue";
 import { inClient } from "./lib/client";
+import { activeCount } from "./lib/installs";
 import { manages, session } from "./lib/session";
 import { wishNews } from "./lib/wishes";
 
@@ -24,6 +25,8 @@ const menuLabel = computed(() => {
   const parts = [wishNews.news && newsText(wishNews.news), waiting.value && waitingText(waiting.value)].filter(Boolean);
   return menuCount.value ? ["Menü", ...parts].join(", ") : undefined;
 });
+
+const installLabel = computed(() => (activeCount.value ? `Installationen, ${activeCount.value} unterwegs` : undefined));
 
 // Where the page is narrow, the links are in a menu. Elsewhere the button is hidden and `open` changes nothing.
 const open = ref(false);
@@ -110,6 +113,9 @@ onUnmounted(() => {
             <RouterLink to="/">Bibliothek</RouterLink>
             <RouterLink to="/wuensche" :aria-label="wishLabel">
               Wünsche<span v-if="wishNews.news" class="tag" aria-hidden="true">{{ wishNews.news }}</span>
+            </RouterLink>
+            <RouterLink v-if="!inClient" to="/installationen" :aria-label="installLabel">
+              Installationen<span v-if="activeCount" class="tag" aria-hidden="true">{{ activeCount }}</span>
             </RouterLink>
           </div>
           <div class="menu-group">

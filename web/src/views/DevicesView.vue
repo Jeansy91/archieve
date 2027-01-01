@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import { nextTick, ref, useTemplateRef } from "vue";
+import { formatDate, useAction } from "../lib/action";
+import { api, type Device, type System } from "../lib/api";
+import { changeInstalls, remote, watchInstalls } from "../lib/installs";
+
+watchInstalls();
+
+const systems: Record<System, string> = { windows: "Windows", linux: "Linux", mac: "Mac" };
+const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
+const dayFormat = new Intl.RelativeTimeFormat("de-DE", { numeric: "auto" });
+
+function seen({ isOnline, lastSeenAt }: Device) {
+  if (isOnline) return "eingeschaltet";
+  const then = new Date(lastSeenAt);
+  // Whole calendar days, also over a change of the clocks.
+  const days = Math.round((new Date(then).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  const day = days >= -2 ? dayFormat.format(Math.min(days, 0), "day") : `am ${formatDate(lastSeenAt)}`;
+  return `zuletzt gesehen ${day} um ${timeFormat.format(then)}`;
+}
+
+const { busy, error, run } = useAction();
+/** Id of the PC that waits for the confirmation to be removed. */
+const pending = ref("");
+const heading = useTemplateRef("heading");
+const list = useTemplateRef("list");
+
+const focus = async (id: string, selector: string) => {
+  await nextTick();
+  list.value?.querySelector<HTMLElement>(`[data-device="${id}"] ${selector}`)?.focus();
+};
+
+function ask(id: string) {
+  pending.value = id;
+  error.value = "";
+  void focus(id, "[data-back]");
+}
+
+function keep(id: string) {
+  pending.value = "";
+  void focus(id, "[data-remove]");
+}
+
+async function remove(id: string) {
+  await run(() => changeInstalls(() => api.removeDevice(id)));
+  await nextTick();
+  if (error.value) return focus(id, "[data-back]");
+  pending.value = "";
+  heading.value?.focus();
+}
+</script>
+
+<template>
+  <main class="page remote-page">
+    <h1 ref="heading" tabindex="-1">Meine PCs</h1>
+    <p v-if="remote.error" class="error" role="alert">{{ remote.error }}</p>
+    <p v-else-if="!remote.loaded" role="status">Wird geladen …</p>
+    <template v-else>
+      <ul v-if="remote.devices.length" ref="list" class="rows devices">
+        <li v-for="device in remote.devices" :key="device.id" :data-device="device.id">
+          <div>
+            <strong>{{ device.name }}</strong>
+            <small>{{ systems[device.system] }}, {{ seen(device) }}</small>
+          </div>
+          <div v-if="pending === device.id" class="confirm">
+            <p>Der PC wird abgemeldet. Installierte Spiele bleiben dort.</p>
+            <p v-if="error" class="error" role="alert">{{ error }}</p>
+            <div class="actions">
+              <button class="danger" :disabled="busy" @click="remove(device.id)">PC entfernen</button>
+              <button class="quiet" data-back :disabled="busy" @click="keep(device.id)">Abbrechen</button>
+            </div>
+          </div>
+          <button v-else class="quiet" data-remove :aria-label="`Entfernen: ${device.name}`" :disabled="busy" @click="ask(device.id)">
+            Entfernen
+          </button>
+        </li>
+      </ul>
+      <p v-else>Noch ist kein PC verbunden.</p>
+    </template>
+
+    <section class="card">
+      <h2>So verbindest du einen PC</h2>
+      <ol class="steps">
+        <li>Hol dir den <RouterLink to="/windows-client">Client</RouterLink> und installiere ihn auf dem PC.</li>
+        <li>Melde dich dort an.</li>
+        <li>Schalte in seinen Einstellungen „Installationen aus dem Web erlauben“ ein.</li>
+      </ol>
+    </section>
+  </main>
+</template>

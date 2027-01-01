@@ -25,12 +25,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Users can [wish for games](docs/user/wishes.md) that are missing and join the wishes of others. Admins [accept or decline](docs/admin/wishes.md) them, with price and link to Steam or GOG. Archieve ticks a wish off once the game is in a games folder.
 - Admins [match a game on a page of its own](docs/admin/metadata.md#matching): they mark all entries that are right, also from several shops, and choose the text among them. The list of uncertain games names the folder of each.
 - On the same page, admins can [choose cover, banner, logo and gameplay pictures by hand](docs/admin/metadata.md#choosing-pictures-by-hand), mixed from all marked entries and in their own order
+- Users can [install games on their own PCs from the browser](docs/user/install-from-web.md), also from the phone, and watch the progress. If the PC is off, the installation waits.
 - Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts from Wikipedia keep a small link to the article.
 - The button for a [new text by the AI](docs/admin/ai-texts.md) shows that it is being written. The finished text appears by itself, and a failure is shown with its reason.
 
 ### Windows client
 
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and a window for installing a game lets you choose version and folder
+- Takes [installations from the web](docs/user/install-from-web.md) if you allow it in the settings. It then starts with Windows and waits next to the clock.
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating

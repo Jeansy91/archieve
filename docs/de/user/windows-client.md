@@ -17,9 +17,11 @@ Du bekommst den Client, der zur Version deines Servers gehört. Hat der Server k
 
 ## Ein Spiel installieren
 
-Öffne seine Seite und klicke auf **Installieren**. Beim ersten Mal wählst du einen Ordner für deine Spiele. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Ordner, die schon da sind, bleiben unberührt.
+Öffne seine Seite und klicke auf **Installieren**. Es öffnet sich ein Fenster mit der Version und dem Ordner, in den das Spiel kommt, samt freiem Platz. Gibt es mehrere Versionen oder Ordner, wählst du sie dort aus. **Installieren** in diesem Fenster startet den Download, **Abbrechen** schließt es.
 
-Gibt es mehrere Versionen, kannst du eine auswählen. Spiele werden nacheinander installiert.
+Beim ersten Mal klickst du in dem Fenster auf **Ordner wählen** und suchst einen Ordner für deine Spiele aus. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Ordner, die schon da sind, bleiben unberührt.
+
+Spiele werden nacheinander installiert.
 
 **Platz:** 7z- und ZIP-Archive werden schon beim Laden entpackt, du brauchst also nur den Platz für das fertige Spiel. Der Client prüft vorher, ob er da ist.
 
@@ -31,10 +33,10 @@ Unter **Einstellungen** oben im Client stehen bei **Installationspfade** die Ord
 
 - Du brauchst mindestens einen Ordner. **Ordner hinzufügen** trägt einen weiteren ein, pro Laufwerk einen.
 - Neue Spiele landen im Ordner mit der Markierung **Standard**. Mit **Als Standard** wird es ein anderer.
-- Hast du mehrere Ordner, kannst du vor dem Installieren bei **Installieren in** einen auswählen.
+- Hast du mehrere Ordner, kannst du im Fenster zum Installieren bei **Installieren in** einen auswählen.
 - **Ändern** wählt statt eines Ordners einen anderen, **Entfernen** nimmt ihn aus der Liste. Beides verschiebt und löscht keine Dateien: Dort installierte Spiele bleiben in ihrem Ordner und funktionieren weiter.
 
-Auch **Ordner verwalten** auf der Seite eines Spiels führt dorthin.
+Auch **Ordner verwalten** in diesem Fenster führt dorthin.
 
 ## Unterbrochene Downloads
 
@@ -80,6 +82,6 @@ Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der
 
 **Der Server wird nicht gefunden.** Gib die Adresse genau wie im Browser ein, mit dem Port. Mit **Anderer Server** auf der Anmeldeseite änderst du sie.
 
-**Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. Mach Platz frei oder [trag einen Ordner](#installationsordner) auf einem anderen Laufwerk ein und wähle ihn bei **Installieren in**. Mit **Als Standard** landen auch die nächsten Spiele dort.
+**Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. Mach Platz frei und klicke auf **Fortsetzen**. Oder klicke auf **Verwerfen**, [trag einen Ordner](#installationsordner) auf einem anderen Laufwerk ein, klicke wieder auf **Installieren** und wähle ihn bei **Installieren in**. Mit **Als Standard** landen auch die nächsten Spiele dort.
 
 **Ein Spiel startet nicht.** Wähle mit dem Zahnrad (**Startdatei ändern**) eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.

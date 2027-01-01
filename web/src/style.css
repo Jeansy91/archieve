@@ -788,12 +788,11 @@ form.toolbar {
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
-.install .field {
+.install > .field {
   max-width: 20rem;
 }
 /* Paths can be long. */
-.install .field.program,
-.install .field.target {
+.install > .field.program {
   width: fit-content;
   min-width: min(20rem, 100%);
   max-width: 100%;
@@ -891,16 +890,6 @@ form.toolbar {
 }
 .menu button:focus-visible {
   outline-offset: -3px;
-}
-.install .where {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-.install .where a {
-  font-size: 0.9rem;
-  font-weight: 600;
 }
 .done {
   width: calc(100% - 0.5rem);
@@ -1600,6 +1589,60 @@ input[type="range"]::-moz-range-thumb {
   .player .controls > :first-child {
     display: none;
   }
+}
+
+/* A window over the page (ModalDialog.vue). The dialog covers all of it, so that lists can leave the panel. */
+.modal {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text);
+  background: none;
+  border: 0;
+  overscroll-behavior: contain;
+}
+.modal[open] {
+  display: flex;
+}
+.modal::backdrop {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+.modal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  width: min(32rem, 100%);
+  height: max-content;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+.modal-panel header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.modal-panel h2 {
+  min-width: 0;
+  padding-top: 0.6rem;
+}
+.modal-panel header button {
+  margin-right: -0.5rem;
+}
+.modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+}
+.modal .field p {
+  font-weight: 500;
 }
 
 .viewer {

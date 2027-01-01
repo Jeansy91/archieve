@@ -25,7 +25,7 @@ public class LibraryTests
     }
 
     private static async Task<List<GameInfo>> GamesAsync(HttpClient client) =>
-        (await client.GetFromJsonAsync<List<GameInfo>>("/api/games", Ct))!;
+        (await client.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games;
 
     [Fact]
     public async Task Scan_turns_each_subfolder_into_a_game_for_everyone()
@@ -109,6 +109,6 @@ public class LibraryTests
     public async Task Strangers_do_not_see_the_games()
     {
         await using var server = new TestServer();
-        Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync("/api/games", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync("/api/library", Ct)).StatusCode);
     }
 }

@@ -28,6 +28,15 @@ export interface Game {
   /** In bytes. */
   size: number;
   addedAt: string;
+  /** Address of the cover, if there is one. */
+  cover: string | null;
+}
+
+export interface Library {
+  games: Game[];
+  /** More covers are on their way. */
+  coversLoading: boolean;
+  coverProblem: string | null;
 }
 
 export interface ScanResult {
@@ -78,7 +87,7 @@ export const api = {
   logout: () => request<void>("POST", "/logout"),
   changePassword: (current: string, next: string) =>
     request<void>("PUT", "/account/password", { current, new: next }),
-  games: () => request<Game[]>("GET", "/games"),
+  library: () => request<Library>("GET", "/library"),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),

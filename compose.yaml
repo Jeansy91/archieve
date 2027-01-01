@@ -12,6 +12,8 @@ services:
       # Only needed behind a reverse proxy: its address or network, comma-separated.
       # ARCHIEVE_TRUSTED_PROXIES: 172.16.0.0/12
       TZ: Europe/Berlin
+      # Free key for automatic covers, see README.
+      ARCHIEVE_STEAMGRIDDB_KEY: ${ARCHIEVE_STEAMGRIDDB_KEY:-}
     restart: unless-stopped
 
 volumes:

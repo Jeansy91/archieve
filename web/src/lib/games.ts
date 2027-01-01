@@ -1,7 +1,6 @@
 import type { Game } from "./api";
 
 const collator = new Intl.Collator("de", { numeric: true, sensitivity: "base" });
-const sizeFormat = new Intl.NumberFormat("de-DE", { maximumSignificantDigits: 3 });
 
 /** Lower case without accents, so that "ä" is found by "a" and listed under A. */
 const plain = (text: string) =>
@@ -37,14 +36,14 @@ export function groupGames(games: Game[], query: string): LetterGroup[] {
     .sort((a, b) => (a.letter < b.letter ? -1 : 1));
 }
 
-export function formatSize(bytes: number) {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let unit = 0;
-  while (bytes >= 1000 && unit < units.length - 1) {
-    bytes /= 1000;
-    unit++;
-  }
-  return `${sizeFormat.format(bytes)} ${units[unit]}`;
+export type Tile = { letter: string } | { game: Game };
+
+/** Rows of equal length: each letter takes a tile of its own in front of its games. */
+export function tileRows(groups: LetterGroup[], columns: number): Tile[][] {
+  const tiles: Tile[] = groups.flatMap(({ letter, games }) => [{ letter }, ...games.map((game) => ({ game }))]);
+  const rows: Tile[][] = [];
+  for (let i = 0; i < tiles.length; i += columns) rows.push(tiles.slice(i, i + columns));
+  return rows;
 }
 
 export const countGames = (n: number) => (n === 1 ? "1 Spiel" : `${n} Spiele`);

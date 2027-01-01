@@ -52,4 +52,10 @@ public class Game
     /// just be a drive that was not connected.
     /// </summary>
     public bool IsMissing { get; set; }
+
+    /// <summary>Where the stored cover came from, or null if there is none. Changes with the picture.</summary>
+    public string? CoverSource { get; set; }
+
+    /// <summary>When the cover was looked up online, so that a miss is not repeated at every start.</summary>
+    public DateTime? CoverCheckedAt { get; set; }
 }

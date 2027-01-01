@@ -2,7 +2,7 @@
 
 Selbstgehostete Spielebibliothek für dich, Familie und Freunde. Der Name verbindet *Archive* und *Achieve*.
 
-**Stand:** Etappe 2 von 7. Es gibt Konten, Einladungen und eine Bibliothek, die deinen Spieleordner einliest. Cover und Spielseiten kommen als Nächstes.
+**Stand:** Etappe 2 von 7. Es gibt Konten, Einladungen und eine Bibliothek, die deinen Spieleordner einliest. Spielseiten kommen als Nächstes.
 
 ## Starten
 
@@ -28,6 +28,24 @@ ARCHIEVE_GAMES_PATH=/mnt/user/spiele
 
 Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Ordner beim nächsten Einlesen, verschwindet das Spiel aus der Bibliothek. Ist er wieder da, taucht es wieder auf.
 
+### Cover
+
+Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:
+
+1. ein Bild namens `cover` oder `folder` (`.jpg`, `.png` oder `.webp`, bis 10 MB) im Unterordner des Spiels
+2. SteamGridDB, wenn du einen Schlüssel einträgst
+3. den Katalog von GOG
+4. den Steam-Shop
+5. sonst eine Zeichnung
+
+SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüssel ist kostenlos: Melde dich auf [steamgriddb.com](https://www.steamgriddb.com) an, erstelle ihn in den Einstellungen unter **API** und schreibe ihn in die Datei `.env`:
+
+```
+ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
+```
+
+Passt ein Cover nicht, lege ein eigenes Bild in den Unterordner und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten.
+
 ## Nutzer einladen
 
 Unter **Nutzer** erstellst du Einladungslinks für andere.
@@ -39,6 +57,7 @@ Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
 | Variable | Bedeutung | Standard |
 | --- | --- | --- |
 | `ARCHIEVE_TRUSTED_PROXIES` | Adressen oder Netze deines Reverse Proxys, mit Komma getrennt | leer |
+| `ARCHIEVE_STEAMGRIDDB_KEY` | Schlüssel für Cover von SteamGridDB | leer |
 | `ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE` | Erlaubte Anmeldeversuche pro Adresse und Minute | 10 |
 
 **Zugriff von außen:** Nutze einen Reverse Proxy mit HTTPS oder ein VPN. Trage den Proxy in `ARCHIEVE_TRUSTED_PROXIES` ein. Sonst sieht Archieve alle Nutzer unter derselben Adresse, und sie teilen sich die Anmeldeversuche.

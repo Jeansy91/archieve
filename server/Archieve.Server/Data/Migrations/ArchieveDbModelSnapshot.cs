@@ -26,6 +26,12 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("CoverCheckedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CoverSource")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Folder")
                         .IsRequired()
                         .HasColumnType("TEXT");

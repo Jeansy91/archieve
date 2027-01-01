@@ -5,10 +5,15 @@ namespace Archieve.Server.Library;
 
 public record GamesFolder(string Path);
 
+/// <param name="Cover">A picture the admin put into the game's folder.</param>
+public record FoundGame(long Size, FileInfo? Cover);
+
 public record ScanResult(int Added, int Missing, int Total);
 
 /// <summary>Brings the database in line with the games folder.</summary>
-public class LibraryScanner(GamesFolder folder, IServiceScopeFactory scopes, TimeProvider time)
+public class LibraryScanner(
+    GamesFolder folder, CoverStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
+    ILogger<LibraryScanner> logger)
 {
     // Folders that a NAS or an operating system puts next to the games.
     private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -16,10 +21,21 @@ public class LibraryScanner(GamesFolder folder, IServiceScopeFactory scopes, Tim
         "@eaDir", "#recycle", "#snapshot", "$RECYCLE.BIN", "System Volume Information", "lost+found",
     };
 
+    private static readonly HashSet<string> CoverNames = new(
+        from name in (string[])["cover", "folder"]
+        from extension in (string[])[".jpg", ".jpeg", ".png", ".webp"]
+        select name + extension, StringComparer.OrdinalIgnoreCase);
+
     // Links inside a game are not followed: they could lead in circles.
     private static readonly EnumerationOptions AllFiles = new()
     {
         RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    private static readonly EnumerationOptions OwnFiles = new()
+    {
         IgnoreInaccessible = true,
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
@@ -36,7 +52,9 @@ public class LibraryScanner(GamesFolder folder, IServiceScopeFactory scopes, Tim
         try
         {
             // Measuring many large folders takes a while, so it happens before the database is touched.
-            return await SaveAsync(await Task.Run(ReadFolder));
+            var result = await SaveAsync(await Task.Run(ReadFolder));
+            fetcher.Start();
+            return result;
         }
         finally
         {
@@ -44,12 +62,14 @@ public class LibraryScanner(GamesFolder folder, IServiceScopeFactory scopes, Tim
         }
     }
 
-    private Dictionary<string, long> ReadFolder() =>
+    private Dictionary<string, FoundGame> ReadFolder() =>
         new DirectoryInfo(folder.Path).EnumerateDirectories()
             .Where(d => !d.Name.StartsWith('.') && !SystemFolders.Contains(d.Name))
-            .ToDictionary(d => d.Name, d => d.EnumerateFiles("*", AllFiles).Sum(f => f.Length));
+            .ToDictionary(d => d.Name, d => new FoundGame(
+                d.EnumerateFiles("*", AllFiles).Sum(f => f.Length),
+                d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
 
-    private async Task<ScanResult> SaveAsync(Dictionary<string, long> found)
+    private async Task<ScanResult> SaveAsync(Dictionary<string, FoundGame> found)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
@@ -57,18 +77,19 @@ public class LibraryScanner(GamesFolder folder, IServiceScopeFactory scopes, Tim
         var now = time.GetUtcNow().UtcDateTime;
         int added = 0, missing = 0;
 
-        foreach (var (name, size) in found)
+        foreach (var (name, entry) in found)
         {
             if (!known.TryGetValue(name, out var game))
             {
-                db.Games.Add(new Game { Title = TitleFor(name), Folder = name, Size = size, AddedAt = now });
+                game = new Game { Title = TitleFor(name), Folder = name, AddedAt = now };
+                db.Games.Add(game);
                 added++;
-                continue;
             }
             if (game.IsMissing)
                 added++;
             game.IsMissing = false;
-            game.Size = size;
+            game.Size = entry.Size;
+            await UpdateCoverAsync(game, entry.Cover);
         }
 
         foreach (var game in known.Values.Where(g => !g.IsMissing && !found.ContainsKey(g.Folder)))
@@ -79,6 +100,34 @@ public class LibraryScanner(GamesFolder folder, IServiceScopeFactory scopes, Tim
 
         await db.SaveChangesAsync();
         return new ScanResult(added, missing, found.Count);
+    }
+
+    private async Task UpdateCoverAsync(Game game, FileInfo? file)
+    {
+        const string own = "folder:";
+        if (file is { Length: <= CoverStore.MaxBytes })
+        {
+            var source = $"{own}{file.Name}:{file.Length}:{file.LastWriteTimeUtc.Ticks}";
+            if (game.CoverSource == source)
+                return;
+            try
+            {
+                if (await covers.SaveAsync(game.Id, await File.ReadAllBytesAsync(file.FullName)))
+                {
+                    game.CoverSource = source;
+                    return;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "The cover of {Game} could not be copied.", game.Title);
+            }
+        }
+        if (game.CoverSource?.StartsWith(own, StringComparison.Ordinal) == true)
+            game.CoverSource = null;
+        // Scanning by hand is also the way to look again for covers that were not found before.
+        if (game.CoverSource is null)
+            game.CoverCheckedAt = null;
     }
 
     private static string TitleFor(string folder)

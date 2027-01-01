@@ -39,6 +39,13 @@ services.AddDbContext<ArchieveDb>(o => o.UseSqlite(connection));
 services.AddSingleton(TimeProvider.System);
 services.AddSingleton(new GamesFolder(Path.GetFullPath(builder.Configuration["ARCHIEVE_GAMES"] ?? "games")));
 services.AddSingleton<LibraryScanner>();
+services.AddSingleton(new CoverStore(Path.Combine(dataDir, "covers")));
+services.AddSingleton<CoverFetcher>();
+services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
+// The order counts: the first source that has a cover wins.
+AddCoverSource<SteamGridDb>();
+AddCoverSource<GogCatalog>();
+AddCoverSource<SteamStore>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
@@ -112,5 +119,15 @@ app.MapFallbackToFile("index.html");
 
 await app.RunAsync();
 return 0;
+
+void AddCoverSource<T>() where T : class, ICoverSource
+{
+    services.AddHttpClient<T>(c =>
+    {
+        c.Timeout = TimeSpan.FromSeconds(30);
+        c.MaxResponseContentBufferSize = CoverStore.MaxBytes;
+    }).RemoveAllLoggers();
+    services.AddTransient<ICoverSource>(s => s.GetRequiredService<T>());
+}
 
 public partial class Program;

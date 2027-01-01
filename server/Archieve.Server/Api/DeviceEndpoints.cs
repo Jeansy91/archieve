@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Archieve.Server.Auth;
 using Archieve.Server.Data;
 using Archieve.Server.Library;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
@@ -44,6 +45,8 @@ public static class DeviceEndpoints
     private const int MaxGames = 20_000;
     private const int MaxError = 1000;
     private const int MaxOrders = 200;
+    private const int MaxDevices = 20;
+    private const long MaxBody = 2 * 1024 * 1024;
     private static readonly TimeSpan KeepFinished = TimeSpan.FromDays(7);
     private static readonly TimeSpan SaveContactEvery = TimeSpan.FromMinutes(5);
 
@@ -54,10 +57,10 @@ public static class DeviceEndpoints
             SessionAuth.BearerToken(context.HttpContext.Request) is null
                 ? Problems.Forbidden("Das geht nur mit dem Client auf deinem PC.")
                 : await next(context));
-        device.MapPut("", Register);
+        device.MapPut("", Register).WithMetadata(new RequestSizeLimitAttribute(MaxBody));
         device.MapDelete("", Unregister);
         device.MapGet("/orders", Poll);
-        device.MapPut("/orders/{id:guid}", Report);
+        device.MapPut("/orders/{id:guid}", Report).WithMetadata(new RequestSizeLimitAttribute(MaxBody));
 
         // For the browser.
         var user = api.MapGroup("").RequireAuthorization();
@@ -87,15 +90,24 @@ public static class DeviceEndpoints
 
         var session = SessionAuth.SessionId(principal);
         var now = time.GetUtcNow().UtcDateTime;
+        // Only games that exist are kept. A client reports again and again, so one that appears later is not lost.
+        var known = (await db.Games.AsNoTracking().Select(g => g.Id).ToListAsync()).ToHashSet();
         // The transaction takes SQLite's write lock, so two registrations at once do not add two devices.
         await using var transaction = await db.Database.BeginTransactionAsync();
         var device = await db.Devices.SingleOrDefaultAsync(d => d.SessionId == session);
         if (device is null)
+        {
+            if (await OwnDevices(db, principal, time).CountAsync() >= MaxDevices)
+                return Problems.Conflict(
+                    $"Du hast schon {MaxDevices} PCs verbunden. Entferne zuerst einen, den du nicht mehr brauchst.");
             db.Devices.Add(device = new Device { SessionId = session, Name = name, System = system, LastSeenAt = now });
+            // PCs that went with their session leave something behind in the hub.
+            hub.Prune();
+        }
         device.Name = name;
         device.System = system;
         device.Folders = folders;
-        device.Games = [.. games.Distinct()];
+        device.Games = [.. games.Distinct().Where(known.Contains)];
         if (now - device.LastSeenAt >= SaveContactEvery)
             device.LastSeenAt = now;
         await db.SaveChangesAsync();
@@ -111,7 +123,7 @@ public static class DeviceEndpoints
         if (id is { } device)
         {
             await db.Devices.Where(d => d.Id == device).ExecuteDeleteAsync();
-            hub.Change(device);
+            hub.Remove(device);
         }
         return Results.NoContent();
     }
@@ -179,7 +191,7 @@ public static class DeviceEndpoints
             if (body.State == InstallOrder.Done && !device.Games.Contains(order.GameId))
                 device.Games = [.. device.Games, order.GameId];
             await db.SaveChangesAsync();
-            hub.Report(id, body.Done, body.Total);
+            hub.Report(device.Id, id, body.Done, body.Total);
         }
         await transaction.CommitAsync();
         await ContactAsync(db, hub, time, device.Id, device.LastSeenAt);
@@ -211,14 +223,14 @@ public static class DeviceEndpoints
             return UnknownDevice();
         // The device and its orders go with the session.
         await db.Sessions.Where(s => s.Id == session).ExecuteDeleteAsync();
-        hub.Change(id);
+        hub.Remove(id);
         return Results.NoContent();
     }
 
     private static async Task<List<Install>> ListInstalls(
         ClaimsPrincipal principal, ArchieveDb db, DeviceHub hub, TimeProvider time, CancellationToken ct)
     {
-        await RemoveOldAsync(db, time);
+        await RemoveOldAsync(db, hub, time);
         var orders = await OwnOrders(db, principal, time).AsNoTracking().Include(o => o.Device).Include(o => o.Game)
             .OrderByDescending(o => o.CreatedAt).ThenByDescending(o => o.Id).ToListAsync(ct);
         return [.. orders.Select(o => InstallOf(o, o.Game, hub))];
@@ -230,7 +242,7 @@ public static class DeviceEndpoints
     {
         if (body is null)
             return Problems.Invalid("Gib an, welches Spiel auf welchen PC soll.");
-        await RemoveOldAsync(db, time);
+        await RemoveOldAsync(db, hub, time);
         var system = await OwnDevices(db, principal, time).Where(d => d.Id == body.DeviceId)
             .Select(d => d.System).SingleOrDefaultAsync();
         if (system is null)
@@ -289,7 +301,7 @@ public static class DeviceEndpoints
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
         if (old is not null)
-            hub.Forget(old.Id);
+            hub.Forget(device.Id, old.Id);
         hub.Change(device.Id);
         return Results.Ok(InstallOf(order, game, hub));
     }
@@ -308,7 +320,7 @@ public static class DeviceEndpoints
         order.Error = null;
         order.FinishedAt = null;
         await db.SaveChangesAsync();
-        hub.Forget(id);
+        hub.Forget(order.DeviceId, id);
         await transaction.CommitAsync();
         hub.Change(order.DeviceId);
         return Results.Ok(InstallOf(order, order.Game, hub));
@@ -322,7 +334,7 @@ public static class DeviceEndpoints
         if (device is null)
             return UnknownOrder();
         await db.InstallOrders.Where(o => o.Id == id).ExecuteDeleteAsync();
-        hub.Forget(id);
+        hub.Forget(device.Value, id);
         hub.Change(device.Value);
         return Results.NoContent();
     }
@@ -351,16 +363,20 @@ public static class DeviceEndpoints
             await db.Devices.Where(d => d.Id == device).ExecuteUpdateAsync(s => s.SetProperty(d => d.LastSeenAt, now));
     }
 
-    private static Task<int> RemoveOldAsync(ArchieveDb db, TimeProvider time)
+    private static async Task RemoveOldAsync(ArchieveDb db, DeviceHub hub, TimeProvider time)
     {
         var before = time.GetUtcNow().UtcDateTime - KeepFinished;
-        return db.InstallOrders.Where(o => o.FinishedAt < before).ExecuteDeleteAsync();
+        var old = db.InstallOrders.Where(o => o.FinishedAt < before);
+        var gone = await old.Select(o => new { o.DeviceId, o.Id }).ToListAsync();
+        await old.ExecuteDeleteAsync();
+        foreach (var order in gone)
+            hub.Forget(order.DeviceId, order.Id);
     }
 
     private static Install InstallOf(InstallOrder order, Game game, DeviceHub hub)
     {
         var device = order.Device;
-        var (done, total) = hub.ProgressOf(order.Id);
+        var (done, total) = hub.ProgressOf(order.DeviceId, order.Id);
         return new Install(
             order.Id,
             new InstallDevice(device.Id, device.Name, hub.IsOnline(hub.LastSeen(device.Id, device.LastSeenAt))),

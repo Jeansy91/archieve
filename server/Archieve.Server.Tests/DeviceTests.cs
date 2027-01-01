@@ -133,6 +133,108 @@ public class DeviceTests
     }
 
     [Fact]
+    public async Task A_user_can_only_connect_20_pcs()
+    {
+        await using var server = new TestServer();
+        var library = await LibraryAsync(server);
+        await server.CreateMemberAsync(library.Admin, "Mia");
+        var (first, firstId) = await PcAsync(server);
+        for (var i = 1; i < 20; i++)
+            await PcAsync(server);
+        var further = await SignInPcAsync(server, "Jens");
+
+        await AssertProblemAsync(
+            await further.PutAsJsonAsync("/api/device", Registration(), Ct),
+            HttpStatusCode.Conflict, "Du hast schon 20 PCs verbunden.");
+        Assert.Equal(20, Count(server).Devices);
+        Assert.Equal(firstId, await RegisterAsync(first, Registration("neuer Name")));
+        await PcAsync(server, "Mia");
+
+        Assert.True((await library.Admin.DeleteAsync($"/api/devices/{firstId}", Ct)).IsSuccessStatusCode);
+        await RegisterAsync(further, Registration());
+    }
+
+    [Fact]
+    public async Task Only_games_of_the_library_are_kept_for_a_pc()
+    {
+        await using var server = new TestServer();
+        var library = await LibraryAsync(server);
+
+        await PcAsync(server, registration: Registration(games: [Guid.NewGuid(), library.Tux, Guid.NewGuid()]));
+
+        Assert.Equal([library.Tux], Assert.Single(await DevicesAsync(library.Admin)).Games);
+    }
+
+    [Fact]
+    public async Task A_new_poll_ends_the_one_before()
+    {
+        await using var server = new TestServer();
+        var library = await LibraryAsync(server);
+        var (pc, id) = await PcAsync(server);
+        Hub(server).WaitTime = TimeSpan.FromMinutes(5);
+        var seen = (await PollAsync(pc)).Revision;
+        var first = PollAsync(pc, seen);
+        await Task.Delay(300, Ct);
+        Assert.False(first.IsCompleted);
+
+        var second = PollAsync(pc, seen);
+
+        Assert.Equal(seen, (await first.WaitAsync(TimeSpan.FromSeconds(10), Ct)).Revision);
+        await Task.Delay(300, Ct);
+        Assert.False(second.IsCompleted);
+        var order = await InstallAsync(library.Admin, library.Portal, id);
+        var news = await second.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.Equal(order.Id, Assert.Single(news.Orders).Id);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_removed_pc_is_forgotten(bool byItself)
+    {
+        await using var server = new TestServer();
+        var library = await LibraryAsync(server);
+        var (pc, id) = await PcAsync(server);
+        var order = await InstallAsync(library.Admin, library.Portal, id);
+        Assert.True((await ReportAsync(pc, order.Id, "loading", 3, 10)).IsSuccessStatusCode);
+        Hub(server).WaitTime = TimeSpan.FromMinutes(5);
+        var seen = (await PollAsync(pc)).Revision;
+        var waiting = pc.GetAsync($"/api/device/orders?seen={seen}", Ct);
+        await Task.Delay(300, Ct);
+        Assert.False(waiting.IsCompleted);
+
+        var response = byItself
+            ? await pc.DeleteAsync("/api/device", Ct)
+            : await library.Admin.DeleteAsync($"/api/devices/{id}", Ct);
+
+        Assert.True(response.IsSuccessStatusCode);
+        await AssertProblemAsync(await waiting.WaitAsync(TimeSpan.FromSeconds(10), Ct), HttpStatusCode.NotFound);
+        Assert.Equal(DateTime.MinValue, Hub(server).LastSeen(id, DateTime.MinValue));
+        Assert.Equal((0L, 0L), Hub(server).ProgressOf(id, order.Id));
+    }
+
+    [Fact]
+    public async Task A_new_pc_clears_away_those_that_were_silent_for_a_day()
+    {
+        await using var server = new TestServer();
+        await LibraryAsync(server);
+        var (pc, id) = await PcAsync(server);
+        Hub(server).WaitTime = TimeSpan.FromMinutes(5);
+        var seen = (await PollAsync(pc)).Revision;
+
+        server.Clock.Advance(TimeSpan.FromHours(23));
+        await PcAsync(server);
+        Assert.NotEqual(DateTime.MinValue, Hub(server).LastSeen(id, DateTime.MinValue));
+        server.Clock.Advance(TimeSpan.FromHours(2));
+        await PcAsync(server);
+        Assert.Equal(DateTime.MinValue, Hub(server).LastSeen(id, DateTime.MinValue));
+
+        // What it has seen is not taken for current, so it is answered at once.
+        var news = await PollAsync(pc, seen).WaitAsync(TimeSpan.FromSeconds(10), Ct);
+        Assert.NotEqual(seen, news.Revision);
+    }
+
+    [Fact]
     public async Task The_device_endpoints_refuse_the_cookie_of_a_browser()
     {
         await using var server = new TestServer();
@@ -276,12 +378,13 @@ public class DeviceTests
         var library = await LibraryAsync(server);
         var (pc, id) = await PcAsync(server);
         var order = await InstallAsync(library.Admin, library.Portal, id);
-        Assert.True((await ReportAsync(pc, order.Id, "failed")).IsSuccessStatusCode);
+        Assert.True((await ReportAsync(pc, order.Id, "failed", 1, 2)).IsSuccessStatusCode);
 
         server.Clock.Advance(TimeSpan.FromDays(6));
         Assert.Single(await InstallsAsync(library.Admin));
         server.Clock.Advance(TimeSpan.FromDays(2));
         Assert.Empty(await InstallsAsync(library.Admin));
+        Assert.Equal((0L, 0L), Hub(server).ProgressOf(id, order.Id));
     }
 
     [Fact]

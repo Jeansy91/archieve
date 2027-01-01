@@ -23,6 +23,8 @@ Beim ersten Mal klickst du in dem Fenster auf **Ordner wählen** und suchst eine
 
 Spiele werden nacheinander installiert.
 
+Du kannst das auch [im Browser oder am Handy](install-from-web.md) starten.
+
 **Platz:** 7z- und ZIP-Archive werden schon beim Laden entpackt, du brauchst also nur den Platz für das fertige Spiel. Der Client prüft vorher, ob er da ist.
 
 **Arbeitsspeicher:** Große 7z-Archive können zum Entpacken bis zu 4 GB freien Arbeitsspeicher brauchen.

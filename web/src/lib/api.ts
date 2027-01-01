@@ -377,6 +377,41 @@ export interface ClientInstaller {
   size: number;
 }
 
+export interface DeviceFolder {
+  path: string;
+  /** In bytes, null if the PC could not tell. */
+  free: number | null;
+  isDefault: boolean;
+}
+
+/** A PC of the user that accepts installations from the web. */
+export interface Device {
+  id: string;
+  name: string;
+  system: System;
+  isOnline: boolean;
+  lastSeenAt: string;
+  folders: DeviceFolder[];
+  /** Ids of the games installed there. */
+  games: string[];
+}
+
+export type InstallState = "waiting" | "loading" | "unpacking" | "failed" | "done";
+
+/** An order to install a game on one of the user's PCs. */
+export interface Install {
+  id: string;
+  device: Pick<Device, "id" | "name" | "isOnline">;
+  game: Pick<Game, "id" | "title" | "cover" | "picture">;
+  folder: string | null;
+  state: InstallState;
+  /** Bytes, while loading or unpacking. */
+  done: number;
+  total: number;
+  error: string | null;
+  createdAt: string;
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -468,7 +503,23 @@ async function searchWishes(query: string): Promise<WishSearch> {
   return { ...found, hits: found.hits.map((h) => ({ ...h, picture: pictureOrNull(h.picture) })) };
 }
 
+const withGamePictures = (install: Install): Install => ({
+  ...install,
+  game: { ...install.game, cover: pictureOrNull(install.game.cover), picture: pictureOrNull(install.game.picture) },
+});
+
 export const api = {
+  devices: () => request<Device[]>("GET", "/devices"),
+  /** Signs that PC out. */
+  removeDevice: (id: string) => request<void>("DELETE", `/devices/${id}`),
+  installs: async () => (await request<Install[]>("GET", "/installs")).map(withGamePictures),
+  /** A folder of null means the default of that PC. */
+  addInstall: (gameId: string, deviceId: string, folder: string | null) =>
+    request<Install>("POST", "/installs", { gameId, deviceId, folder }),
+  /** Only a failed one. */
+  retryInstall: (id: string) => request<Install>("POST", `/installs/${id}/retry`),
+  /** Cancels an active one or clears a finished one. */
+  removeInstall: (id: string) => request<void>("DELETE", `/installs/${id}`),
   searchWishes,
   wishes: async () => (await request<Wish[]>("GET", "/wishes")).map(withCover),
   /** A new wish, or the user joins the one for the same game. */

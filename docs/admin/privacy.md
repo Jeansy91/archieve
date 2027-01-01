@@ -24,6 +24,7 @@ Pictures and texts are downloaded once and then come from your server. The fonts
 - **Invitations** are valid for 7 days and for one account.
 - **Wishes** with the names of those who share them. Only admins see the names.
 - **The key for the AI** in plain text in `/data/ai.json`, readable only on the server. The app never shows it again.
+- **PCs** on which their user has allowed [installing from the web](../user/install-from-web.md): name, install folders with free space, installed games and when the PC was last there. In the app, only the user sees them. They are deleted when the user switches it off or the PC is signed out.
 - **The client** keeps its session in your Windows user folder, not encrypted.
 
 Archieve does not record who plays what.

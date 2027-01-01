@@ -24,6 +24,7 @@ Bilder und Texte werden einmal geladen und kommen danach von deinem Server. Die 
 - **Einladungen** gelten 7 Tage und für ein Konto.
 - **Wünsche** mit den Namen derer, die sie teilen. Die Namen sehen nur Admins.
 - **Der Schlüssel der KI** im Klartext in `/data/ai.json`, lesbar nur auf dem Server. Die Oberfläche zeigt ihn nie wieder an.
+- **PCs**, auf denen ihr Nutzer das [Installieren aus dem Web](../user/install-from-web.md) erlaubt hat: Name, Installationsordner mit freiem Platz, installierte Spiele und wann der PC zuletzt da war. In der Oberfläche sieht sie nur dieser Nutzer. Sie werden gelöscht, wenn er das ausschaltet oder der PC abgemeldet wird.
 - **Der Client** legt seine Anmeldung unverschlüsselt in deinem Windows-Benutzerordner ab.
 
 Archieve hält nicht fest, wer was spielt.

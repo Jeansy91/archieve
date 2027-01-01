@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
 use crate::{
+    awake::Awake,
     connection::{Connection, NOT_SAVED, file_name, write_json},
     drives, programs,
     unpack::{STOPPED, inside},
@@ -34,7 +35,7 @@ const READY: &str = "ready";
 const INTERRUPTED: &str = "Die Installation wurde unterbrochen.";
 const UPDATE_INTERRUPTED: &str = "Das Update wurde unterbrochen.";
 const NOT_LISTED: &str = "Diesen Ordner gibt es in deinen Einstellungen nicht mehr.";
-const SYSTEM: &str = if cfg!(windows) {
+pub(crate) const SYSTEM: &str = if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {
     "mac"
@@ -151,6 +152,14 @@ struct Job {
     done: Arc<AtomicU64>,
     total: u64,
     stop: watch::Sender<bool>,
+}
+
+/// How an installation or update is doing.
+pub struct Progress {
+    pub status: Status,
+    pub done: u64,
+    pub total: u64,
+    pub error: Option<String>,
 }
 
 /// What the window shows of a game.
@@ -359,6 +368,27 @@ impl Games {
         self.current().folder
     }
 
+    /// None if nothing is being installed or updated for the game.
+    pub fn progress(&self, id: &str) -> Option<Progress> {
+        let jobs = self.jobs.lock().unwrap();
+        jobs.get(id).map(|job| Progress {
+            status: job.status,
+            done: job.done.load(Ordering::Relaxed),
+            total: job.total,
+            error: job.error.clone(),
+        })
+    }
+
+    pub fn installed(&self) -> Vec<String> {
+        self.current().games.into_iter().map(|g| g.id).collect()
+    }
+
+    /// All games folders, and the default one.
+    pub fn folders(&self) -> (Vec<PathBuf>, Option<PathBuf>) {
+        let saved = self.current();
+        (saved.folders, saved.folder)
+    }
+
     /// Adds a games folder, or puts it in the place of `replacing`. Games that are already
     /// installed stay where they are.
     pub fn choose_folder(&self, folder: PathBuf, replacing: Option<&Path>) -> Result<(), String> {
@@ -510,7 +540,10 @@ impl Games {
                 turn = self.turn.lock() => Some(turn),
             };
             match turn {
-                Some(_turn) => self.work(connection, id, &mut stop).await,
+                Some(_turn) => {
+                    let _awake = Awake::new();
+                    self.work(connection, id, &mut stop).await
+                }
                 None => Err(STOPPED.into()),
             }
         };
@@ -1034,7 +1067,7 @@ impl Job {
 }
 
 /// Ids come from the server or from the settings, and become names of files and folders.
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
 
@@ -1299,13 +1332,13 @@ async fn blocking<T: Send + 'static>(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::{connection::tests::serve, remote::CHANGED, unpack::tests::zip};
     use std::sync::atomic::AtomicU32;
     use url::form_urlencoded;
 
-    pub(super) const ID: &str = "a1";
+    pub(crate) const ID: &str = "a1";
     const SEVEN_ZIP: &[u8] = include_bytes!("../tests/two-files.7z");
 
     /// Name, whether it is an archive, and its files.
@@ -1313,7 +1346,7 @@ mod tests {
 
     /// What the server has, and what was asked of it.
     #[derive(Default)]
-    pub(super) struct Remote {
+    pub(crate) struct Remote {
         pub(super) packages: Vec<Served>,
         start_file: Option<String>,
         /// The "startEntries" of the game's page. Without, it is an older server.
@@ -1374,7 +1407,7 @@ mod tests {
         )
     }
 
-    fn respond(remote: &Mutex<Remote>, request: &str) -> Vec<u8> {
+    pub(crate) fn respond(remote: &Mutex<Remote>, request: &str) -> Vec<u8> {
         // A cancelled client may close a connection without asking anything.
         let Some(address) = request.split(' ').nth(1) else {
             return Vec::new();
@@ -1543,16 +1576,16 @@ mod tests {
         Arc::new(games)
     }
 
-    pub(super) struct Setup {
-        root: PathBuf,
-        pub(super) folder: PathBuf,
-        pub(super) remote: Arc<Mutex<Remote>>,
-        pub(super) connection: Connection,
-        pub(super) games: Arc<Games>,
+    pub(crate) struct Setup {
+        pub(crate) root: PathBuf,
+        pub(crate) folder: PathBuf,
+        pub(crate) remote: Arc<Mutex<Remote>>,
+        pub(crate) connection: Connection,
+        pub(crate) games: Arc<Games>,
     }
 
     impl Setup {
-        pub(super) async fn new() -> Self {
+        pub(crate) async fn new() -> Self {
             static COUNT: AtomicU32 = AtomicU32::new(0);
             let count = COUNT.fetch_add(1, Ordering::Relaxed);
             let root =
@@ -1576,7 +1609,7 @@ mod tests {
             }
         }
 
-        pub(super) fn package(&self, name: &str, is_archive: bool, files: &[(&str, &[u8])]) {
+        pub(crate) fn package(&self, name: &str, is_archive: bool, files: &[(&str, &[u8])]) {
             let files = files
                 .iter()
                 .map(|(path, bytes)| (path.to_string(), bytes.to_vec()))
@@ -1590,7 +1623,7 @@ mod tests {
             self.games.install(&self.connection, id).await;
         }
 
-        pub(super) fn shown(&self, id: &str) -> Option<Shown> {
+        pub(crate) fn shown(&self, id: &str) -> Option<Shown> {
             self.games.overview().games.into_iter().find(|g| g.id == id)
         }
 
@@ -1617,11 +1650,17 @@ mod tests {
             std::mem::take(&mut self.remote.lock().unwrap().asked)
         }
 
-        pub(super) fn workshop(&self) -> PathBuf {
+        pub(crate) fn workshop(&self) -> PathBuf {
             self.folder.join(WORKSHOP).join(ID)
         }
 
-        pub(super) fn restart(&mut self) {
+        /// Gives up on a server that does not send files after milliseconds.
+        pub(crate) fn hurry(&mut self) {
+            let games = Arc::get_mut(&mut self.games).expect("not shared yet");
+            games.pause = Duration::from_millis(1);
+        }
+
+        pub(crate) fn restart(&mut self) {
             self.games = load(&self.root);
         }
     }

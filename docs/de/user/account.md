@@ -8,7 +8,7 @@ Wähle Deutsch oder Englisch. Das gilt nur für die Beschreibungen der Spiele, d
 
 ## Passwort ändern
 
-Gib das aktuelle und das neue ein, mit mindestens 10 Zeichen. Alle anderen Geräte werden abgemeldet.
+Gib das aktuelle und das neue ein, mit mindestens 10 Zeichen. Alle anderen Geräte werden abgemeldet, auch [verbundene PCs](install-from-web.md#deine-pcs).
 
 ## Konto löschen
 

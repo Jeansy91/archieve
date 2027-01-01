@@ -122,7 +122,14 @@ nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 1.5rem;
+  gap: 0.25rem 1.1rem;
+}
+/* The account is named by the user: a long name must not push the row apart. */
+nav a[href="/konto"] {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 nav a {
   padding: 0.5rem 0;
@@ -141,8 +148,17 @@ nav a.router-link-exact-active {
 .menu-group {
   display: contents;
 }
+/* Just wide enough for all links of an admin. */
+@container (max-width: 72rem) {
+  .topbar {
+    column-gap: 1rem;
+  }
+  nav {
+    column-gap: 0.8rem;
+  }
+}
 /* A narrow page, where the links would wrap: one row, the links in a panel below it. */
-@container (max-width: 60rem) {
+@container (max-width: 62rem) {
   .topbar {
     flex-wrap: nowrap;
     gap: 0.5rem;
@@ -198,6 +214,8 @@ nav a.router-link-exact-active {
   }
   .topbar nav a {
     position: relative;
+    max-width: none;
+    white-space: normal;
   }
   .topbar nav button {
     font-weight: 600;
@@ -945,6 +963,203 @@ form.toolbar {
 .done > div {
   height: 100%;
   background: var(--fold);
+}
+
+/* Browser: installing on one of the own PCs. */
+.remote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.remote h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.remote > .actions {
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.picks {
+  display: grid;
+  gap: 0.5rem;
+  /* The body of the dialog would let them shrink to their text. */
+  justify-self: stretch;
+  padding: 0 0.35rem;
+}
+/* The whole row is the radio button, the native one only stays for the keyboard. */
+.pick {
+  position: relative;
+  z-index: 0;
+  grid-template-columns: minmax(0, 1fr) 1.5rem;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3.6rem;
+  padding: 0.5rem 1.2rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+.pick::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--row, var(--surface));
+  transform: skewX(var(--lean));
+}
+/* The dialog is a surface itself. */
+.modal .pick {
+  --row: var(--bg);
+}
+.pick:hover::before {
+  outline: 2px solid var(--line);
+}
+.pick > input {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+}
+.pick strong,
+.pick small {
+  display: block;
+}
+.pick > svg {
+  width: 1.5rem;
+  fill: currentColor;
+  visibility: hidden;
+}
+.pick:has(:checked) {
+  color: var(--on-fold);
+}
+.pick:has(:checked)::before {
+  background: var(--fold);
+}
+.pick:has(:checked) small {
+  color: inherit;
+}
+.pick:has(:checked) > svg {
+  visibility: visible;
+}
+.pick:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.pick:has(:disabled:not(:checked)) {
+  color: var(--muted);
+  cursor: default;
+}
+.pick:has(:disabled:not(:checked))::before {
+  background: none;
+  border: 1px solid var(--line);
+  outline: none;
+}
+
+/* Installations: one row per PC and game. */
+.remote-page {
+  grid-template-columns: minmax(0, 1fr);
+}
+.remote-page section:not(.card) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.jobs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.job {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.job .cover {
+  flex: none;
+  width: 5.5rem;
+  height: 4rem;
+  margin-inline: 0.3rem;
+}
+.job .name {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.job .name > * {
+  display: block;
+}
+.job > .error {
+  flex-basis: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .job .done > div {
+    transition: width 0.3s linear;
+  }
+}
+.devices > li > div:first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.devices .confirm {
+  display: grid;
+  flex-basis: 100%;
+  gap: 0.6rem;
+}
+.steps a {
+  color: var(--text);
+}
+
+/* Client: the switch for installing from the web. */
+.switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1.1rem;
+  align-items: center;
+}
+.switch p {
+  margin-top: 0.4rem;
+  color: var(--muted);
+}
+.switch button {
+  width: 4rem;
+  min-height: 2.75rem;
+  padding: 0;
+}
+.switch button::before {
+  inset: 0.5rem 0.2rem;
+  background: none;
+  border: 2px solid var(--line);
+}
+.switch button::after {
+  content: "";
+  position: absolute;
+  top: 0.85rem;
+  bottom: 0.85rem;
+  left: 0.65rem;
+  width: 1.1rem;
+  background: var(--line);
+  transform: skewX(var(--lean));
+}
+.switch [aria-checked="true"]::before {
+  background: var(--fold);
+  border-color: var(--fold);
+}
+.switch [aria-checked="true"]::after {
+  left: 2.2rem;
+  background: var(--on-fold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .switch button::after {
+    transition: left 0.15s;
+  }
 }
 
 .markdown {

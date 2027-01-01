@@ -6,4 +6,5 @@ Dieses Handbuch ist für alle mit einem Konto auf einem Archieve-Server. Wie man
 - [Bibliothek](library.md): Spiele finden, darüber lesen, Soundtracks hören.
 - [Wünsche](wishes.md): ein Spiel wünschen, das noch fehlt.
 - [Windows-Client](windows-client.md): Spiele installieren und spielen.
+- [Aus dem Web installieren](install-from-web.md): eine Installation auf deinem PC im Browser oder am Handy starten.
 - [Dein Konto](account.md): Passwort und Sprache.

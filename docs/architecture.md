@@ -23,6 +23,7 @@ One Docker image contains the server, the built web app and the installer of the
 - `Library/GameMedia.cs` and `GameNfo.cs` write into the games folders. Every change goes through them.
 - `Library/WishList.cs` keeps the wishes of users and ticks them off when the game is there.
 - `Library/AiWriter.cs` lets a language model write a description and compares it with the sources before it is saved.
+- `Api/DeviceEndpoints.cs` and `Library/DeviceHub.cs` let users install on their own PCs. A PC belongs to one session and asks for its orders with long polling, so it needs no open port. An order is only a game and one of the folders that the PC has named.
 - `Auth/SessionAuth.cs`: a random session token, as a cookie for the browser and in a header for the client. Only its hash is stored.
 
 Archives are not opened on the server, except for a look into ZIP files to recognize games from GOG. Unpacked games are compressed with zstd while they are sent.
@@ -32,6 +33,8 @@ Archives are not opened on the server, except for a look into ZIP files to recog
 The pages come from `web/`. They reach the server only through the Rust part, which also keeps the session, so the pages never see it.
 
 Archives are unpacked while they are downloaded and never stored. The client has its own LZMA2 decoder (`lzma.rs`), because it has to save its state every few seconds: this is how a download continues in the middle of a large 7z archive. Names of files from the server and from archives cannot lead out of the game's folder.
+
+`orders.rs` carries out the orders from the web, if the user has allowed it. It can only begin an installation and cancel what an order has begun. `shell.rs` keeps the client running next to the clock.
 
 ## Roadmap
 

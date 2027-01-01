@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
+- The large view of gameplay pictures shows all of them as small pictures below, to jump to one
 - Creating the first account needs a [token from the server's log](docs/admin/installation.md#start), so that nobody else can take over a new server
 - The log no longer lists every request and database command, so that messages are easy to find
 - On phones and other narrow screens the top bar stays in one row, with the links under **Menü**

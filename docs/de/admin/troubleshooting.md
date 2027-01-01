@@ -10,6 +10,10 @@ docker compose logs --tail 100 archieve
 
 Prüfe mit `docker compose ps`, ob der Container läuft und `healthy` ist. Nutzt ein anderes Programm den Port 8080, [wähle einen anderen](installation.md#anderer-port).
 
+## Das Token zum Einrichten wird nicht angenommen
+
+Nimm das letzte im Protokoll, denn jeder Neustart ohne Konto erzeugt ein neues: `docker compose logs archieve`. Steht dort keines, gibt es schon ein Konto. Die Seite fragt dann nach deiner Anmeldung.
+
 ## Es erscheinen keine Spiele
 
 - Hast du auf **Ordner einlesen** geklickt? Von selbst schaut Archieve nicht nach.
@@ -56,7 +60,7 @@ docker compose run --rm --entrypoint sh archieve -c \
 docker compose up -d
 ```
 
-Lege danach sofort das Admin-Konto an und klicke auf **Ordner einlesen**.
+Lege danach das Admin-Konto mit dem [Token aus dem Protokoll](installation.md#starten) an und klicke auf **Ordner einlesen**.
 
 ## Einen Fehler melden
 

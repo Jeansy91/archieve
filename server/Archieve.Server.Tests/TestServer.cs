@@ -60,10 +60,14 @@ public sealed class TestServer(
         client.DefaultRequestHeaders.Add(OwnRequests.Header, "1");
     }
 
+    /// <summary>A setup with the token that the server has written to its log.</summary>
+    public RegisterRequest Setup(string? name, string? password = Password) =>
+        new(Services.GetRequiredService<SetupToken>().Value, name, password);
+
     public async Task<HttpClient> CreateAdminAsync(string name = "Jens")
     {
         var client = CreateClient();
-        (await client.PostAsJsonAsync("/api/setup", new Credentials(name, Password))).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/setup", Setup(name))).EnsureSuccessStatusCode();
         return client;
     }
 

@@ -59,7 +59,8 @@ public static class AccountEndpoints
     }
 
     private static async Task<IResult> Setup(
-        Credentials body, HttpContext http, ArchieveDb db, IPasswordHasher<User> hasher, TimeProvider time)
+        RegisterRequest body, HttpContext http, ArchieveDb db, SetupToken setupToken, IPasswordHasher<User> hasher,
+        TimeProvider time)
     {
         if (Validation.Check(body.Name, body.Password) is { } problem)
             return problem;
@@ -68,12 +69,15 @@ public static class AccountEndpoints
         await using var transaction = await db.Database.BeginTransactionAsync();
         if (await db.Users.AnyAsync())
             return Problems.Conflict("Archieve ist bereits eingerichtet.");
+        if (!setupToken.Matches(body.Token))
+            return Problems.Forbidden("Das Token stimmt nicht. Es steht im Log des Servers. Nach einem Neustart gilt nur das neueste.");
 
         var user = NewUser(body.Name!, body.Password!, isAdmin: true, hasher, time);
         db.Users.Add(user);
         await db.SaveChangesAsync();
         await SessionAuth.SignInAsync(http, db, user, time.GetUtcNow().UtcDateTime);
         await transaction.CommitAsync();
+        setupToken.Forget();
         return Results.Ok(UserInfo.From(user));
     }
 

@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Server
+
+- Creating the first account needs a [token from the server's log](docs/admin/installation.md#start), so that nobody else can take over a new server
+- The log no longer lists every request and database command, so that messages are easy to find
+- The logo on the pages for setup and sign-in is no longer cut off in large windows
+
 ### Windows client
 
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed

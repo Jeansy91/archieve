@@ -11,7 +11,7 @@ const props = defineProps<{ mode: "setup" | "login" | "register" }>();
 const texts = {
   setup: {
     title: "Willkommen bei Archieve",
-    intro: "Lege zuerst dein Admin-Konto an. Andere lädst du danach per Link ein.",
+    intro: "Lege dein Admin-Konto an. Das Token zeigt, dass der Server dir gehört. Andere lädst du danach per Link ein.",
     button: "Konto anlegen",
   },
   login: { title: "Anmelden", intro: "", button: "Anmelden" },
@@ -27,6 +27,7 @@ const isNew = computed(() => props.mode !== "login");
 const router = useRouter();
 const route = useRoute();
 const { busy, error, run } = useAction();
+const token = ref("");
 const name = ref("");
 const password = ref("");
 
@@ -39,7 +40,7 @@ const submit = () =>
   run(async () => {
     const user =
       props.mode === "setup"
-        ? await api.setup(name.value, password.value)
+        ? await api.setup(token.value, name.value, password.value)
         : props.mode === "register"
           ? await api.register(route.hash.slice(1), name.value, password.value)
           : await api.login(name.value, password.value);
@@ -55,9 +56,14 @@ const submit = () =>
       <h1>{{ text.title }}</h1>
       <p v-if="text.intro">{{ text.intro }}</p>
       <form @submit.prevent="submit">
+        <label v-if="mode === 'setup'">
+          Token
+          <input v-model="token" autocomplete="off" spellcheck="false" autocapitalize="off" required autofocus />
+          <small>Steht im Log des Containers: <code>docker compose logs archieve</code></small>
+        </label>
         <label>
           Name
-          <input v-model="name" autocomplete="username" required maxlength="40" autofocus />
+          <input v-model="name" autocomplete="username" required maxlength="40" :autofocus="mode !== 'setup'" />
         </label>
         <label>
           Passwort

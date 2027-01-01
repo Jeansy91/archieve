@@ -834,21 +834,24 @@ form.toolbar {
   position: relative;
   z-index: 2;
 }
-.install .menu {
+.install .menu,
+.select-box ul {
   position: absolute;
   top: calc(100% + 0.35rem);
-  left: 0.2rem;
-  z-index: 1;
-  width: max-content;
-  min-width: 100%;
-  max-width: min(22rem, 100cqi - 0.4rem);
-  max-height: 60dvh;
   margin: 0;
   padding: 0.25rem 0;
   overflow-y: auto;
   list-style: none;
   background: var(--surface);
   border: 2px solid var(--line);
+}
+.install .menu {
+  left: 0.2rem;
+  z-index: 1;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(22rem, 100cqi - 0.4rem);
+  max-height: 60dvh;
 }
 .install .row .menu button {
   width: 100%;
@@ -861,7 +864,8 @@ form.toolbar {
   white-space: normal;
   color: var(--text);
 }
-.menu button::before {
+.menu button::before,
+.select-box button::before {
   content: none;
 }
 .install .row .menu button:is(:hover, :focus-visible) {
@@ -1801,18 +1805,21 @@ form {
   width: 100%;
   max-width: 26rem;
 }
-label {
+label,
+.field {
   display: grid;
   gap: 0.35rem;
   width: 100%;
   font-weight: 600;
 }
-label small {
+label small,
+.field small {
   font-weight: 400;
 }
 input,
 select,
-textarea {
+textarea,
+.select-box button.trigger {
   width: 100%;
   min-height: 3rem;
   padding: 0.6rem 0.8rem;
@@ -1830,8 +1837,67 @@ textarea {
   resize: vertical;
 }
 .card input,
-.card select {
+.card select,
+.card .select-box button.trigger {
   background: var(--bg);
+}
+
+/* Our own drop-down (SelectBox.vue): the field, and the list over whatever follows. */
+.select-box {
+  position: relative;
+  min-width: 0;
+  font-weight: 500;
+}
+.select-box input {
+  display: block;
+}
+.select-box input:has(+ button) {
+  padding-right: 3.25rem;
+}
+.select-box button.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  text-align: left;
+}
+.select-box button.arrow {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  padding: 0;
+  color: var(--text);
+}
+.select-box button.arrow:focus-visible {
+  outline-offset: -3px;
+}
+.select-box ul {
+  right: 0;
+  left: 0;
+  z-index: 2;
+  max-height: min(20rem, 50dvh);
+  scroll-margin-block: 0.5rem;
+  overscroll-behavior: contain;
+}
+.select-box li {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.select-box li[aria-selected="true"] {
+  font-weight: 800;
+}
+.select-box li:hover {
+  background: var(--bg);
+}
+.select-box li.active {
+  color: var(--on-fold);
+  background: var(--fold);
 }
 
 /* The plane leans, the label stays upright. */

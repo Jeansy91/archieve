@@ -9,7 +9,7 @@ Das ist freiwillig. Eine KI kann aus den Texten von Steam, GOG und Wikipedia Bes
 1. Öffne als Admin im Browser **KI** in der oberen Leiste.
 2. Wähle den Anbieter: Gemini, Claude, OpenAI oder **Andere**.
 3. Trage deinen API-Schlüssel ein. Einen kostenlosen für Gemini gibt es unter [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
-4. Wähle ein Modell. **Modelle laden** zeigt die des Anbieters.
+4. Wähle ein Modell. **Modelle laden** zeigt die des Anbieters. Wähle danach eines im Feld aus oder tippe einen Namen ein.
 5. Speichere.
 
 Das läuft im Hintergrund, ein Spiel nach dem anderen. Ist das Limit des Anbieters erreicht, etwa das Tageslimit eines kostenlosen Schlüssels, macht Archieve Pause und später von selbst weiter.

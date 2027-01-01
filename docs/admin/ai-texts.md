@@ -9,7 +9,7 @@ This is optional. An AI can turn the texts from Steam, GOG and Wikipedia into de
 1. Open **KI** (AI) in the top bar as an admin, in the browser.
 2. Choose the provider: Gemini, Claude, OpenAI or **Andere** (other).
 3. Enter your API key. A free one for Gemini is at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
-4. Choose a model. **Modelle laden** lists those of the provider.
+4. Choose a model. **Modelle laden** lists those of the provider. Then pick one in the field, or type a name.
 5. Save.
 
 It runs in the background, one game after another. If the provider's limit is reached, such as the daily limit of a free key, Archieve pauses and continues by itself.

@@ -25,7 +25,7 @@ public class GamePageTests
                 {"id":2,"path_thumbnail":"https://example.com/2k.jpg","path_full":"https://example.com/2.jpg"}]}}}
             """,
         ["shared.akamai.steamstatic.com/0.jpg"] = "bild",
-        ["shared.akamai.steamstatic.com/1k.jpg"] = "bild",
+        ["shared.akamai.steamstatic.com/1.jpg"] = "bild",
 
         ["catalog.gog.com/v1/catalog"] = """
             {"products":[{"id":"9","title":"Gothic","genres":[{"name":"Rollenspiel","slug":"rpg"}],

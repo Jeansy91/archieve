@@ -16,6 +16,9 @@
   --hit: #ff8a5c;
   --lean: -8deg;
   --gutter: clamp(1rem, 3vw, 2.5rem);
+  /* Height of the sticky top bar, set by TopBar.vue. */
+  --topbar: 0px;
+  scroll-padding-top: var(--topbar);
   font-family: "Archivo Variable", system-ui, "Segoe UI", sans-serif;
   line-height: 1.5;
   color: var(--text);
@@ -53,6 +56,10 @@ body {
   margin: 0;
   overflow-x: clip;
 }
+/* The bars at the top are inside the scroll padding, so focusing in them would scroll the page. */
+:root:has(.topbar-box:focus-within, .inst:focus-within) {
+  scroll-padding-top: 0;
+}
 h1,
 h2 {
   margin: 0;
@@ -85,8 +92,10 @@ small {
 
 /* The header asks for the width of the page, which in the client is less than the window. */
 .topbar-box {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 5;
+  background: var(--bg);
   container-type: inline-size;
 }
 .topbar {
@@ -155,7 +164,7 @@ nav a.router-link-exact-active {
     right: 0;
     left: 0;
     display: none;
-    max-height: calc(100dvh - 4.55rem);
+    max-height: calc(100dvh - var(--topbar));
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--surface);
@@ -431,7 +440,7 @@ form.toolbar {
   --height: clamp(22rem, 100dvh - 13rem, 44rem);
   --reach: calc(var(--height) * 0.1405);
   position: sticky;
-  top: 0;
+  top: var(--topbar);
   display: block;
   height: var(--height);
   /* The lean moves the upper edge to the right, so leave room for it there. */
@@ -533,6 +542,7 @@ form.toolbar {
   .best {
     --height: 22rem;
     position: relative;
+    top: 0;
     margin-right: calc(-1 * var(--reach));
   }
   .hits {
@@ -541,7 +551,7 @@ form.toolbar {
 }
 .letters {
   position: sticky;
-  top: 0;
+  top: var(--topbar);
   z-index: 1;
   display: flex;
   flex-wrap: nowrap;
@@ -1099,7 +1109,7 @@ form.toolbar {
 }
 .kinds {
   position: sticky;
-  top: 0;
+  top: var(--topbar);
   z-index: 2;
   display: flex;
   overflow-x: auto;

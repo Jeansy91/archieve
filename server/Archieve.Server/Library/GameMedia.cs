@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Archieve.Server.Data;
 
 namespace Archieve.Server.Library;
@@ -20,7 +21,7 @@ public enum PictureState { Free, Unknown, Own }
 /// Keeps the details and pictures of a game in its folder, so that the database and the data folder can be built again
 /// from there. What lies in the folder counts. Files that others put there are never replaced.
 /// </summary>
-public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time, ILogger<GameMedia> logger)
+public partial class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time, ILogger<GameMedia> logger)
 {
     public const string NfoName = "game.nfo";
     private const string Screenshots = "Screenshots";
@@ -187,6 +188,36 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
             : unchanged.Contains(null) ? PictureState.Unknown
             : PictureState.Free;
     }
+
+    /// <summary>Whether each picture of unknown origin of this kind is byte for byte one of these.</summary>
+    public bool UnknownAreAmong(Game game, string kind, List<byte[]> pictures)
+    {
+        var known = pictures.Where(p => p.Length > 0).Select(HashOf).ToHashSet();
+        return PicturesOf(game).Where(p => p.Kind == kind && IsUnchanged(game, p.Name, p.File) is null).All(p =>
+        {
+            try
+            {
+                return known.Contains(HashOf(File.ReadAllBytes(p.File.FullName)));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        });
+    }
+
+    /// <summary>The numbers of the screenshots in the folder, in order. Null if one is not named as Archieve does.</summary>
+    public List<int>? ScreenshotNumbers(Game game)
+    {
+        var numbers = PicturesOf(game).Where(p => p.Kind == ScreenshotKind)
+            .Select(p => ScreenshotNumber().Match(NameOf(p.File)) is { Success: true } m ? int.Parse(m.Groups[1].Value) : 0)
+            .Order().ToList();
+        return numbers.Contains(0) ? null : numbers;
+    }
+
+    // "07", or "<name>-screenshot-07" next to an archive.
+    [GeneratedRegex("(?:^|-screenshot-)([0-9]{2})$", RegexOptions.IgnoreCase)]
+    private static partial Regex ScreenshotNumber();
 
     public bool HasPictures(Game game, string kind) => PicturesOf(game).Any(p => p.Kind == kind);
 

@@ -1563,7 +1563,7 @@ mod tests {
             remote.cut = Some(CUT);
             remote.then = Some(503);
         }
-        setup.games.prepare(ID, "Spiel", None).unwrap();
+        setup.games.prepare(ID, "Spiel", None, None).unwrap();
         tokio::join!(setup.games.install(&setup.connection, ID), async {
             while setup.shown(ID).is_none_or(|g| g.done < 1_200_000) {
                 tokio::time::sleep(Duration::from_millis(10)).await;

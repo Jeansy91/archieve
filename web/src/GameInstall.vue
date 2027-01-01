@@ -6,6 +6,7 @@ import StartMenu from "./StartMenu.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client } from "./lib/client";
+import { space, spaceText, watchSpace } from "./lib/folders";
 import { formatSize, startLabel } from "./lib/games";
 import { blocked, installed, isInstalled, percentOf, progressOf, refresh, system, working } from "./lib/installed";
 import { noteVersions, updateOf } from "./lib/updates";
@@ -37,6 +38,20 @@ const versionText = computed({
 const versionOptions = computed(() =>
   choices.value.map((v) => ({ value: v.version ?? "", label: `${v.version ?? "Ohne Nummer"}${v.isNewest ? " (neueste)" : ""}` })),
 );
+
+const pickedFolder = ref<string | null>(null);
+/** The default, until the user picks another one that is still there. */
+const folder = computed({
+  get: () => installed.folders.find((f) => f.path === pickedFolder.value)?.path ?? installed.folder ?? "",
+  set: (value) => (pickedFolder.value = value),
+});
+const folderOptions = computed(() =>
+  installed.folders.map(({ path }) => {
+    const free = space[path] === null ? "nicht erreichbar" : spaceText(path);
+    return { value: path, label: free ? `${path} (${free})` : path };
+  }),
+);
+watchSpace(() => !game.value);
 
 const ready = computed(() => !!game.value && isInstalled(game.value));
 const update = computed(() => game.value?.update ?? null);
@@ -108,11 +123,10 @@ const act = (work: () => Promise<unknown>) =>
     }),
   );
 
-const chooseFolder = () => act(() => client.chooseGamesFolder());
-const install = (wanted: string | null) =>
+const install = (wanted: string | null, target: string | null = null) =>
   act(async () => {
-    if (!installed.folder && !(await client.chooseGamesFolder())) return;
-    await client.install(props.id, props.title, wanted);
+    if (!installed.folder && !(await client.chooseGamesFolder(null))) return;
+    await client.install(props.id, props.title, wanted, target);
   });
 const load = (wanted: string | null) => act(() => client.update(props.id, wanted));
 const cancel = () => act(() => client.cancelInstall(props.id));
@@ -172,12 +186,19 @@ const takeProgram = () =>
           <label for="install-version">Version</label>
           <SelectBox id="install-version" v-model="versionText" :options="versionOptions" />
         </div>
+        <div v-if="installed.folders.length > 1" class="field target">
+          <label for="install-folder">Installieren in</label>
+          <SelectBox id="install-folder" v-model="folder" :options="folderOptions" />
+        </div>
         <div class="actions">
-          <button :disabled="busy" @click="install(version)">Installieren</button>
+          <button :disabled="busy" @click="install(version, installed.folders.length > 1 ? folder : null)">Installieren</button>
         </div>
         <div v-if="installed.folder" class="where">
-          <small>Wird in {{ installed.folder }} installiert.</small>
-          <button class="quiet" :disabled="busy" @click="chooseFolder">Ordner ändern</button>
+          <small v-if="installed.folders.length < 2">
+            Wird in {{ installed.folder }} installiert.
+            {{ spaceText(installed.folder) && `${spaceText(installed.folder)}.` }}
+          </small>
+          <RouterLink to="/einstellungen">Ordner verwalten</RouterLink>
         </div>
         <small v-else>Beim ersten Mal wählst du einen Ordner für deine Spiele.</small>
       </template>

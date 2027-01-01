@@ -41,6 +41,9 @@ public class Game
     public Guid Id { get; init; } = Guid.CreateVersion7();
     public required string Title { get; set; }
 
+    /// <summary>For example "Gold Edition". Admins can change it, a scan does not.</summary>
+    public string? Edition { get; set; }
+
     /// <summary>Name of the subfolder. A scan recognises the game by it.</summary>
     public required string Folder { get; init; }
 

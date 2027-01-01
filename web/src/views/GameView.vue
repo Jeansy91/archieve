@@ -4,17 +4,19 @@ import GamePicture from "../GamePicture.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage } from "../lib/api";
 import { formatSize } from "../lib/games";
+import { session } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
 
-const { error, run } = useAction();
+const { busy, error, run } = useAction();
 const game = ref<GamePage | null>(null);
 const searching = ref(false);
 
 const facts = computed(() => {
   if (!game.value) return [];
-  const { genre, year, developer, addedAt, size } = game.value;
+  const { edition, genre, year, developer, addedAt, size } = game.value;
   return [
+    ["Edition", edition],
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
@@ -22,6 +24,18 @@ const facts = computed(() => {
     ["Hinzugefügt", formatDate(addedAt)],
   ].filter(([, value]) => value);
 });
+
+const editing = ref(false);
+const edition = ref("");
+function edit() {
+  edition.value = game.value?.edition ?? "";
+  editing.value = true;
+}
+const save = () =>
+  run(async () => {
+    game.value = await api.setEdition(props.id, edition.value);
+    editing.value = false;
+  });
 
 onMounted(() =>
   run(async () => {
@@ -49,7 +63,7 @@ onMounted(() =>
           <div>
             <div>
               <h1 :class="{ long: game.title.length > 32 }">{{ game.title }}</h1>
-              <p v-if="game.genre || game.year">{{ [game.genre, game.year].filter(Boolean).join(", ") }}</p>
+              <p v-if="game.edition || game.genre || game.year">{{ [game.edition, game.genre, game.year].filter(Boolean).join(", ") }}</p>
             </div>
           </div>
           <div>
@@ -75,6 +89,21 @@ onMounted(() =>
               <dd>{{ value }}</dd>
             </div>
           </dl>
+          <form v-if="editing" @submit.prevent="save">
+            <label>
+              Edition
+              <input v-model="edition" maxlength="60" placeholder="z. B. Gold Edition" @vue:mounted="({ el }: { el: unknown }) => (el as HTMLInputElement).focus()" />
+              <small>Leer lassen, um sie zu entfernen.</small>
+            </label>
+            <p v-if="error" class="error" role="alert">{{ error }}</p>
+            <div class="actions">
+              <button :disabled="busy">Speichern</button>
+              <button type="button" class="quiet" @click="editing = false">Abbrechen</button>
+            </div>
+          </form>
+          <button v-else-if="session.user?.isAdmin" class="quiet" @click="edit">
+            {{ game.edition ? "Edition ändern" : "Edition angeben" }}
+          </button>
         </aside>
       </div>
     </template>

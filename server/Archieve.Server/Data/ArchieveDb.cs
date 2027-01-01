@@ -14,6 +14,8 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
     public DbSet<Game> Games => Set<Game>();
     public DbSet<Wish> Wishes => Set<Wish>();
     public DbSet<WishUser> WishUsers => Set<WishUser>();
+    public DbSet<Device> Devices => Set<Device>();
+    public DbSet<InstallOrder> InstallOrders => Set<InstallOrder>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -26,6 +28,14 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
         model.Entity<WishUser>().HasKey(u => new { u.WishId, u.UserId });
         model.Entity<Wish>().HasMany(w => w.Users).WithOne().HasForeignKey(u => u.WishId);
         model.Entity<WishUser>().HasOne(u => u.User).WithMany().HasForeignKey(u => u.UserId);
+        model.Entity<Device>().HasIndex(d => d.SessionId).IsUnique();
+        model.Entity<Device>().HasOne(d => d.Session).WithMany().HasForeignKey(d => d.SessionId);
+        model.Entity<Device>().HasMany(d => d.Orders).WithOne(o => o.Device).HasForeignKey(o => o.DeviceId);
+        model.Entity<InstallOrder>().HasOne(o => o.Game).WithMany().HasForeignKey(o => o.GameId);
+        // A finished order gives way to a new one, so there is never more than one.
+        model.Entity<InstallOrder>().HasIndex(o => new { o.DeviceId, o.GameId }).IsUnique();
+        AsJson(model.Entity<Device>().Property(d => d.Folders));
+        AsJson(model.Entity<Device>().Property(d => d.Games));
         // One JSON text each. The migration "MehrereStartdateien" writes StartEntries too, with the same property names.
         AsJson(model.Entity<Game>().Property(g => g.StartEntries));
         AsJson(model.Entity<Game>().Property(g => g.MoreTexts));

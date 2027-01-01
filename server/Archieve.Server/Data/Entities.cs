@@ -280,3 +280,58 @@ public class WishUser
     /// <summary>A decision that the user has not seen yet.</summary>
     public bool HasNews { get; set; }
 }
+
+/// <summary>A folder of a PC that games can be installed into.</summary>
+/// <param name="Free">Free bytes, null if the PC could not tell.</param>
+public record DeviceFolder(string Path, long? Free, bool IsDefault);
+
+/// <summary>
+/// A PC with the client that takes installations from the web. It belongs to one session and goes with it, so
+/// its owner is the user of that session.
+/// </summary>
+public class Device
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid SessionId { get; init; }
+    public Session Session { get; init; } = null!;
+    public required string Name { get; set; }
+
+    /// <summary>"windows", "linux" or "mac".</summary>
+    public required string System { get; set; }
+
+    public List<DeviceFolder> Folders { get; set; } = [];
+
+    /// <summary>The games installed on it.</summary>
+    public List<Guid> Games { get; set; } = [];
+
+    /// <summary>Written only now and then, <see cref="Library.DeviceHub"/> knows better.</summary>
+    public DateTime LastSeenAt { get; set; }
+
+    public List<InstallOrder> Orders { get; init; } = [];
+}
+
+/// <summary>A game that a PC shall install. Its progress is only kept in <see cref="Library.DeviceHub"/>.</summary>
+public class InstallOrder
+{
+    public const string Waiting = "waiting";
+    public const string Loading = "loading";
+    public const string Unpacking = "unpacking";
+    public const string Failed = "failed";
+    public const string Done = "done";
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid DeviceId { get; init; }
+    public Device Device { get; init; } = null!;
+    public Guid GameId { get; init; }
+    public Game Game { get; init; } = null!;
+
+    /// <summary>Null: the default folder of the PC.</summary>
+    public string? Folder { get; init; }
+
+    public string State { get; set; } = Waiting;
+    public string? Error { get; set; }
+    public DateTime CreatedAt { get; init; }
+
+    /// <summary>When it was done or failed, null while it is active.</summary>
+    public DateTime? FinishedAt { get; set; }
+}

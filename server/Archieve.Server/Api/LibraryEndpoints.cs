@@ -244,7 +244,7 @@ public static class LibraryEndpoints
 
     private static string? DefaultStart(Game g, string system) => g.StartEntries.FirstOrDefault(e => e.System == system)?.Path;
 
-    private static IEnumerable<string> PictureAddresses(Game g) =>
+    internal static IEnumerable<string> PictureAddresses(Game g) =>
         AddressesOf(g, PictureStore.Banner).Concat(AddressesOf(g, GameMedia.ScreenshotKind));
 
     internal static string? CoverAddress(Game game) => AddressesOf(game, GameMedia.CoverKind).FirstOrDefault();

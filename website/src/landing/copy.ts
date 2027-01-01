@@ -87,7 +87,7 @@ export const copy = {
     host: {
       title: 'Run it yourself',
       text: 'You need a server with Docker and Compose. The games go into the folder games next to compose.yaml, or any folder you name in .env.',
-      after: 'Open `http://<your-server>:8080` and create your admin account right away: whoever opens the page first becomes admin.',
+      after: 'Open `http://<your-server>:8080` and create your admin account with the token that `docker compose logs archieve` shows.',
       more: 'Installation, step by step',
       get: 'Get the files',
       start: 'Start',
@@ -198,7 +198,7 @@ export const copy = {
     host: {
       title: 'Selbst betreiben',
       text: 'Du brauchst einen Server mit Docker und Compose. Die Spiele kommen in den Ordner games neben der compose.yaml, oder in einen Ordner, den du in .env angibst.',
-      after: 'Öffne `http://<dein-server>:8080` und lege sofort dein Admin-Konto an: Wer die Seite zuerst öffnet, wird Admin.',
+      after: 'Öffne `http://<dein-server>:8080` und lege dein Admin-Konto mit dem Token an, das `docker compose logs archieve` zeigt.',
       more: 'Installation Schritt für Schritt',
       get: 'Dateien holen',
       start: 'Starten',

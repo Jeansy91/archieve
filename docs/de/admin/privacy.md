@@ -27,7 +27,6 @@ Archieve hält nicht fest, wer was spielt.
 
 ## Empfehlungen
 
-- Lege das Admin-Konto gleich nach dem ersten Start an.
 - Stelle Archieve nicht ohne HTTPS ins Internet. Am sichersten ist ein VPN, siehe [Reverse Proxy und HTTPS](reverse-proxy.md).
 - Lade nur Leute ein, denen du vertraust: Jedes Konto kann jedes Spiel laden.
 - Teile Spiele nur mit Leuten, die sie nutzen dürfen.

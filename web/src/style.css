@@ -3069,7 +3069,7 @@ h1:focus:not(:focus-visible) {
   background: var(--surface);
 }
 .game-rows li:is(.match, .ready) {
-  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.1fr) auto;
+  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.1fr) 16.5rem;
 }
 /* Each part keeps its column, whether the others are there or not. */
 .game-rows .cover {
@@ -3226,7 +3226,7 @@ h1:focus:not(:focus-visible) {
 }
 /* A row of a game: the cover at the left, everything else below each other. */
 @media (max-width: 75rem) {
-  .game-rows li:is(li) {
+  .game-rows li:is(li, .match, .ready) {
     grid-template-columns: 3.2rem minmax(0, 1fr);
   }
   .game-rows .cover {

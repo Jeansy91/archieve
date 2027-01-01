@@ -14,6 +14,20 @@ Archieve is a single Docker container with its own small database. Your games st
 3. [Users and invitations](users.md): accounts for family and friends.
 4. [Reverse proxy and HTTPS](reverse-proxy.md): for access from outside.
 
+## Verwaltung
+
+Everything admins do is in an area of its own: click **Verwaltung** (administration) in the top bar, on a phone under **Menü**. It is there in the browser only.
+
+| | |
+|---|---|
+| **Übersicht** (overview) | what waits for you, and reading the folders |
+| **Spiele** (games) | games that are **Nicht zugeordnet** (not matched), **Ohne Installation** (without installation) or **In der Bibliothek** (in the library), each with a page for its **Metadaten** and **Versionen** |
+| **Wünsche** (wishes) | decide about [wishes](wishes.md) |
+| **Nutzer** (users) | [accounts and invitations](users.md) |
+| **KI** (AI) | [descriptions written by an AI](ai-texts.md) |
+
+The library itself shows only [games that are ready to install](games-folder.md#from-folder-to-library).
+
 ## Your library
 
 - [Versions and updates](versions.md): several versions of a game, updates, Linux and macOS.
@@ -33,6 +47,6 @@ Archieve is a single Docker container with its own small database. Your games st
 
 | | |
 |---|---|
-| **Works** | Library in the browser, accounts, covers and descriptions, extras with player and viewer, versions and updates on the server |
+| **Works** | Library in the browser, administration, accounts, covers and descriptions, extras with player and viewer, versions and updates on the server |
 | **Early** | The Windows client: install, update, start and remove games. So far it has been tested mainly on Linux. |
 | **Planned** | Running GOG installers, dependencies such as Visual C++ and DirectX, older consoles in the browser, connecting a GOG account. None of this exists yet. |

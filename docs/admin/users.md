@@ -2,7 +2,7 @@
 
 ## Invite somebody
 
-1. Open **Nutzer** (users) in the top bar.
+1. Open **Verwaltung** > **Nutzer** (users).
 2. Click **Einladungslink erstellen** and send the link. It is shown only once.
 
 The link is valid for 7 days and for exactly one account. You can withdraw it with **Zurückziehen** as long as nobody has used it.
@@ -13,13 +13,13 @@ The link is valid for 7 days and for exactly one account. You can withdraw it wi
 
 | | User | Admin |
 |---|---|---|
-| See, download and install all games | yes | yes |
+| See, download and install all games in the library | yes | yes |
 | Change their own password and language | yes | yes |
 | [Wish for games](../user/wishes.md) | yes | yes |
-| Read the folders, edit games, matching, AI, decide about wishes | no | yes |
+| Read the folders, edit and release games, matching, AI, decide about wishes | no | yes |
 | Invite, delete and promote others | no | yes |
 
-Everybody sees all games. Admins edit and manage in the browser only, the Windows client does not show these functions.
+Everybody sees the same library. Admins edit and manage in the browser only, under **Verwaltung**, the Windows client does not show these functions.
 
 **Zum Admin machen** makes somebody an admin, **Adminrechte entziehen** takes it back. You cannot delete yourself or take your own rights away.
 

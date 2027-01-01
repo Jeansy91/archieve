@@ -126,13 +126,14 @@ Invite others with a link. Everybody has an account, only admins edit.
 
 | Topic | Details |
 |---|---|
-| **Formats** | 7z, ZIP and unpacked portable games. Installers and disc images are shown, but cannot be installed yet. |
+| **Formats** | 7z, ZIP and unpacked portable games. Installers and disc images cannot be installed yet. |
+| **Library** | Shows only games that are identified and ready to install, the rest waits for admins in an [area of its own](docs/admin/games-folder.md#from-folder-to-library) |
 | **Folders** | [Any number](docs/admin/games-folder.md#more-folders), with title, edition and year from the name |
 | **GOG** | Games from GOG are recognized by their files |
 | **Covers** | From the folder, SteamGridDB, Steam or GOG, otherwise a drawing |
 | **Descriptions** | [Optionally written by an AI](docs/admin/ai-texts.md) of your choice, compared with the sources before they are saved |
 | **Search** | The best match shown large, filters by genre |
-| **Wishes** | Users [wish for missing games](docs/user/wishes.md), admins decide, and Archieve ticks them off when the game is there |
+| **Wishes** | Users [wish for missing games](docs/user/wishes.md), admins decide, and Archieve ticks them off when the game is in the library |
 | **Downloads** | [Continue](docs/user/windows-client.md#interrupted-downloads) in the middle of an archive, unpacked games are sent compressed |
 | **Backup** | The database is [copied every day](docs/admin/backup-and-updates.md) and restored by itself if it is damaged |
 | **Display** | Light and dark |
@@ -149,7 +150,7 @@ All screenshots show a made-up collection.
 <td width="50%"><img src="docs/screenshots/client-game-light.webp" alt="A game in the client, with the bar of installed games"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/versions-light.webp" alt="Facts and versions of a game"></td>
+<td><img src="docs/screenshots/versions-light.webp" alt="The versions of a game"></td>
 <td><img src="docs/screenshots/soundtrack-light.webp" alt="A soundtrack with the player"></td>
 </tr>
 </table>
@@ -164,7 +165,7 @@ All screenshots show a made-up collection.
 <td width="50%"><img src="docs/screenshots/search-dark.webp" alt="Search results, dark"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/matching-light.webp" alt="Games whose match is uncertain"></td>
+<td><img src="docs/screenshots/matching-light.webp" alt="Games without a match, with their suggestions"></td>
 <td><img src="docs/screenshots/users-light.webp" alt="Users and invitations"></td>
 </tr>
 </table>
@@ -195,7 +196,7 @@ Put a game into `games`, for example as `games/Nordlicht (2019)/v1.0.7z`. Let Ar
 sudo setfacl -R -m u:1654:rwX,d:u:1654:rwX games
 ```
 
-Then click **Ordner einlesen** in the library.
+Then open **Verwaltung** (administration) and click **Ordner einlesen** (read the folders). The library shows a game once it is matched and an admin has released it under **Verwaltung** > **Spiele**, see [from folder to library](docs/admin/games-folder.md#from-folder-to-library).
 
 Is your collection somewhere else? Write `ARCHIEVE_GAMES_PATH=/path/to/games` into a file named `.env` and run `docker compose up -d` again. User 1654 needs access, see [write permission](docs/admin/games-folder.md#write-permission).
 

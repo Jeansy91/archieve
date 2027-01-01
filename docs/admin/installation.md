@@ -36,7 +36,7 @@ sudo setfacl -R -m u:1654:rwX,d:u:1654:rwX games
 
 This also covers games that you copy into the folder later. If `setfacl` is missing or not supported, see [write permission](games-folder.md#write-permission).
 
-Then click **Ordner einlesen** (read the folders) in the library.
+Then open **Verwaltung** in the top bar and click **Ordner einlesen** (read the folders) under **Übersicht**. The games do not appear in the library right away: first [release them](games-folder.md#from-folder-to-library).
 
 ## Use an existing folder
 
@@ -89,7 +89,7 @@ This builds the image from the files in the folder instead of downloading it.
 
 ## Next steps
 
-- [Name your folders](games-folder.md) and read them in
+- [Name your folders](games-folder.md), read them in and release the games
 - [Invite others](users.md)
 - [Install the Windows client](../user/windows-client.md)
 - [Put the backups on another drive](backup-and-updates.md#put-the-copies-on-another-drive)

@@ -11,13 +11,13 @@ With a large library, the first matching can take an hour or more, because Steam
 - **Certain:** the name and the year fit.
 - **Uncertain:** everything else. Archieve shows its best guess for now.
 
-Admins find uncertain games under **Zuordnung** (matching) in the top bar, where **Auswählen** (choose) opens the page of that game. On the page of any game, **Texte und Bilder auswählen** (choose texts and pictures) leads there too.
+Admins find uncertain games under **Verwaltung** > **Spiele** > **Nicht zugeordnet** (not matched). If the guess is right, **Stimmt** confirms it, otherwise **Auswählen** (choose) opens the matching page of that game. For any other game, open it in the **Verwaltung** and click **Ändern** (change) under **Zuordnung und Bilder** (matching and pictures) on its tab **Metadaten**. An uncertain game stays out of the library.
 
 ### Which entries are this game
 
 Mark all entries that are right, also from several shops, up to five, for example the ones at Steam and at GOG. If yours is missing, search for another term or paste the address of a page at Steam, GOG, Wikipedia or Wikidata. Title and folder of the game stay as they are.
 
-- If you mark nothing, Archieve looks nothing up for this game.
+- If you mark nothing, Archieve looks nothing up for this game. It counts as matched and can be released.
 - **Automatisch suchen** (search automatically) gives a game you have decided on back to Archieve.
 
 ### What Archieve takes from them
@@ -29,7 +29,7 @@ Mark all entries that are right, also from several shops, up to five, for exampl
 
 Archieve never changes your choice by itself. If you remove an entry, it removes what it loaded from it. Your own texts and pictures stay.
 
-![Uncertain games with their suggestions](../screenshots/matching-light.webp)
+![Games without a match, with their suggestions](../screenshots/matching-light.webp)
 
 ## Choosing pictures by hand
 
@@ -91,14 +91,15 @@ An XML file with title, edition, year, genre, developer and descriptions. Some e
 | `picturesource` | optional, entries for the pictures, for example `<picturesource>gog:9</picturesource>`, several are possible. Missing or empty: the pictures follow the texts. |
 | `picked` | written by Archieve: kinds of pictures [chosen by hand](#choosing-pictures-by-hand), for example `<picked kind="cover">…</picked>` |
 | `startfiles` | which files start the game, see below |
+| `hiddenversions` | versions that [nobody is offered](versions.md#which-versions-are-offered) |
 
 An empty element means "there is none". If an element is missing, Archieve keeps what it knows. Elements of your own are kept. If there already is a `game.nfo` of another program, Archieve leaves it alone.
 
 ### Which files start the game
 
-The client usually finds the file by its name, otherwise it asks once. With **Startdateien** on the game's page, admins set it for everybody. A game can have several of them, for example for an expansion or a map editor.
+The client usually finds the file by its name, otherwise it asks once. Admins set it for everybody under **Startdateien** (start files), on the tab **Versionen** of the game in the **Verwaltung**. A game appears in the library only [once this is done](games-folder.md#from-folder-to-library). A game can have several of them, for example for an expansion or a map editor.
 
-Each entry has a file and, if you like, a name and start parameters. Archieve suggests the programs it finds in the newest version. The first entry is the default: **Spielen** starts it. The client offers the others in a menu next to it. Windows, Linux and Mac each have their own list.
+Each entry has a file and, if you like, a name and start parameters. Archieve suggests the programs it finds in the newest offered version. **Eintrag hinzufügen** adds one. **Speichern** saves, and for a game that is not in the library yet the button is **Freigeben** (release). The first entry is the default: **Spielen** starts it. The client offers the others in a menu next to it. Windows, Linux and Mac each have their own list.
 
 In `game.nfo` it looks like this:
 
@@ -116,8 +117,8 @@ The path starts in the folder of the installed game. `linux` and `mac` work the 
 
 Archieve collects German and English texts from Steam, GOG and Wikipedia, as far as they belong to the entries, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
 
-With **Beschreibung bearbeiten**, admins write their own text in Markdown. The one that was found is kept and can be brought back at any time. An [AI](ai-texts.md) can write uniform texts from the sources.
+With **Beschreibung bearbeiten** on the tab **Metadaten**, admins write their own text in Markdown. The one that was found is kept and can be brought back at any time. An [AI](ai-texts.md) can write uniform texts from the sources.
 
 ## Edition
 
-**Edition angeben** on the game's page sets, changes or removes the edition.
+The field **Edition** on the tab **Metadaten** sets, changes or removes the edition.

@@ -2,7 +2,7 @@
 
 ![The library](../screenshots/library-light.webp)
 
-The library shows every game with a picture, sorted by letter. The letters at the edge jump to the right place. It follows the light or dark setting of your system.
+The library shows every game that can be installed with a picture, sorted by letter. A game that an admin is still preparing is not there yet. The letters at the edge jump to the right place. It follows the light or dark setting of your system.
 
 ## Search and filter
 
@@ -19,8 +19,6 @@ The row with genres filters the library. Games whose genre is unknown are under 
 It shows the description, pictures, the facts and the available versions with the system they are for. The pictures stand in one row: the arrows scroll through them, and a click shows one large. Older versions are behind **Ältere Versionen**. On a phone long descriptions are folded, and **Mehr ansehen** shows the rest. Text from Wikipedia has a link to the article at its end.
 
 If the text is missing in your language, you see the other one. You choose the language in [your account](account.md).
-
-**Installieren: Noch nicht möglich** means that only an installer or a disc image is there, which Archieve cannot handle yet.
 
 ## Extras
 

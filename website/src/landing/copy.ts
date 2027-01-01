@@ -31,10 +31,10 @@ export const copy = {
     pages: {
       title: 'A page for every game',
       text: 'Cover, banner and screenshots, with a description in German or English from Steam, GOG or Wikipedia. If you like, an AI of your choice writes the description and checks it against those sources in a second step. It can still get things wrong, and you can edit every text.',
-      matching: 'Where Archieve is not sure which game a folder is, it says so and an admin picks the right entry.',
+      matching: 'Where Archieve is not sure which game a folder is, it says so and an admin picks the right entry. A game appears in the library once it is identified and can be installed.',
       more: 'Covers, texts and matching',
       gameAlt: 'The page of one game with banner, cover, genre and description',
-      matchingAlt: 'The matching page: games without a certain entry and their suggestions',
+      matchingAlt: 'Administration of the games: those without a certain entry and their suggestions',
       searchAlt: 'Searching the library: the best match large, further hits listed',
       aiAlt: 'The settings for AI texts: provider, key and model',
     },
@@ -65,7 +65,7 @@ export const copy = {
     },
     people: {
       title: 'For family and friends',
-      text: 'You create an invitation link, they create their account. Everyone sees and downloads all games. Only admins edit them.',
+      text: 'You create an invitation link, they create their account. Everyone sees and downloads all games in the library. Only admins edit them.',
       more: 'Accounts and invitations',
       usersAlt: 'The users page with accounts and invitation links',
     },
@@ -142,10 +142,10 @@ export const copy = {
     pages: {
       title: 'Eine Seite für jedes Spiel',
       text: 'Cover, Banner und Screenshots, dazu eine Beschreibung auf Deutsch oder Englisch aus Steam, GOG oder Wikipedia. Auf Wunsch schreibt eine KI deiner Wahl die Beschreibung und prüft sie in einem zweiten Schritt gegen diese Quellen. Fehler sind trotzdem möglich, und du kannst jeden Text bearbeiten.',
-      matching: 'Ist Archieve nicht sicher, welches Spiel in einem Ordner liegt, sagt es das, und ein Admin wählt den richtigen Eintrag.',
+      matching: 'Ist Archieve nicht sicher, welches Spiel in einem Ordner liegt, sagt es das, und ein Admin wählt den richtigen Eintrag. In der Bibliothek erscheint ein Spiel, sobald es zugeordnet ist und sich installieren lässt.',
       more: 'Cover, Texte und Zuordnung',
       gameAlt: 'Die Seite eines Spiels mit Banner, Cover, Genre und Beschreibung',
-      matchingAlt: 'Die Seite Zuordnung: Spiele ohne sicheren Eintrag und ihre Vorschläge',
+      matchingAlt: 'Die Verwaltung der Spiele: die ohne sicheren Eintrag und ihre Vorschläge',
       searchAlt: 'Suche in der Bibliothek: der beste Treffer groß, weitere als Liste',
       aiAlt: 'Die Einstellungen für KI-Texte: Anbieter, Schlüssel und Modell',
     },
@@ -176,7 +176,7 @@ export const copy = {
     },
     people: {
       title: 'Für Familie und Freunde',
-      text: 'Du erstellst einen Einladungslink, sie legen damit ihr Konto an. Alle sehen und laden alle Spiele. Bearbeiten können nur Admins.',
+      text: 'Du erstellst einen Einladungslink, sie legen damit ihr Konto an. Alle sehen und laden alle Spiele der Bibliothek. Bearbeiten können nur Admins.',
       more: 'Konten und Einladungen',
       usersAlt: 'Die Seite Nutzer mit Konten und Einladungslinks',
     },

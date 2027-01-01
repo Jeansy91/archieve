@@ -12,7 +12,7 @@ games/
   Halbmast (2017).zip
 ```
 
-Hast du etwas hinzugefügt oder geändert, klicke in der Bibliothek auf **Ordner einlesen**. Von selbst schaut Archieve nicht nach.
+Hast du etwas hinzugefügt oder geändert, klicke unter **Verwaltung** > **Übersicht** auf **Ordner einlesen**. Von selbst schaut Archieve nicht nach.
 
 ## Namen
 
@@ -32,9 +32,25 @@ Ordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve.
 
 - **Archive:** `.7z` und `.zip`. RAR und geteilte Archive (`.7z.001`) erkennt Archieve nicht.
 - **Entpackt:** die Dateien eines portablen Spiels, direkt im Ordner des Spiels oder in einem [Versionsordner](versions.md).
-- **Installer und Disc-Abbilder:** Archieve zeigt das Spiel an, kann es aber noch nicht installieren.
+- **Installer und Disc-Abbilder:** Archieve führt das Spiel in der **Verwaltung**, aber nicht in der Bibliothek.
 
 Spiele von GOG erkennt Archieve an ihren Dateien, egal wo sie liegen. Nur in 7z-Archive schaut es dafür nicht hinein.
+
+## Vom Ordner in die Bibliothek
+
+Die Bibliothek zeigt nur Spiele, die
+
+1. **zugeordnet** sind: Archieve ist [sicher](metadata.md#zuordnung), welches Spiel es ist, oder ein Admin hat entschieden, auch dass es keinen Eintrag gibt, und
+2. **installierbar** sind: Es gibt eine Version als 7z, ZIP oder entpackt, und ein Admin hat die Datei bestätigt, die sie startet.
+
+Alles andere wartet unter **Verwaltung** > **Spiele**, wo es nur Admins sehen:
+
+- **Nicht zugeordnet:** Stimmt die Vermutung, klicke auf **Stimmt**, sonst auf **Auswählen**.
+- **Ohne Installation:** Archieve sucht in den Spielen nach der Startdatei. Wo genau eine passt, sieh die Liste durch und klicke auf **Alle N freigeben**. Sonst wähle die Datei und klicke auf **Freigeben**. **Rückgängig** nimmt es zurück, **Öffnen** führt zu [Versionen und Startdateien](metadata.md#welche-dateien-das-spiel-starten).
+
+Dort warten auch Spiele, von denen es nur einen Installer von GOG gibt, weil der Client den noch nicht ausführen kann. Du musst nichts tun: Sobald er es kann, erscheinen sie von selbst. Disc-Abbilder und andere Installer werden nicht unterstützt. Lege bei so einem Spiel eine 7z- oder ZIP-Datei oder einen entpackten Ordner dazu.
+
+Freigeben heißt nur, die Startdatei zu speichern, sie steht also in der `game.nfo` des Spiels. Ein Spiel verlässt die Bibliothek wieder, wenn du seine Startdateien entfernst oder [keine seiner Versionen](versions.md#welche-versionen-angeboten-werden) anbietest. Installierte Spiele funktionieren im Client weiter.
 
 ## Weitere Ordner
 
@@ -48,7 +64,7 @@ services:
       - /mnt/user/spiele-alt:/more-games/alt
 ```
 
-Links steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wahl. Ändere diesen Namen später nicht, sonst hält Archieve die Spiele darin für neue. Starte mit `docker compose up -d` neu und lies die Ordner ein. Entfernst du eine Zeile, verschwinden ihre Spiele beim nächsten Einlesen aus der Bibliothek.
+Links steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wahl. Ändere diesen Namen später nicht, sonst hält Archieve die Spiele darin für neue. Starte mit `docker compose up -d` neu und lies die Ordner ein. Entfernst du eine Zeile, verschwinden ihre Spiele beim nächsten Einlesen.
 
 ## Schreibrecht
 

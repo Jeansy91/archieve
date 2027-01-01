@@ -12,4 +12,4 @@ Gib das aktuelle und das neue ein, mit mindestens 10 Zeichen. Alle anderen Gerä
 
 ## Konto löschen
 
-Das kann nur ein Admin, unter **Nutzer**. Installierte Spiele bleiben auf deinem Computer.
+Das kann nur ein Admin, unter **Verwaltung** > **Nutzer**. Installierte Spiele bleiben auf deinem Computer.

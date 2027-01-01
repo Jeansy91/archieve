@@ -16,10 +16,15 @@ Take the last one in the log, every restart without an account creates a new one
 
 ## No games appear
 
-- Have you clicked **Ordner einlesen**? Archieve does not look by itself.
+- Have you clicked **Ordner einlesen** under **Verwaltung** > **Übersicht**? Archieve does not look by itself.
+- Have you released them? See below.
 - Does the container see them? `docker compose exec archieve ls /games`
 - Does the folder belong to somebody else? User 1654 must be able to read it, see [write permission](games-folder.md#write-permission).
 - Names that start with `_` or `.` are skipped.
+
+## The library is empty or games are missing
+
+The library shows only [games that are ready to install](games-folder.md#from-folder-to-library). After an update from 0.1.0 it is empty or shorter until an admin has released them: **Verwaltung** > **Spiele** > **Ohne Installation** > **Alle N freigeben** (release all N). The page of a single game in the **Verwaltung** says what is still missing.
 
 ## Archieve cannot write into folders
 
@@ -27,7 +32,7 @@ Covers and texts are then only in `/data` and not in the games folders. Give use
 
 ## Wrong cover or wrong text
 
-The game is matched with the wrong entry. Choose the right one with **Texte und Bilder auswählen** on the game's page, see [matching](metadata.md#matching). It helps to put the year into the folder's name.
+The game is matched with the wrong entry. Open the game under **Verwaltung** > **Spiele** and choose the right one with **Ändern** under **Zuordnung und Bilder**, see [matching](metadata.md#matching). It helps to put the year into the folder's name.
 
 ## No cover
 
@@ -35,11 +40,11 @@ Right after adding many games: wait, Steam allows only a few requests. A key for
 
 ## The AI writes nothing
 
-The page **KI** shows problems and pauses. Games with an uncertain match are left out, see [what the AI may write](ai-texts.md#what-the-ai-may-write).
+The page **Verwaltung** > **KI** shows problems and pauses. Games with an uncertain match are left out, see [what the AI may write](ai-texts.md#what-the-ai-may-write).
 
-## "Installieren: Noch nicht möglich"
+## "Nicht unterstützt" or "Wartet auf die GOG-Installation"
 
-There is only an installer, a disc image or an archive of an unknown kind in the folder. Archieve needs a portable version as 7z, ZIP or unpacked.
+There is only an installer, a disc image or an archive of an unknown kind in the folder. Archieve needs a portable version as 7z, ZIP or unpacked. Games with an installer from GOG appear by themselves once the client can run it.
 
 ## Too many sign-in attempts
 
@@ -60,7 +65,7 @@ docker compose run --rm --entrypoint sh archieve -c \
 docker compose up -d
 ```
 
-Then create the admin account with the [token from the log](installation.md#start) and click **Ordner einlesen**.
+Then create the admin account with the [token from the log](installation.md#start) and click **Ordner einlesen** under **Verwaltung** > **Übersicht**.
 
 ## Report a bug
 

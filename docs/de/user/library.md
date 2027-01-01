@@ -2,7 +2,7 @@
 
 ![Die Bibliothek](../../screenshots/library-light.webp)
 
-Die Bibliothek zeigt jedes Spiel mit Bild, nach Buchstaben sortiert. Die Buchstaben am Rand springen an die richtige Stelle. Hell oder dunkel folgt der Einstellung deines Systems.
+Die Bibliothek zeigt jedes Spiel, das sich installieren lässt, mit Bild, nach Buchstaben sortiert. Ein Spiel, das ein Admin noch vorbereitet, steht noch nicht darin. Die Buchstaben am Rand springen an die richtige Stelle. Hell oder dunkel folgt der Einstellung deines Systems.
 
 ## Suchen und filtern
 
@@ -19,8 +19,6 @@ Die Reihe mit den Genres filtert die Bibliothek. Spiele mit unbekanntem Genre st
 Sie zeigt Beschreibung, Bilder, Angaben und die vorhandenen Versionen mit dem System, für das sie sind. Die Bilder stehen in einer Reihe: Mit den Pfeilen blätterst du durch, ein Klick zeigt ein Bild groß. Ältere stecken hinter **Ältere Versionen**. Auf dem Handy sind lange Beschreibungen eingeklappt, **Mehr ansehen** zeigt den Rest. Texte aus Wikipedia haben am Ende einen Link zum Artikel.
 
 Fehlt der Text in deiner Sprache, siehst du den anderen. Die Sprache wählst du in [deinem Konto](account.md).
-
-**Installieren: Noch nicht möglich** heißt, dass nur ein Installer oder Disc-Abbild da ist. Damit kann Archieve noch nicht umgehen.
 
 ## Extras
 

@@ -11,13 +11,13 @@ Bei einer großen Bibliothek kann die erste Zuordnung eine Stunde oder länger d
 - **Sicher:** Name und Jahr passen.
 - **Unsicher:** alles andere. Archieve zeigt dann vorläufig die beste Vermutung.
 
-Admins finden unsichere Spiele in der oberen Leiste unter **Zuordnung**, dort öffnet **Auswählen** die Seite zum Spiel. Auf der Seite jedes Spiels führt **Texte und Bilder auswählen** ebenfalls dorthin.
+Admins finden unsichere Spiele unter **Verwaltung** > **Spiele** > **Nicht zugeordnet**. Stimmt die Vermutung, bestätigt **Stimmt** sie, sonst öffnet **Auswählen** die Seite zur Zuordnung. Bei jedem anderen Spiel öffnest du es in der **Verwaltung** und klickst auf seinem Reiter **Metadaten** unter **Zuordnung und Bilder** auf **Ändern**. Ein unsicheres Spiel bleibt außerhalb der Bibliothek.
 
 ### Welche Einträge sind dieses Spiel
 
 Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zum Beispiel die von Steam und von GOG. Fehlt deiner, suche nach einem anderen Begriff oder füge die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata ein. Titel und Ordner des Spiels bleiben.
 
-- Markierst du nichts, sucht Archieve für dieses Spiel nichts mehr.
+- Markierst du nichts, sucht Archieve für dieses Spiel nichts mehr. Es gilt als zugeordnet und lässt sich freigeben.
 - **Automatisch suchen** gibt ein Spiel, über das du entschieden hast, wieder an Archieve.
 
 ### Was Archieve davon nimmt
@@ -29,7 +29,7 @@ Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zu
 
 Deine Wahl ändert Archieve nie von selbst. Entfernst du einen Eintrag, entfernt es, was es von ihm geladen hat. Deine eigenen Texte und Bilder bleiben.
 
-![Unsichere Spiele mit ihren Vorschlägen](../../screenshots/matching-light.webp)
+![Spiele ohne Zuordnung mit ihren Vorschlägen](../../screenshots/matching-light.webp)
 
 ## Bilder von Hand auswählen
 
@@ -91,14 +91,15 @@ Eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler und Beschreibungen. D
 | `picturesource` | freiwillig, Einträge für die Bilder, zum Beispiel `<picturesource>gog:9</picturesource>`, auch mehrere. Fehlt es oder ist es leer, folgen die Bilder den Texten. |
 | `picked` | schreibt Archieve: [von Hand gewählte](#bilder-von-hand-auswählen) Arten von Bildern, zum Beispiel `<picked kind="cover">…</picked>` |
 | `startfiles` | welche Dateien das Spiel starten, siehe unten |
+| `hiddenversions` | Versionen, die [niemand angeboten bekommt](versions.md#welche-versionen-angeboten-werden) |
 
 Ein leeres Element heißt „gibt es nicht“. Fehlt ein Element, behält Archieve, was es weiß. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` eines anderen Programms, rührt Archieve sie nicht an.
 
 ### Welche Dateien das Spiel starten
 
-Meist findet der Client die Datei am Namen, sonst fragt er einmal. Mit **Startdateien** auf der Seite des Spiels legen Admins sie für alle fest. Ein Spiel kann mehrere haben, zum Beispiel für eine Erweiterung oder einen Karteneditor.
+Meist findet der Client die Datei am Namen, sonst fragt er einmal. Admins legen sie für alle fest, unter **Startdateien** auf dem Reiter **Versionen** des Spiels in der **Verwaltung**. Erst [dann erscheint ein Spiel](games-folder.md#vom-ordner-in-die-bibliothek) in der Bibliothek. Ein Spiel kann mehrere haben, zum Beispiel für eine Erweiterung oder einen Karteneditor.
 
-Jeder Eintrag hat eine Datei und auf Wunsch einen Namen und Startparameter. Archieve schlägt die Programme vor, die es in der neuesten Version findet. Der oberste Eintrag ist der Standard: **Spielen** startet ihn. Die anderen bietet der Client in einem Menü daneben an. Windows, Linux und Mac haben je eine eigene Liste.
+Jeder Eintrag hat eine Datei und auf Wunsch einen Namen und Startparameter. Archieve schlägt die Programme vor, die es in der neuesten angebotenen Version findet. **Eintrag hinzufügen** legt einen an. **Speichern** speichert, und bei einem Spiel, das noch nicht in der Bibliothek ist, heißt der Knopf **Freigeben**. Der oberste Eintrag ist der Standard: **Spielen** startet ihn. Die anderen bietet der Client in einem Menü daneben an. Windows, Linux und Mac haben je eine eigene Liste.
 
 In der `game.nfo` sieht das so aus:
 
@@ -116,8 +117,8 @@ Der Pfad gilt ab dem Ordner des installierten Spiels. `linux` und `mac` gehen ge
 
 Archieve sammelt deutsche und englische Texte von Steam, GOG und Wikipedia, soweit sie zu den Einträgen gehören, und zeigt den ersten davon aufgeräumt an. Jeder Nutzer wählt eine [Sprache](../user/account.md#sprache-der-beschreibungen).
 
-Mit **Beschreibung bearbeiten** schreiben Admins einen eigenen Text in Markdown. Der gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Eine [KI](ai-texts.md) kann aus den Quellen einheitliche Texte schreiben.
+Mit **Beschreibung bearbeiten** auf dem Reiter **Metadaten** schreiben Admins einen eigenen Text in Markdown. Der gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Eine [KI](ai-texts.md) kann aus den Quellen einheitliche Texte schreiben.
 
 ## Edition
 
-**Edition angeben** auf der Seite des Spiels setzt, ändert oder entfernt die Edition.
+Das Feld **Edition** auf dem Reiter **Metadaten** setzt, ändert oder entfernt die Edition.

@@ -11,6 +11,20 @@ Archieve ist ein einzelner Docker-Container mit einer eigenen kleinen Datenbank.
 3. [Nutzer und Einladungen](users.md): Konten für Familie und Freunde.
 4. [Reverse Proxy und HTTPS](reverse-proxy.md): für den Zugriff von außen.
 
+## Verwaltung
+
+Alles, was Admins tun, hat einen eigenen Bereich: Klicke in der oberen Leiste auf **Verwaltung**, am Handy unter **Menü**. Es gibt ihn nur im Browser.
+
+| | |
+|---|---|
+| **Übersicht** | was auf dich wartet, und die Ordner einlesen |
+| **Spiele** | Spiele, die **Nicht zugeordnet**, **Ohne Installation** oder **In der Bibliothek** sind, jedes mit einer Seite für **Metadaten** und **Versionen** |
+| **Wünsche** | über [Wünsche](wishes.md) entscheiden |
+| **Nutzer** | [Konten und Einladungen](users.md) |
+| **KI** | [Beschreibungen von einer KI](ai-texts.md) |
+
+Die Bibliothek selbst zeigt nur [Spiele, die sich installieren lassen](games-folder.md#vom-ordner-in-die-bibliothek).
+
 ## Deine Bibliothek
 
 - [Versionen und Updates](versions.md): mehrere Versionen eines Spiels, Updates, Linux und macOS.
@@ -30,6 +44,6 @@ Archieve ist ein einzelner Docker-Container mit einer eigenen kleinen Datenbank.
 
 | | |
 |---|---|
-| **Fertig** | Bibliothek im Browser, Konten, Cover und Beschreibungen, Extras mit Player und Betrachter, Versionen und Updates auf dem Server |
+| **Fertig** | Bibliothek im Browser, Verwaltung, Konten, Cover und Beschreibungen, Extras mit Player und Betrachter, Versionen und Updates auf dem Server |
 | **Früh** | Der Windows-Client: Spiele installieren, aktualisieren, starten und entfernen. Bisher ist er vor allem unter Linux getestet. |
 | **Geplant** | GOG-Installer ausführen, Abhängigkeiten wie Visual C++ und DirectX, ältere Konsolen im Browser, Verbindung mit einem GOG-Konto. Nichts davon gibt es schon. |

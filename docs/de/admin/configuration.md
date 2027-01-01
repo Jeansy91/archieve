@@ -42,4 +42,4 @@ Bindest du für `/data` einen eigenen Ordner ein, muss er dem Nutzer 1654 gehör
 
 ## In der Weboberfläche
 
-Die [KI](ai-texts.md) richtest du unter **KI** ein. Alles zu einem einzelnen Spiel steht auf seiner Seite oder in seiner [`game.nfo`](metadata.md#gamenfo).
+Die [KI](ai-texts.md) richtest du unter **Verwaltung** > **KI** ein. Alles zu einem einzelnen Spiel steht unter **Verwaltung** > **Spiele** oder in seiner [`game.nfo`](metadata.md#gamenfo).

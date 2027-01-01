@@ -46,11 +46,11 @@ Bricht die Verbindung ab oder schließt du den Client, klicke auf **Fortsetzen**
 
 Hat ein Spiel mehr zu starten, etwa eine Erweiterung oder einen Karteneditor, zeigt es der Pfeil neben **Spielen** (**Anderes starten**). Admins [legen diese Einträge](../admin/metadata.md#welche-dateien-das-spiel-starten) auf dem Server fest. Änderungen übernimmt der Client, wenn du die Seite des Spiels öffnest.
 
-Die Leiste links zeigt alle Spiele auf diesem Computer. Dort startest du sie auch, wenn der Server nicht erreichbar ist.
+Die Leiste links zeigt alle Spiele auf diesem Computer. Dort startest du sie auch, wenn der Server nicht erreichbar ist. Installierte Spiele funktionieren auch weiter, wenn sie nicht mehr in der Bibliothek stehen.
 
 ## Ein Spiel aktualisieren
 
-Hat der Server eine neuere Version, steht das auf der Seite des Spiels und in der Leiste (**Update verfügbar**). Klicke auf **Aktualisieren**. Die neueste Version ist die erste in der [Reihenfolge auf dem Server](../admin/versions.md#reihenfolge), auch wenn ein Admin sie selbst festgelegt hat.
+Hat der Server eine neuere Version, steht das auf der Seite des Spiels und in der Leiste (**Update verfügbar**). Klicke auf **Aktualisieren**. Die neueste Version ist die erste angebotene in der [Reihenfolge auf dem Server](../admin/versions.md#reihenfolge), auch wenn ein Admin sie selbst festgelegt hat.
 
 Der Client nimmt die Updates dazwischen oder die ganze neue Version, je nachdem, was weniger zu laden ist. Er schreibt nur geänderte Dateien und braucht auch nur dafür Platz. Spielen kannst du weiter, bis die neuen Dateien eingesetzt werden. Geht vorher etwas schief, bleibt die alte Version spielbar, und mit **Fortsetzen** geht es weiter.
 
@@ -73,7 +73,7 @@ Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der
 
 ## Was er noch nicht kann
 
-- Installer ausführen, zum Beispiel die von GOG.
+- Installer ausführen, zum Beispiel die von GOG. Spiele, von denen es nur den gibt, stehen noch nicht in der Bibliothek.
 - Installieren, was ein Spiel braucht, etwa Visual C++ oder DirectX. Meldet ein Spiel, dass etwas fehlt, installiere es von Microsoft.
 
 ## Wenn etwas nicht klappt

@@ -15,6 +15,8 @@ Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem i
 
 Du bekommst den Client, der zur Version deines Servers gehört. Hat der Server keinen, etwa weil sein Image selbst gebaut ist, führt der Knopf zur [neuesten Version](https://github.com/Jeansy91/archieve/releases/latest) auf GitHub: Nimm dort die Datei mit der Endung `-setup.exe`. Dort steht auch ihre SHA-256-Prüfsumme.
 
+Über deinen Namen oben meldest du dich ab oder änderst [dein Konto](account.md) im Browser.
+
 ## Neue Versionen des Clients
 
 Der Client hält sich selbst aktuell. Er fragt deinen Server regelmäßig, ob der einen neueren Client hat, lädt ihn im Hintergrund und spielt ihn ein, wenn es niemanden stört:

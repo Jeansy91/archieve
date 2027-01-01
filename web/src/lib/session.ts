@@ -25,6 +25,15 @@ export async function loadSession() {
   session.loaded = true;
 }
 
+/** The client asks again who is signed in, because the account can be changed in the browser meanwhile. */
+export async function refreshUser() {
+  const before = session.user;
+  if (!before) return;
+  // Without an answer, what is known stays.
+  const status = await api.status().catch(() => null);
+  if (status && session.user === before) session.user = status.user;
+}
+
 export async function leaveServer() {
   await client.disconnect();
   session.loaded = false;

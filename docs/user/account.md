@@ -1,6 +1,8 @@
 # Your account
 
-Click your name in the top bar.
+In the browser, click your name in the top bar.
+
+In the [Windows client](windows-client.md), click your name, then **Kontoeinstellungen** (account settings). The page opens in your browser, where you sign in the first time. **Abmelden** (sign out) is there too, under your name.
 
 ## Language of the descriptions
 

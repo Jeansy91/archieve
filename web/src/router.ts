@@ -51,7 +51,8 @@ export const router = createRouter({
     { path: "/spiel/:id", name: "game", component: GameView, props: true },
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/wuensche", name: "wishes", component: WishesView },
-    { path: "/konto", name: "account", component: AccountView },
+    // The client manages the account in the browser: there the route only serves to build that address.
+    { path: "/konto", name: "account", component: AccountView, beforeEnter: () => !inClient || { name: "library" } },
     // The client does not offer itself, and installs on its own PC only: there, these addresses lead to the library.
     ...(inClient
       ? []

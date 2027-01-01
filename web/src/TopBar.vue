@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import AccountMenu from "./AccountMenu.vue";
 import AppLogo from "./AppLogo.vue";
 import MediaIcon from "./MediaIcon.vue";
 import { inClient } from "./lib/client";
@@ -9,7 +10,6 @@ import { renewal } from "./lib/renewal";
 import { manages, session } from "./lib/session";
 import { wishNews } from "./lib/wishes";
 
-defineProps<{ /** Signing out is on its way. */ busy: boolean }>();
 const emit = defineEmits<{ signOut: [] }>();
 
 const route = useRoute();
@@ -58,6 +58,12 @@ function close() {
   if (!open.value) return;
   open.value = false;
   button.value?.focus();
+}
+
+/** The menu closes first, so that the focus comes back to its button after the dialog. */
+function signOut() {
+  close();
+  emit("signOut");
 }
 
 /** Also the link of the current page closes the menu. */
@@ -112,7 +118,7 @@ onUnmounted(() => {
       <nav id="main-menu" ref="menu" :class="{ open }" @click="chosen">
         <div v-if="administering" class="menu-group">
           <RouterLink to="/">Zur Bibliothek</RouterLink>
-          <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
+          <button class="quiet" @click="signOut">Abmelden</button>
         </div>
         <template v-else>
           <div class="menu-group">
@@ -129,8 +135,11 @@ onUnmounted(() => {
             <RouterLink v-if="inClient" to="/einstellungen" :aria-label="settingsLabel">
               Einstellungen<span v-if="renewalReady" class="tag" aria-hidden="true">{{ renewalReady }}</span>
             </RouterLink>
-            <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
-            <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
+            <AccountMenu v-if="inClient" @sign-out="signOut" />
+            <template v-else>
+              <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
+              <button class="quiet" @click="signOut">Abmelden</button>
+            </template>
             <RouterLink v-if="manages" to="/verwaltung" class="button quiet admin-link" :aria-label="adminLabel">
               Verwaltung<span v-if="waiting" class="tag" aria-hidden="true">{{ waiting }}</span>
             </RouterLink>

@@ -124,7 +124,7 @@ public partial class DetailsFetcher
                 game.LogoSource = source;
                 break;
             default:
-                (game.PicturesSource, game.PictureCount) = (source, pictures.Count);
+                (game.PicturesSource, game.PictureCount, game.SmallPictures) = (source, pictures.Count, false);
                 break;
         }
         game.Picks = [.. game.Picks.Where(p => p.Kind != kind), .. pictures.Select(p => new PicturePick(kind, p.Id))];
@@ -151,7 +151,7 @@ public partial class DetailsFetcher
             default:
                 for (var i = 0; i < GameMedia.MaxScreenshots; i++)
                     store.Delete(game.Id, $"{i}");
-                (game.PicturesSource, game.PictureCount) = (null, 0);
+                (game.PicturesSource, game.PictureCount, game.SmallPictures) = (null, 0, false);
                 break;
         }
     }

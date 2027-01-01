@@ -173,3 +173,68 @@ public class Game
 
     public DateTime? DetailsCheckedAt { get; set; }
 }
+
+/// <summary>A game that users miss in the library, as a shop knows it. See <see cref="Library.WishList"/>.</summary>
+public class Wish
+{
+    public const string Open = "open";
+    public const string Accepted = "accepted";
+    public const string Declined = "declined";
+    public const string Done = "done";
+
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+
+    /// <summary>"steam:400" or "gog:9".</summary>
+    public required string Source { get; init; }
+
+    public required string Title { get; init; }
+
+    /// <summary>What the shop and Wikidata call it, to recognise it in the library.</summary>
+    public List<string> Names { get; init; } = [];
+
+    public List<int> Years { get; init; } = [];
+
+    /// <summary>Its web page.</summary>
+    public required string Address { get; init; }
+
+    /// <summary>The picture as the shop names it, if known.</summary>
+    public string? PictureAddress { get; set; }
+
+    public string State { get; set; } = Open;
+
+    /// <summary>Why it was declined.</summary>
+    public string? Reason { get; set; }
+
+    public DateTime CreatedAt { get; init; }
+
+    /// <summary>In cents, 0 is free. Null if the shop names no price.</summary>
+    public long? PriceCents { get; set; }
+
+    public string? PriceCurrency { get; set; }
+
+    /// <summary>When the shop last answered about the price, null if it never did.</summary>
+    public DateTime? PriceCheckedAt { get; set; }
+
+    /// <summary>The game that fulfilled it. No foreign key: the wish outlives it.</summary>
+    public Guid? GameId { get; set; }
+
+    /// <summary>A game that may be the wished one, for an admin to decide.</summary>
+    public Guid? SuggestedGameId { get; set; }
+
+    /// <summary>Games that an admin said are not the wished one.</summary>
+    public List<Guid> NotGames { get; init; } = [];
+
+    public List<WishUser> Users { get; init; } = [];
+}
+
+/// <summary>Somebody who wishes for a game.</summary>
+public class WishUser
+{
+    public Guid WishId { get; init; }
+    public Guid UserId { get; init; }
+    public User User { get; init; } = null!;
+    public DateTime JoinedAt { get; init; }
+
+    /// <summary>A decision that the user has not seen yet.</summary>
+    public bool HasNews { get; set; }
+}

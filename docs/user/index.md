@@ -4,6 +4,7 @@ This guide is for everybody with an account on an Archieve server. Installing an
 
 - [Getting started](getting-started.md): accept an invitation and sign in.
 - [Library](library.md): find games, read about them, listen to soundtracks.
+- [Wishes](wishes.md): ask for a game that is missing.
 - [Windows client](windows-client.md): install and play games.
 - [Your account](account.md): password and language.
 

@@ -9,6 +9,7 @@ import { inClient } from "./lib/client";
 import { installed } from "./lib/installed";
 import { stop } from "./lib/player";
 import { leaveServer, manages, session, signOut } from "./lib/session";
+import { loadWishNews, wishNews } from "./lib/wishes";
 
 const router = useRouter();
 const { busy, error, run } = useAction();
@@ -26,6 +27,18 @@ watch(
     if (!user && session.loaded) router.push({ name: "login" });
   },
 );
+
+watch([() => session.user?.id, () => router.currentRoute.value.fullPath], loadWishNews);
+
+const wishCount = computed(() => wishNews.news + (manages.value ? wishNews.waiting : 0));
+const wishLabel = computed(() => {
+  if (!wishCount.value) return undefined;
+  const { news, waiting } = wishNews;
+  const parts = ["Wünsche"];
+  if (news) parts.push(news === 1 ? "1 Neuigkeit" : `${news} Neuigkeiten`);
+  if (manages.value && waiting) parts.push(waiting === 1 ? "1 wartet auf dich" : `${waiting} warten auf dich`);
+  return parts.join(", ");
+});
 
 const reload = () => location.reload();
 
@@ -53,6 +66,9 @@ async function changeServer() {
           <RouterLink to="/" class="brand"><AppLogo />Archieve</RouterLink>
           <nav>
             <RouterLink to="/">Bibliothek</RouterLink>
+            <RouterLink to="/wuensche" :aria-label="wishLabel">
+              Wünsche<span v-if="wishCount" class="tag" aria-hidden="true">{{ wishCount }}</span>
+            </RouterLink>
             <RouterLink v-if="manages" to="/nutzer">Nutzer</RouterLink>
             <RouterLink v-if="manages" to="/zuordnung">Zuordnung</RouterLink>
             <RouterLink v-if="manages" to="/ki">KI</RouterLink>

@@ -20,6 +20,7 @@ Archieve is a single Docker container with its own small database. Your games st
 - [Extras](extras.md): soundtracks, manuals, artbooks.
 - [Covers, details and matching](metadata.md): where pictures and texts come from, and how to correct them.
 - [Descriptions written by an AI](ai-texts.md): optional.
+- [Wishes](wishes.md): games that your users miss.
 
 ## Run it
 

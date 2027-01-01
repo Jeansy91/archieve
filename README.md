@@ -132,6 +132,7 @@ Invite others with a link. Everybody has an account, only admins edit.
 | **Covers** | From the folder, SteamGridDB, Steam or GOG, otherwise a drawing |
 | **Descriptions** | [Optionally written by an AI](docs/admin/ai-texts.md) of your choice, compared with the sources before they are saved |
 | **Search** | The best match shown large, filters by genre |
+| **Wishes** | Users [wish for missing games](docs/user/wishes.md), admins decide, and Archieve ticks them off when the game is there |
 | **Downloads** | [Continue](docs/user/windows-client.md#interrupted-downloads) in the middle of an archive, unpacked games are sent compressed |
 | **Backup** | The database is [copied every day](docs/admin/backup-and-updates.md) and restored by itself if it is damaged |
 | **Display** | Light and dark |

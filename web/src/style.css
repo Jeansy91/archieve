@@ -1872,6 +1872,14 @@ button.danger::before {
   margin-top: 0.75rem;
 }
 
+/* Wishes: questions and forms take their own line below a row. */
+.matches .more {
+  flex-basis: 100%;
+}
+.matches > li:focus:not(:focus-visible) {
+  outline: none;
+}
+
 /* Choosing the entry of a game. */
 .picker,
 .picker fieldset {

@@ -11,6 +11,8 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<Game> Games => Set<Game>();
+    public DbSet<Wish> Wishes => Set<Wish>();
+    public DbSet<WishUser> WishUsers => Set<WishUser>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -19,6 +21,10 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
         model.Entity<Session>().HasIndex(s => s.TokenHash).IsUnique();
         model.Entity<Invite>().HasIndex(i => i.TokenHash).IsUnique();
         model.Entity<Game>().HasIndex(g => g.Folder).IsUnique();
+        model.Entity<Wish>().HasIndex(w => w.Source).IsUnique();
+        model.Entity<WishUser>().HasKey(u => new { u.WishId, u.UserId });
+        model.Entity<Wish>().HasMany(w => w.Users).WithOne().HasForeignKey(u => u.WishId);
+        model.Entity<WishUser>().HasOne(u => u.User).WithMany().HasForeignKey(u => u.UserId);
         // One JSON text. The migration "MehrereStartdateien" writes it too, with the same property names.
         model.Entity<Game>().Property(g => g.StartEntries).HasConversion(
             v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),

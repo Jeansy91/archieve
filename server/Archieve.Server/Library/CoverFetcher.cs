@@ -6,7 +6,7 @@ namespace Archieve.Server.Library;
 /// <summary>Fetches missing covers in the background, because hundreds of them take minutes.</summary>
 public class CoverFetcher(
     IServiceScopeFactory scopes, DetailsFetcher details, GameMedia media, SteamLimit steamLimit,
-    ILogger<CoverFetcher> logger) : BackgroundService
+    WishList wishes, ILogger<CoverFetcher> logger) : BackgroundService
 {
     private readonly SemaphoreSlim _requests = new(0);
     private int _open;
@@ -35,6 +35,7 @@ public class CoverFetcher(
                 // Last, so that new covers are written too. After that, every folder is complete.
                 var writing = await WriteAsync(ct);
                 Problem = fetching is null ? writing : $"{fetching} {writing}".Trim();
+                await TickOffAsync(ct);
             }
             catch (Exception e) when (!ct.IsCancellationRequested)
             {
@@ -45,6 +46,19 @@ public class CoverFetcher(
             {
                 Interlocked.Decrement(ref _open);
             }
+        }
+    }
+
+    // Before IsBusy drops, so that whoever waited for a scan sees the fulfilled wishes too.
+    private async Task TickOffAsync(CancellationToken ct)
+    {
+        try
+        {
+            await wishes.CheckAsync(ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError(e, "Checking the wish list failed.");
         }
     }
 

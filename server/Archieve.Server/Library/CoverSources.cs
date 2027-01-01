@@ -1,5 +1,7 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Archieve.Server.Library;
@@ -107,14 +109,70 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
 
 /// <summary>A game as GOG lists it.</summary>
 public record GogProduct(
-    string Id, string Title, string? Slug, string? Cover, string? Genre, string? Developer, string? ReleaseDate);
+    string Id, string Title, string? Slug, string? Cover, string? Genre, string? Developer, string? ReleaseDate,
+    StorePrice? Price = null);
+
+/// <summary>What a shop asks for a game, 0 is free.</summary>
+/// <remarks>Read from loose JSON: a price in an odd form must not break what else the shop says.</remarks>
+public record StorePrice(long Cents, string? Currency)
+{
+    private const long MaxCents = 100_000_000;
+
+    /// <summary>Steam's "price_overview", which has cents.</summary>
+    public static StorePrice? OfSteam(JsonElement? overview) =>
+        overview is { ValueKind: JsonValueKind.Object } price
+        && price.TryGetProperty("final", out var final) && final.ValueKind == JsonValueKind.Number
+        && final.TryGetInt64(out var cents) && cents is >= 0 and <= MaxCents
+            ? new StorePrice(cents, TextOf(price, "currency"))
+            : null;
+
+    /// <summary>GOG's "price", whose "finalMoney" has a text such as "9.99".</summary>
+    public static StorePrice? OfGog(JsonElement? price) =>
+        price is { ValueKind: JsonValueKind.Object } known
+        && known.TryGetProperty("finalMoney", out var money) && money.ValueKind == JsonValueKind.Object
+        && decimal.TryParse(TextOf(money, "amount"), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
+        && amount <= MaxCents / 100
+            ? new StorePrice((long)Math.Round(amount * 100), TextOf(money, "currency"))
+            : null;
+
+    private static string? TextOf(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+}
+
+/// <summary>Loads the portrait picture of an entry that is not a game of the library.</summary>
+public static class ShopPicture
+{
+    /// <summary>Loads only from the picture hosts of the shops, never from an address a caller names.</summary>
+    /// <param name="listed">The picture as the shop names it, if known.</param>
+    /// <returns>Null if there is none or the shop did not answer.</returns>
+    public static async Task<byte[]?> LoadAsync(
+        string source, string? listed, SteamStore steam, GogCatalog gog, CancellationToken ct)
+    {
+        var entry = new Entry("", source, null);
+        byte[]? picture = null;
+        try
+        {
+            if (entry.SteamId is { } app)
+                picture = await steam.PictureAsync(SteamStore.CoverAddress(app), ct)
+                    ?? (listed is null ? null : await steam.PictureAsync(listed, ct));
+            else if (entry.GogId is not null && listed is not null)
+                picture = await gog.PictureAsync(listed, ct);
+        }
+        catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+        return picture is null || PictureStore.TypeOf(picture) is null ? null : picture;
+    }
+}
 
 /// <summary>The catalogue behind the GOG shop. Public, but GOG does not document it.</summary>
 public partial class GogCatalog(HttpClient http) : ICoverSource
 {
     private record Answer(List<Product>? Products);
     private record Product(
-        string Id, string Title, string? Slug, string? CoverVertical, List<Genre>? Genres, List<string>? Developers, string? ReleaseDate);
+        string Id, string Title, string? Slug, string? CoverVertical, List<Genre>? Genres, List<string>? Developers, string? ReleaseDate,
+        JsonElement? Price);
     private record Genre(string Name);
 
     public string Name => "GOG";
@@ -134,7 +192,8 @@ public partial class GogCatalog(HttpClient http) : ICoverSource
             $"https://catalog.gog.com/v1/catalog?limit=20&query=like:{term}&order=desc:score&productType=in:game,pack"
             + "&countryCode=DE&locale=de-DE&currencyCode=EUR", ct);
         return [.. (answer?.Products ?? []).Select(p => new GogProduct(
-            p.Id, p.Title, p.Slug, p.CoverVertical, p.Genres?.FirstOrDefault()?.Name, p.Developers?.FirstOrDefault(), p.ReleaseDate))];
+            p.Id, p.Title, p.Slug, p.CoverVertical, p.Genres?.FirstOrDefault()?.Name, p.Developers?.FirstOrDefault(), p.ReleaseDate,
+            StorePrice.OfGog(p.Price)))];
     }
 }
 
@@ -178,6 +237,30 @@ public partial class SteamStore(HttpClient http, SteamLimit limit) : ICoverSourc
         var answer = await http.GetFromJsonAsync<Answer>(
             $"https://store.steampowered.com/api/storesearch/?term={term}&l=german&cc=DE", ct);
         return answer?.Items ?? [];
+    }
+
+    /// <summary>The prices of many games in one request.</summary>
+    /// <returns>Only the games Steam answered about, null for a price it does not name.</returns>
+    public async Task<Dictionary<long, StorePrice?>?> PricesAsync(IReadOnlyCollection<long> apps, CancellationToken ct)
+    {
+        await limit.WaitAsync(ct);
+        var answer = await http.GetFromJsonAsync<Dictionary<string, JsonElement>>(
+            $"https://store.steampowered.com/api/appdetails?appids={string.Join(',', apps)}&filters=price_overview&cc=DE", ct);
+        if (answer is null)
+            return null;
+        var prices = new Dictionary<long, StorePrice?>();
+        foreach (var app in apps)
+        {
+            if (!answer.TryGetValue($"{app}", out var entry) || entry.ValueKind != JsonValueKind.Object
+                || !entry.TryGetProperty("data", out var data))
+                continue;
+            // For free games "data" is an empty array.
+            prices[app] = data.ValueKind == JsonValueKind.Object
+                && data.TryGetProperty("price_overview", out var price)
+                    ? StorePrice.OfSteam(price)
+                    : null;
+        }
+        return prices;
     }
 }
 

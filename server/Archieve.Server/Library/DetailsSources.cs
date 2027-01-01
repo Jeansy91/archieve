@@ -1,6 +1,7 @@
 using Archieve.Server.Data;
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -42,8 +43,14 @@ public record SteamPage(
     List<SteamPage.Genre>? Genres,
     List<string>? Developers,
     [property: JsonPropertyName("release_date")] SteamPage.Date_? ReleaseDate,
-    List<SteamPage.Screenshot>? Screenshots)
+    List<SteamPage.Screenshot>? Screenshots,
+    [property: JsonPropertyName("is_free")] JsonElement? IsFree = null,
+    [property: JsonPropertyName("price_overview")] JsonElement? PriceOverview = null)
 {
+    /// <summary>Null if the page names no price.</summary>
+    public StorePrice? Price() =>
+        IsFree is { ValueKind: JsonValueKind.True } ? new StorePrice(0, null) : StorePrice.OfSteam(PriceOverview);
+
     public record Genre(string Description);
     public record Date_(string? Date);
     public record Screenshot(

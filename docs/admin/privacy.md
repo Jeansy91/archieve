@@ -7,6 +7,8 @@ There is no telemetry, no account with us and no cloud. Your browser and the cli
 | To | When | What |
 |---|---|---|
 | Steam, GOG | for each game | the title, to find covers, details and texts |
+| Steam, GOG, Wikidata | when somebody searches for a [wish](wishes.md) | the search text |
+| Steam, GOG | for prices of wishes, at most once a day | the number or title of the game |
 | Wikidata, Wikipedia | for each game | the title |
 | SteamGridDB | only with your key | the title |
 | The AI provider you choose | only if you set it up | title, edition and the texts found |
@@ -20,6 +22,7 @@ Pictures and texts are downloaded once and then come from your server. The fonts
 - **Passwords** only as hashes (PBKDF2).
 - **Sessions** last 30 days and are renewed when used. Changing the password signs out all other devices.
 - **Invitations** are valid for 7 days and for one account.
+- **Wishes** with the names of those who share them. Only admins see the names.
 - **The key for the AI** in plain text in `/data/ai.json`, readable only on the server. The app never shows it again.
 - **The client** keeps its session in your Windows user folder, not encrypted.
 

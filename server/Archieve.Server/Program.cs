@@ -60,6 +60,7 @@ services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
 services.AddSingleton<SteamLimit>();
 services.AddSingleton<SourcePauses>();
 services.AddSingleton<GameMatcher>();
+services.AddSingleton<WishList>();
 // The order counts: the first source that has a cover wins.
 AddCoverSource<SteamGridDb>();
 AddCoverSource<GogCatalog>();
@@ -176,6 +177,7 @@ ClientEndpoints.Map(api);
 ExtraEndpoints.Map(api);
 AiEndpoints.Map(api);
 MatchEndpoints.Map(api);
+WishEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 
 // Every other address belongs to the web UI, which has its own router.

@@ -15,7 +15,8 @@ The link is valid for 7 days and for exactly one account. You can withdraw it wi
 |---|---|---|
 | See, download and install all games | yes | yes |
 | Change their own password and language | yes | yes |
-| Read the folders, edit games, matching, AI | no | yes |
+| [Wish for games](../user/wishes.md) | yes | yes |
+| Read the folders, edit games, matching, AI, decide about wishes | no | yes |
 | Invite, delete and promote others | no | yes |
 
 Everybody sees all games. Admins edit and manage in the browser only, the Windows client does not show these functions.
@@ -24,6 +25,6 @@ Everybody sees all games. Admins edit and manage in the browser only, the Window
 
 ## Forgotten password
 
-There is no reset yet. Delete the account and send a new invitation. Only the password and the language are lost, because nothing else depends on an account.
+There is no reset yet. Delete the account and send a new invitation. Only the password, the language and their wishes are lost, because nothing else depends on an account.
 
 If the only admin has forgotten the password: [start over](troubleshooting.md#the-only-admin-has-forgotten-the-password).

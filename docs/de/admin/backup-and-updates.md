@@ -5,7 +5,7 @@
 | | Wo | Kommt von selbst zurück |
 |---|---|---|
 | Titel, Texte, Cover, Reihenfolge der Versionen | in den Spieleordnern | ja, aus den Ordnern |
-| Konten und Einladungen | in der Datenbank | aus der täglichen Sicherung |
+| Konten, Einladungen und [Wünsche](wishes.md) | in der Datenbank | aus der täglichen Sicherung |
 | Anbieter und Schlüssel der KI | `/data/ai.json` | nein, neu eingeben |
 | Deine Spiele | in den Spieleordnern | nein, sichere sie selbst |
 

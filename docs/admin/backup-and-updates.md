@@ -5,7 +5,7 @@
 | | Where | Comes back by itself |
 |---|---|---|
 | Titles, texts, covers, order of versions | in the games folders | yes, from the folders |
-| Accounts and invitations | in the database | from the daily copy |
+| Accounts, invitations and [wishes](wishes.md) | in the database | from the daily copy |
 | Provider and key of the AI | `/data/ai.json` | no, enter it again |
 | Your games | in the games folders | no, back them up yourself |
 

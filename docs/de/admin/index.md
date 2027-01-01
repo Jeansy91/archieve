@@ -17,6 +17,7 @@ Archieve ist ein einzelner Docker-Container mit einer eigenen kleinen Datenbank.
 - [Extras](extras.md): Soundtracks, Handbücher, Artbooks.
 - [Cover, Angaben und Zuordnung](metadata.md): woher Bilder und Texte kommen und wie du sie korrigierst.
 - [Beschreibungen von einer KI](ai-texts.md): auf Wunsch.
+- [Wünsche](wishes.md): Spiele, die deinen Nutzern fehlen.
 
 ## Betreiben
 

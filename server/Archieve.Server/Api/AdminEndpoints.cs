@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Archieve.Server.Auth;
 using Archieve.Server.Data;
+using Archieve.Server.Library;
 using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
@@ -41,12 +42,12 @@ public static class AdminEndpoints
         return changed == 0 ? Problems.NotFound("Diesen Nutzer gibt es nicht mehr.") : Results.NoContent();
     }
 
-    private static async Task<IResult> DeleteUser(Guid id, ClaimsPrincipal principal, ArchieveDb db)
+    private static async Task<IResult> DeleteUser(Guid id, ClaimsPrincipal principal, WishList wishes)
     {
         if (id == SessionAuth.UserId(principal))
             return Problems.Conflict("Du kannst dich nicht selbst löschen.");
-        var deleted = await db.Users.Where(u => u.Id == id).ExecuteDeleteAsync();
-        return deleted == 0 ? Problems.NotFound("Diesen Nutzer gibt es nicht mehr.") : Results.NoContent();
+        // Through the wish list, which drops wishes that nobody wishes any more.
+        return await wishes.DeleteUserAsync(id) ? Results.NoContent() : Problems.NotFound("Diesen Nutzer gibt es nicht mehr.");
     }
 
     private static async Task<List<InviteInfo>> ListInvites(ArchieveDb db, TimeProvider time)

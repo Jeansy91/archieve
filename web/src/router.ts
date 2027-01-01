@@ -11,6 +11,7 @@ import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
 import MatchView from "./views/MatchView.vue";
 import MatchesView from "./views/MatchesView.vue";
+import SettingsView from "./views/SettingsView.vue";
 import UsersView from "./views/UsersView.vue";
 import WishesView from "./views/WishesView.vue";
 
@@ -34,6 +35,7 @@ export const router = createRouter({
     { path: "/konto", name: "account", component: AccountView },
     // The client does not offer itself: there, the address leads to the library.
     ...(inClient ? [] : [{ path: "/windows-client", name: "client", component: ClientView }]),
+    ...(inClient ? [{ path: "/einstellungen", name: "settings", component: SettingsView }] : []),
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
     { path: "/zuordnung", name: "matches", component: MatchesView, meta: { admin: true } },
     { path: "/ki", name: "ai", component: AiView, meta: { admin: true } },

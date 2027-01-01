@@ -317,7 +317,7 @@ async fn a_deletion_list_counts_when_a_chain_is_installed() {
             &[(DELETION_LIST, b"sub/GONE.txt"), ("b.txt", b"zwei")],
         );
         step(&setup, "2", "3", false, &[("c.bin", &noise(1, 100_000))]);
-        setup.games.prepare(ID, "Spiel", None).unwrap();
+        setup.games.prepare(ID, "Spiel", None, None).unwrap();
         setup.games.install(&setup.connection, ID).await;
         setup.assert_ready(ID);
         let found = tree(&setup.game_folder());
@@ -791,7 +791,7 @@ async fn a_cancelled_update_goes_on_or_is_given_up() {
         let (_, begun) = failure(&setup);
         assert!(!begun);
         assert!(setup.workshop_of_update().exists());
-        let error = setup.games.prepare(ID, "Spiel", None).unwrap_err();
+        let error = setup.games.prepare(ID, "Spiel", None, None).unwrap_err();
         assert!(error.contains("schon installiert"), "{error}");
         setup.remote.lock().unwrap().then = None;
         setup.asked();
@@ -963,6 +963,37 @@ async fn games_of_an_older_client_can_be_updated() {
     whole(&setup, "2", false, &[("a.txt", b"ganz neu")]);
     update(&setup).await;
     assert_updated(&setup, "2");
+}
+
+#[tokio::test]
+async fn games_in_other_and_removed_folders_are_updated() {
+    let setup = Setup::new().await;
+    whole(&setup, "1", false, &[("a.txt", b"alt")]);
+    let second = setup.folder.with_file_name("second");
+    setup.games.choose_folder(second.clone(), None).unwrap();
+    setup
+        .games
+        .prepare(ID, "Spiel", None, Some(second.clone()))
+        .unwrap();
+    setup.games.install(&setup.connection, ID).await;
+    setup.assert_ready(ID);
+
+    for (version, text) in [("2", "ganz neu"), ("3", "noch neuer")] {
+        whole(&setup, version, false, &[("a.txt", text.as_bytes())]);
+        update(&setup).await;
+        let shown = setup.shown(ID).unwrap();
+        assert!(shown.update.is_none());
+        assert_eq!(shown.version.as_deref(), Some(version));
+        assert_eq!(
+            fs::read_to_string(second.join("Spiel/a.txt")).unwrap(),
+            text
+        );
+        assert!(!setup.game_folder().exists());
+        // The second time, the folder is not listed anymore.
+        if version == "2" {
+            setup.games.remove_folder(&second).unwrap();
+        }
+    }
 }
 
 #[tokio::test]

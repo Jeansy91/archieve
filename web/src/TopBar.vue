@@ -97,6 +97,7 @@ onUnmounted(() => {
         </div>
         <div class="menu-group">
           <RouterLink v-if="!inClient" to="/windows-client">Client</RouterLink>
+          <RouterLink v-if="inClient" to="/einstellungen">Einstellungen</RouterLink>
           <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
           <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
         </div>

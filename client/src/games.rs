@@ -16,7 +16,7 @@ use tokio::sync::watch;
 
 use crate::{
     connection::{Connection, NOT_SAVED, file_name, write_json},
-    programs,
+    drives, programs,
     unpack::{STOPPED, inside},
 };
 
@@ -33,6 +33,7 @@ const MARKER: &str = ".archieve.json";
 const READY: &str = "ready";
 const INTERRUPTED: &str = "Die Installation wurde unterbrochen.";
 const UPDATE_INTERRUPTED: &str = "Das Update wurde unterbrochen.";
+const NOT_LISTED: &str = "Diesen Ordner gibt es in deinen Einstellungen nicht mehr.";
 const SYSTEM: &str = if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {
@@ -60,8 +61,10 @@ pub struct Choice {
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Saved {
-    /// Where new games go.
+    /// Where new games go, unless the user picks another one. An older client only knows this.
     folder: Option<PathBuf>,
+    /// All games folders, the default among them. At most one per drive.
+    folders: Vec<PathBuf>,
     games: Vec<Installed>,
     /// Not finished yet. They can go on after a restart.
     pending: Vec<Wanted>,
@@ -192,8 +195,17 @@ struct Busy {
 
 #[derive(Serialize)]
 pub struct Overview {
+    /// The default one.
     folder: Option<PathBuf>,
+    folders: Vec<GamesFolder>,
     games: Vec<Shown>,
+}
+
+#[derive(Serialize)]
+pub struct GamesFolder {
+    path: PathBuf,
+    /// Installed there, or on their way.
+    games: usize,
 }
 
 pub struct Games {
@@ -204,10 +216,14 @@ pub struct Games {
     busy: Mutex<Busy>,
     /// Games are installed one after the other.
     turn: tokio::sync::Mutex<()>,
+    /// Held while a games folder is chosen, so that no two get onto one drive.
+    choosing: Mutex<()>,
     /// Tells the window to look again.
     changed: Box<dyn Fn() + Send + Sync>,
     /// How much is free on the drive of a folder.
     free_space: fn(&Path) -> io::Result<u64>,
+    /// Whether two folders are on the same drive.
+    same_drive: fn(&Path, &Path) -> bool,
     /// The first wait before loading a file is tried again, halved.
     pause: Duration,
     /// Applying an update stops after so many steps, as if the client had died.
@@ -231,6 +247,7 @@ impl Games {
                 wanted.folder = saved.folder.clone().unwrap_or_default();
             }
         }
+        saved.tidy_folders();
         // The ids and folders end up in paths that are written to and deleted.
         saved
             .games
@@ -255,8 +272,10 @@ impl Games {
             saved: Mutex::new(saved),
             busy: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
+            choosing: Mutex::default(),
             changed: Box::new(changed),
             free_space: |folder| fs4::available_space(folder),
+            same_drive: drives::same,
             pause: Duration::from_secs(1),
             #[cfg(test)]
             crash_after: None,
@@ -317,8 +336,21 @@ impl Games {
         });
         let mut games: Vec<Shown> = installed.chain(pending).collect();
         games.sort_by_cached_key(|g| g.title.to_lowercase());
+        let folders = (saved.folders.iter())
+            .map(|path| {
+                let installed = saved.games.iter();
+                let installed = installed.filter(|g| g.folder.parent() == Some(path));
+                let coming = saved.pending.iter();
+                let coming = coming.filter(|w| !w.update && w.folder == *path);
+                GamesFolder {
+                    path: path.clone(),
+                    games: installed.count() + coming.count(),
+                }
+            })
+            .collect();
         Overview {
             folder: saved.folder,
+            folders,
             games,
         }
     }
@@ -327,26 +359,114 @@ impl Games {
         self.current().folder
     }
 
-    /// Games that are already installed stay where they are.
-    pub fn set_folder(&self, folder: PathBuf) -> Result<(), String> {
+    /// Adds a games folder, or puts it in the place of `replacing`. Games that are already
+    /// installed stay where they are.
+    pub fn choose_folder(&self, folder: PathBuf, replacing: Option<&Path>) -> Result<(), String> {
         if !folder.is_absolute() {
             return Err("Dieser Ordner lässt sich nicht verwenden.".into());
+        }
+        let _choosing = self.choosing.lock().unwrap();
+        let listed = self.current().folders;
+        if let Some(old) = replacing {
+            if !listed.iter().any(|f| f == old) {
+                return Err(NOT_LISTED.into());
+            }
+            if old == folder {
+                return Ok(());
+            }
+        }
+        if listed.contains(&folder) {
+            return Err("Dieser Ordner ist schon eingetragen.".into());
+        }
+        let mut others = listed.iter().filter(|f| replacing != Some(f.as_path()));
+        if let Some(other) = others.find(|other| (self.same_drive)(other, &folder)) {
+            return Err(format!(
+                "Auf diesem Laufwerk ist schon „{}“ eingetragen. Pro Laufwerk geht ein Ordner, du kannst ihn ändern.",
+                other.display()
+            ));
         }
         fs::create_dir_all(folder.join(WORKSHOP)).map_err(|_| {
             "In diesen Ordner kann Archieve nicht schreiben. Wähle einen anderen.".to_string()
         })?;
-        self.change(|saved| saved.folder = Some(folder))
+        self.try_change(|saved| {
+            match replacing {
+                Some(old) => {
+                    // It may have been removed in the meantime.
+                    let place = saved.folders.iter_mut().find(|f| *f == old);
+                    place.ok_or(NOT_LISTED)?.clone_from(&folder);
+                    if saved.folder.as_deref() == Some(old) {
+                        saved.folder = Some(folder);
+                    }
+                }
+                None => {
+                    saved.folders.push(folder.clone());
+                    saved.folder.get_or_insert(folder);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Where new games go from now on.
+    pub fn set_default_folder(&self, folder: &Path) -> Result<(), String> {
+        self.try_change(|saved| {
+            if !saved.folders.iter().any(|f| f == folder) {
+                return Err(NOT_LISTED.into());
+            }
+            saved.folder = Some(folder.into());
+            Ok(())
+        })
+    }
+
+    /// Only forgets the folder. Nothing on the drive is touched, and its games stay.
+    pub fn remove_folder(&self, folder: &Path) -> Result<(), String> {
+        self.try_change(|saved| {
+            if !saved.folders.iter().any(|f| f == folder) {
+                return Err(NOT_LISTED.into());
+            }
+            if saved.folders.len() == 1 {
+                return Err("Einen Ordner brauchst du mindestens. Du kannst ihn ändern.".into());
+            }
+            saved.folders.retain(|f| f != folder);
+            if saved.folder.as_deref() == Some(folder) {
+                saved.folder = saved.folders.first().cloned();
+            }
+            Ok(())
+        })
+    }
+
+    /// Free bytes on the drive of a games folder. None if it cannot be read.
+    pub fn space_of(&self, folder: &Path) -> Option<u64> {
+        if !self.current().folders.iter().any(|f| f == folder) {
+            return None;
+        }
+        (self.free_space)(folder).ok()
     }
 
     /// Notes that the game is wanted. `install` then does the work.
-    pub fn prepare(&self, id: &str, title: &str, version: Option<String>) -> Result<(), String> {
+    /// Without a folder, it goes into the default one.
+    pub fn prepare(
+        &self,
+        id: &str,
+        title: &str,
+        version: Option<String>,
+        folder: Option<PathBuf>,
+    ) -> Result<(), String> {
         if !valid_id(id) {
             return Err("Dieses Spiel gibt es nicht.".into());
         }
-        let Some(current) = self.folder() else {
-            return Err("Wähle zuerst einen Ordner für deine Spiele.".into());
+        let saved = self.current();
+        // A retry goes on where the download already is, even if that folder is not listed anymore.
+        let earlier = saved.pending.iter().find(|w| w.id == id);
+        let target = match (earlier, folder) {
+            (Some(earlier), _) => earlier.folder.clone(),
+            (None, Some(folder)) if saved.folders.contains(&folder) => folder,
+            (None, Some(_)) => return Err(NOT_LISTED.into()),
+            (None, None) => saved
+                .folder
+                .ok_or("Wähle zuerst einen Ordner für deine Spiele.")?,
         };
-        if self.current().games.iter().any(|g| g.id == id) {
+        if saved.games.iter().any(|g| g.id == id) {
             return Err("Dieses Spiel ist schon installiert.".into());
         }
         {
@@ -357,15 +477,12 @@ impl Games {
             jobs.insert(id.into(), Job::new());
         }
         let noted = self.change(|saved| {
-            // A retry goes on where the download already is.
-            let earlier = saved.pending.iter().find(|w| w.id == id);
-            let folder = earlier.map_or(current, |w| w.folder.clone());
             saved.pending.retain(|w| w.id != id);
             saved.pending.push(Wanted {
                 id: id.into(),
                 title: title.into(),
                 version,
-                folder,
+                folder: target,
                 update: false,
             });
         });
@@ -485,7 +602,7 @@ impl Games {
     fn protected(&self, id: &str) -> Vec<PathBuf> {
         let saved = self.current();
         let games = saved.games.into_iter().filter(|g| g.id != id);
-        (saved.folder.into_iter())
+        (saved.folders.into_iter())
             .chain(games.map(|g| g.folder))
             .chain(saved.pending.into_iter().map(|w| w.folder))
             .collect()
@@ -865,9 +982,34 @@ impl Games {
     }
 
     fn change(&self, change: impl FnOnce(&mut Saved)) -> Result<(), String> {
+        self.try_change(|saved| {
+            change(saved);
+            Ok(())
+        })
+    }
+
+    /// A change that fails has to leave everything as it was, and nothing is written.
+    fn try_change(
+        &self,
+        change: impl FnOnce(&mut Saved) -> Result<(), String>,
+    ) -> Result<(), String> {
         let mut saved = self.saved.lock().unwrap();
-        change(&mut saved);
+        change(&mut saved)?;
         write_json(&self.file, &*saved).map_err(|_| NOT_SAVED.into())
+    }
+}
+
+impl Saved {
+    /// An older client only wrote `folder`, and the file may have been edited by hand.
+    fn tidy_folders(&mut self) {
+        let mut seen = HashSet::new();
+        self.folders
+            .retain(|f| f.is_absolute() && seen.insert(f.clone()));
+        match self.folder.clone().filter(|f| f.is_absolute()) {
+            Some(default) if !self.folders.contains(&default) => self.folders.insert(0, default),
+            Some(_) => {}
+            None => self.folder = self.folders.first().cloned(),
+        }
     }
 }
 
@@ -1394,6 +1536,13 @@ mod tests {
         answer(status, &headers, &body, send)
     }
 
+    /// The temporary folder is one drive, so the tests say what counts as one.
+    fn load(root: &Path) -> Arc<Games> {
+        let mut games = Games::load(&root.join("data"), || {});
+        games.same_drive = |_, _| false;
+        Arc::new(games)
+    }
+
     pub(super) struct Setup {
         root: PathBuf,
         pub(super) folder: PathBuf,
@@ -1416,8 +1565,8 @@ mod tests {
             let address = serve(move |request| respond(&shared, request)).await;
             let connection = Connection::load(root.join("data/connection.json"));
             connection.connect(&address).await.unwrap();
-            let games = Arc::new(Games::load(&root.join("data"), || {}));
-            games.set_folder(folder.clone()).unwrap();
+            let games = load(&root);
+            games.choose_folder(folder.clone(), None).unwrap();
             Self {
                 root,
                 folder,
@@ -1437,7 +1586,7 @@ mod tests {
         }
 
         pub(super) async fn install(&self, id: &str, title: &str) {
-            self.games.prepare(id, title, None).unwrap();
+            self.games.prepare(id, title, None, None).unwrap();
             self.games.install(&self.connection, id).await;
         }
 
@@ -1473,7 +1622,7 @@ mod tests {
         }
 
         pub(super) fn restart(&mut self) {
-            self.games = Arc::new(Games::load(&self.root.join("data"), || {}));
+            self.games = load(&self.root);
         }
     }
 
@@ -1577,7 +1726,11 @@ mod tests {
 
         setup.restart();
         assert_eq!(setup.error(), INTERRUPTED);
-        setup.games.set_folder(setup.root.join("other")).unwrap();
+        let other = setup.root.join("other");
+        setup
+            .games
+            .choose_folder(other, Some(&setup.folder))
+            .unwrap();
         setup.remote.lock().unwrap().then = None;
         setup.install(ID, "Neustart").await;
         setup.assert_ready(ID);
@@ -1666,7 +1819,7 @@ mod tests {
             remote.then = Some(503);
         }
         // While it is loading.
-        setup.games.prepare(ID, "Weg", None).unwrap();
+        setup.games.prepare(ID, "Weg", None, None).unwrap();
         tokio::join!(setup.games.install(&setup.connection, ID), async {
             while setup.shown(ID).is_none_or(|g| g.done == 0) {
                 tokio::time::sleep(Duration::from_millis(10)).await;
@@ -1681,7 +1834,11 @@ mod tests {
         setup.install(ID, "Weg").await;
         setup.error();
         assert!(setup.workshop().exists());
-        setup.games.set_folder(setup.root.join("other")).unwrap();
+        let other = setup.root.join("other");
+        setup
+            .games
+            .choose_folder(other, Some(&setup.folder))
+            .unwrap();
         setup.games.cancel(ID);
         assert!(setup.shown(ID).is_none());
         assert!(!setup.workshop().exists());
@@ -1691,7 +1848,7 @@ mod tests {
     async fn what_is_unpacked_is_not_loaded_again() {
         let mut setup = Setup::new().await;
         setup.package("v1", false, &[("a.txt", b"eins")]);
-        setup.games.prepare(ID, "Fertig", None).unwrap();
+        setup.games.prepare(ID, "Fertig", None, None).unwrap();
         // Saving fails after the game was moved to its place.
         let draft = setup.root.join("data/games.tmp");
         fs::create_dir(&draft).unwrap();
@@ -1731,7 +1888,7 @@ mod tests {
     async fn unsaved_with_a_copy() -> Setup {
         let mut setup = Setup::new().await;
         setup.package("v1", false, &[("a.txt", b"eins")]);
-        setup.games.prepare(ID, "Fertig", None).unwrap();
+        setup.games.prepare(ID, "Fertig", None, None).unwrap();
         let draft = setup.root.join("data/games.tmp");
         fs::create_dir(&draft).unwrap();
         setup.games.install(&setup.connection, ID).await;
@@ -1925,9 +2082,20 @@ mod tests {
         fs::write(folder.join(MARKER), marker).unwrap();
 
         // The games folder lies in it.
-        setup.games.set_folder(folder.join("games")).unwrap();
+        let inside = folder.join("games");
+        setup
+            .games
+            .choose_folder(inside.clone(), Some(&setup.folder))
+            .unwrap();
         refused().await;
-        setup.games.set_folder(setup.folder.clone()).unwrap();
+        setup
+            .games
+            .choose_folder(setup.folder.clone(), Some(&inside))
+            .unwrap();
+        // Also if it is not the default one.
+        setup.games.choose_folder(inside.clone(), None).unwrap();
+        refused().await;
+        setup.games.remove_folder(&inside).unwrap();
 
         #[cfg(unix)]
         {
@@ -1950,8 +2118,206 @@ mod tests {
     #[test]
     fn the_games_folder_has_to_be_absolute() {
         let games = Games::load(Path::new("nowhere"), || {});
-        assert!(games.set_folder("games".into()).is_err());
+        assert!(games.choose_folder("games".into(), None).is_err());
         assert_eq!(games.folder(), None);
+    }
+
+    /// The games folders with the number of their games, as the window gets them.
+    fn folders(setup: &Setup) -> Vec<(PathBuf, usize)> {
+        let folders = setup.games.overview().folders.into_iter();
+        folders.map(|f| (f.path, f.games)).collect()
+    }
+
+    /// Setup with a second games folder and a game to install.
+    async fn with_two_folders() -> (Setup, PathBuf) {
+        let setup = Setup::new().await;
+        setup.package("v1", false, &[("a.txt", b"eins")]);
+        let second = setup.root.join("second");
+        setup.games.choose_folder(second.clone(), None).unwrap();
+        (setup, second)
+    }
+
+    async fn install_into(setup: &Setup, id: &str, title: &str, folder: &Path) {
+        let games = &setup.games;
+        games.prepare(id, title, None, Some(folder.into())).unwrap();
+        games.install(&setup.connection, id).await;
+    }
+
+    #[test]
+    fn the_one_folder_of_an_older_client_becomes_the_list() {
+        let root = std::env::temp_dir().join(format!("archieve-{}-older", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let (one, two) = (root.join("one"), root.join("two"));
+        let load = |saved: serde_json::Value| {
+            fs::write(root.join("games.json"), saved.to_string()).unwrap();
+            let games = Games::load(&root, || {});
+            games.current()
+        };
+
+        let old = serde_json::json!({
+            "folder": one,
+            "games": [],
+            "pending": [{ "id": "a1", "title": "Alt", "version": null }],
+        });
+        let saved = load(old);
+        assert_eq!(saved.folder.as_ref(), Some(&one));
+        assert_eq!(saved.folders, std::slice::from_ref(&one));
+        assert_eq!(saved.pending[0].folder, one);
+
+        let saved = load(serde_json::json!({ "folder": one, "folders": [two, "games", two] }));
+        assert_eq!(saved.folder.as_ref(), Some(&one));
+        assert_eq!(saved.folders, [one.clone(), two.clone()]);
+
+        let saved = load(serde_json::json!({ "folder": "games", "folders": [two] }));
+        assert_eq!(saved.folder.as_ref(), Some(&two));
+        assert_eq!(saved.folders, [two]);
+
+        let saved = load(serde_json::json!({}));
+        assert_eq!((saved.folder, saved.folders.len()), (None, 0));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_game_can_go_into_another_folder() {
+        let (mut setup, second) = with_two_folders().await;
+        assert_eq!(setup.games.folder().as_ref(), Some(&setup.folder));
+        install_into(&setup, ID, "Zweit", &second).await;
+        setup.assert_ready(ID);
+        assert_eq!(fs::read(second.join("Zweit/a.txt")).unwrap(), b"eins");
+        assert!(!setup.folder.join("Zweit").exists());
+        assert_eq!(
+            folders(&setup),
+            [(setup.folder.clone(), 0), (second.clone(), 1)]
+        );
+
+        setup.restart();
+        setup.assert_ready(ID);
+        setup.games.uninstall(ID).await.unwrap();
+        assert!(!second.join("Zweit").exists());
+        assert!(second.is_dir());
+        assert_eq!(folders(&setup)[1], (second, 0));
+    }
+
+    #[tokio::test]
+    async fn another_default_only_changes_where_new_games_go() {
+        let (setup, second) = with_two_folders().await;
+        setup.install(ID, "Erst").await;
+        setup.games.set_default_folder(&second).unwrap();
+        assert_eq!(setup.games.overview().folder.as_ref(), Some(&second));
+        setup.install("b2", "Dann").await;
+        setup.assert_ready(ID);
+        setup.assert_ready("b2");
+        assert_eq!(setup.read("Erst/a.txt"), "eins");
+        assert!(second.join("Dann/a.txt").is_file());
+        assert_eq!(folders(&setup), [(setup.folder.clone(), 1), (second, 1)]);
+        let error = setup.games.set_default_folder(&setup.root).unwrap_err();
+        assert_eq!(error, NOT_LISTED);
+    }
+
+    #[tokio::test]
+    async fn removing_or_replacing_a_folder_keeps_its_games() {
+        let (mut setup, second) = with_two_folders().await;
+        install_into(&setup, ID, "Fertig", &second).await;
+        // A download that breaks off.
+        setup.remote.lock().unwrap().then = Some(404);
+        setup.remote.lock().unwrap().break_at = Some(1);
+        install_into(&setup, "b2", "Halb", &second).await;
+        assert_eq!(setup.shown("b2").unwrap().status, Status::Failed);
+        assert_eq!(folders(&setup)[1].1, 2);
+
+        setup.games.remove_folder(&second).unwrap();
+        assert!(second.join("Fertig/a.txt").is_file());
+        assert!(second.join(WORKSHOP).join("b2").is_dir());
+        assert_eq!(folders(&setup), [(setup.folder.clone(), 0)]);
+        setup.restart();
+        setup.assert_ready(ID);
+
+        // It continues where it was, whichever folder is asked for now.
+        setup.remote.lock().unwrap().then = None;
+        install_into(&setup, "b2", "Halb", &setup.folder).await;
+        setup.assert_ready("b2");
+        assert!(second.join("Halb/a.txt").is_file());
+        assert!(!setup.folder.join("Halb").exists());
+
+        let third = setup.root.join("third");
+        setup
+            .games
+            .choose_folder(third.clone(), Some(&setup.folder))
+            .unwrap();
+        assert_eq!(setup.games.folder().as_ref(), Some(&third));
+        setup.games.uninstall(ID).await.unwrap();
+        assert!(!second.join("Fertig").exists());
+        assert!(second.join("Halb/a.txt").is_file());
+    }
+
+    #[tokio::test]
+    async fn one_folder_has_to_stay() {
+        let (setup, second) = with_two_folders().await;
+        setup.games.remove_folder(&setup.folder).unwrap();
+        // The remaining one takes over.
+        assert_eq!(setup.games.folder().as_ref(), Some(&second));
+        let error = setup.games.remove_folder(&second).unwrap_err();
+        assert!(error.contains("mindestens"), "{error}");
+        assert_eq!(folders(&setup), [(second, 0)]);
+        let error = setup.games.remove_folder(&setup.folder).unwrap_err();
+        assert_eq!(error, NOT_LISTED);
+    }
+
+    #[tokio::test]
+    async fn there_is_one_folder_per_drive() {
+        let mut setup = Setup::new().await;
+        // Here, folders next to each other count as one drive.
+        Arc::get_mut(&mut setup.games).unwrap().same_drive = |a, b| a.parent() == b.parent();
+        let other = setup.root.join("d/one");
+        setup.games.choose_folder(other.clone(), None).unwrap();
+        let listed = [(setup.folder.clone(), 0), (other.clone(), 0)];
+
+        let refused = setup.root.join("d/two");
+        for replacing in [None, Some(setup.folder.as_path())] {
+            let error = setup
+                .games
+                .choose_folder(refused.clone(), replacing)
+                .unwrap_err();
+            assert!(error.starts_with("Auf diesem Laufwerk"), "{error}");
+            assert!(error.contains(&other.display().to_string()), "{error}");
+            assert!(!refused.exists());
+        }
+        let error = setup.games.choose_folder(other.clone(), None).unwrap_err();
+        assert!(error.contains("schon eingetragen"), "{error}");
+        let error = setup
+            .games
+            .choose_folder(refused.clone(), Some(&setup.root))
+            .unwrap_err();
+        assert_eq!(error, NOT_LISTED);
+        assert!(!refused.exists());
+        setup
+            .games
+            .choose_folder(other.clone(), Some(&other))
+            .unwrap();
+        assert_eq!(folders(&setup), listed);
+
+        // On the drive of the one it replaces.
+        setup
+            .games
+            .choose_folder(refused.clone(), Some(&other))
+            .unwrap();
+        assert_eq!(folders(&setup)[1].0, refused);
+        assert_eq!(setup.games.folder().as_ref(), Some(&setup.folder));
+    }
+
+    #[tokio::test]
+    async fn games_only_go_into_listed_folders() {
+        let mut setup = Setup::new().await;
+        Arc::get_mut(&mut setup.games).unwrap().free_space = |_| Ok(7);
+        let unlisted = setup.root.join("unlisted");
+        let error = setup
+            .games
+            .prepare(ID, "Fremd", None, Some(unlisted.clone()))
+            .unwrap_err();
+        assert_eq!(error, NOT_LISTED);
+        assert!(setup.shown(ID).is_none());
+        assert_eq!(setup.games.space_of(&setup.folder), Some(7));
+        assert_eq!(setup.games.space_of(&unlisted), None);
     }
 
     #[cfg(unix)]

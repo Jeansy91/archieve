@@ -20,6 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Windows client
 
+- A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and you can choose the folder when installing a game
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating

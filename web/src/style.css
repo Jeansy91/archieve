@@ -782,7 +782,8 @@ form.toolbar {
   max-width: 20rem;
 }
 /* Paths can be long. */
-.install .field.program {
+.install .field.program,
+.install .field.target {
   width: fit-content;
   min-width: min(20rem, 100%);
   max-width: 100%;
@@ -886,6 +887,10 @@ form.toolbar {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.75rem;
+}
+.install .where a {
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 .done {
   width: calc(100% - 0.5rem);
@@ -2707,6 +2712,16 @@ button.danger::before {
 }
 .rows small {
   display: block;
+}
+/* Settings: the folders for games. Paths can be long. */
+.folders > li > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.folders .confirm {
+  display: grid;
+  flex-basis: 100%;
+  gap: 0.6rem;
 }
 .actions {
   display: flex;

@@ -49,9 +49,18 @@ export interface InstalledGame {
   aside: string | null;
 }
 
+/** A folder for games, at most one per drive. */
+export interface GamesFolder {
+  path: string;
+  /** How many games are in it. */
+  games: number;
+}
+
 export interface Overview {
-  /** Where new games go. */
+  /** Where new games go, unless another folder is chosen. */
   folder: string | null;
+  /** All folders, including that one. */
+  folders: GamesFolder[];
   games: InstalledGame[];
 }
 
@@ -69,10 +78,20 @@ export const client = {
   request: (method: string, path: string, body?: unknown) =>
     invoke<Answer | null>("request", { method, path, body: body ?? null }),
   games: () => invoke<Overview>("games"),
-  /** Opens a dialog. False if the user cancelled. */
-  chooseGamesFolder: () => invoke<boolean>("choose_games_folder"),
-  /** Returns at once. Null means the newest version. */
-  install: (id: string, title: string, version: string | null) => invoke<void>("install", { id, title, version }),
+  /**
+   * Opens a dialog, then adds the chosen folder or puts it in place of `replacing`. Null if the user cancelled, or
+   * fails with a text for the user.
+   */
+  chooseGamesFolder: (replacing: string | null) => invoke<string | null>("choose_games_folder", { replacing }),
+  /** Fails with a text for the user. */
+  setDefaultFolder: (folder: string) => invoke<void>("set_default_folder", { folder }),
+  /** Never touches files. Fails with a text for the user. */
+  removeGamesFolder: (folder: string) => invoke<void>("remove_games_folder", { folder }),
+  /** Free bytes, null if the drive cannot be reached. Can take a while for network drives. */
+  folderSpace: (folder: string) => invoke<number | null>("folder_space", { folder }),
+  /** Returns at once. A version of null means the newest, a folder of null the default. */
+  install: (id: string, title: string, version: string | null, folder: string | null) =>
+    invoke<void>("install", { id, title, version, folder }),
   /** Returns at once. The client asks the server again what to load. Also resumes a failed update. */
   update: (id: string, version: string | null) => invoke<void>("update", { id, version }),
   /** Also cancels a running update and discards a failed one. */

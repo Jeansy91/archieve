@@ -3,7 +3,7 @@ import { computed, ref, watch } from "vue";
 import type { Game } from "./lib/api";
 
 const props = defineProps<{
-  game: Game;
+  game: Pick<Game, "title" | "cover">;
   /** A wide drawing for the top of the game's page, even if there is a cover. */
   wide?: boolean;
 }>();

@@ -32,6 +32,8 @@ export interface Game {
   addedAt: string;
   /** Address of the cover, if there is one. */
   cover: string | null;
+  /** Address of the large picture, if there is one. */
+  picture: string | null;
 }
 
 export interface Library {
@@ -42,7 +44,7 @@ export interface Library {
 }
 
 /** Everything a game's own page shows. */
-export interface GamePage extends Game {
+export interface GamePage extends Omit<Game, "picture"> {
   description: string | null;
   genre: string | null;
   developer: string | null;

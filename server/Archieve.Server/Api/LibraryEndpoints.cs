@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 namespace Archieve.Server.Api;
 
 /// <param name="Cover">Address of the picture, or null. It changes with the picture, so browsers can keep it.</param>
-public record GameInfo(Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover);
+/// <param name="Picture">Address of the large picture, or null.</param>
+public record GameInfo(Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Picture);
 
 /// <param name="CoversLoading">More covers are on their way, so it is worth asking again.</param>
 /// <param name="CoverProblem">For admins only.</param>
@@ -47,7 +48,7 @@ public static class LibraryEndpoints
         var loading = fetcher.IsBusy;
         var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
         return new LibraryInfo(
-            [.. games.Select(g => new GameInfo(g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g)))],
+            [.. games.Select(g => new GameInfo(g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), PictureAddresses(g).FirstOrDefault()))],
             loading,
             principal.IsInRole(SessionAuth.AdminPolicy) ? fetcher.Problem : null);
     }
@@ -77,8 +78,11 @@ public static class LibraryEndpoints
 
     private static GamePage PageOf(Game g) => new(
         g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.Description, g.Genre, g.Developer, g.Year,
-        [.. Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.DetailsSource!)}")],
+        [.. PictureAddresses(g)],
         g.DetailsCheckedAt is null);
+
+    private static IEnumerable<string> PictureAddresses(Game g) =>
+        Enumerable.Range(0, g.PictureCount).Select(n => $"/api/games/{g.Id}/pictures/{n}?v={Version(g.DetailsSource!)}");
 
     private static string? CoverAddress(Game game) =>
         game.CoverSource is null ? null : $"/api/games/{game.Id}/cover?v={Version(game.CoverSource)}";

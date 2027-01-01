@@ -32,7 +32,12 @@ public record GamePage(
     string? DescriptionBy, string? DescriptionSources, Descriptions Descriptions, MatchInfo Match);
 
 /// <summary>Which entry online the game is, see <see cref="Game.DetailsSource"/> and <see cref="Game.MatchState"/>.</summary>
-public record MatchInfo(string? Source, string? State, string? Address, string? Name);
+/// <param name="Texts">All entries of the texts, the leading one first.</param>
+/// <param name="Pictures">The entries chosen for the pictures, empty if they follow the texts.</param>
+public record MatchInfo(
+    string? Source, string? State, string? Address, string? Name, List<LinkInfo> Texts, List<LinkInfo> Pictures);
+
+public record LinkInfo(string Source, string? Address, string? Name);
 
 public record Descriptions(DescriptionText De, DescriptionText En);
 
@@ -230,8 +235,12 @@ public static class LibraryEndpoints
             new StartFiles(DefaultStart(g, "windows"), DefaultStart(g, "linux"), DefaultStart(g, "mac")),
             [.. g.StartEntries.OrderBy(e => Array.IndexOf(GamePackages.Systems, e.System))],
             shownLanguage, g.DescriptionBy, g.DescriptionSources, descriptions,
-            new MatchInfo(g.DetailsSource, g.MatchState, g.MatchAddress ?? GameMatcher.AddressOf(g.DetailsSource), g.MatchName));
+            new MatchInfo(g.DetailsSource, g.MatchState, g.MatchAddress ?? GameMatcher.AddressOf(g.DetailsSource), g.MatchName,
+                LinkInfos(g.TextLinks()), LinkInfos(g.PictureEntries)));
     }
+
+    private static List<LinkInfo> LinkInfos(List<GameLink> links) =>
+        [.. links.Select(l => new LinkInfo(l.Source, l.Address ?? GameMatcher.AddressOf(l.Source), l.Name))];
 
     private static string? DefaultStart(Game g, string system) => g.StartEntries.FirstOrDefault(e => e.System == system)?.Path;
 

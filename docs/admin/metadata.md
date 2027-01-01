@@ -4,7 +4,7 @@ Archieve looks up each game and loads a cover, banner, logo, screenshots, genre,
 
 ## Matching
 
-Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry.
+Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry, unless an admin [chooses texts and pictures separately](#texts-and-pictures-separately).
 
 With a large library, the first matching can take an hour or more, because Steam and Wikidata limit the number of requests. It continues by itself in the background.
 
@@ -20,6 +20,17 @@ Admins find uncertain games under **Zuordnung** (matching) in the top bar. On th
 
 Archieve never changes your choice by itself. If you choose another entry, it removes what it loaded for the old one. Your own texts and pictures stay.
 
+### Texts and pictures separately
+
+**Wählen** takes one entry for everything. With **Texte und Bilder getrennt wählen** you decide which entries the **Texte** (texts) and which the **Bilder** (pictures) come from, then **Übernehmen** (apply).
+
+- Each can use up to five entries, which complement each other, for example texts from Steam and GOG, pictures from GOG.
+- The entry you chose first goes before the others. For the texts it also gives genre, developer and year.
+- Wikipedia has texts only.
+- If you choose no entry for the pictures, they follow the texts.
+
+Changing only the pictures leaves the texts alone, also a text written by an AI. Changing only the texts leaves the pictures alone, unless they follow the texts.
+
 ![Uncertain games with their suggestions](../screenshots/matching-light.webp)
 
 ## Covers
@@ -28,7 +39,7 @@ Archieve takes the first one it finds:
 
 1. the cover in the game's folder
 2. SteamGridDB, if you have set a key
-3. Steam or GOG
+3. Steam or GOG, from the entries for the pictures
 4. otherwise a drawing
 
 SteamGridDB has the largest choice, also for old games. The key is free: sign in at [steamgriddb.com](https://www.steamgriddb.com), create it in the preferences under **API** and put it into `.env`:
@@ -60,7 +71,7 @@ The folder comes before the database. You can change everything by hand and then
 
 ### Your own pictures
 
-Put a picture with the same name into the folder, as `.jpg`, `.png` or `.webp` up to 10 MB. `folder.jpg` counts as a cover too. In `Screenshots`, the first twelve by name are used. Archieve does not replace your pictures, unless you agree to it when you choose another entry.
+Put a picture with the same name into the folder, as `.jpg`, `.png` or `.webp` up to 10 MB. `folder.jpg` counts as a cover too. In `Screenshots`, the first twelve by name are used. Archieve does not replace your pictures, unless you agree to it when you choose other entries.
 
 ### game.nfo
 
@@ -70,7 +81,8 @@ An XML file with title, edition, year, genre, developer and descriptions. Some e
 |---|---|
 | `title`, `edition`, `year`, `genre`, `developer` | as shown on the page |
 | `description`, `description_en` | German and English text in Markdown. If you change it, it counts as your own and is never overwritten. |
-| `source` | the entry, for example `<source match="manual">steam:400</source>` |
+| `source` | the entry, for example `<source match="manual">steam:400</source>`. There can be several: the first one leads and gives genre, developer and year, the others add texts. |
+| `picturesource` | optional, entries for the pictures, for example `<picturesource>gog:9</picturesource>`, several are possible. Missing or empty: the pictures follow the texts. |
 | `startfiles` | which files start the game, see below |
 
 An empty element means "there is none". If an element is missing, Archieve keeps what it knows. Elements of your own are kept. If there already is a `game.nfo` of another program, Archieve leaves it alone.
@@ -95,7 +107,7 @@ The path starts in the folder of the installed game. `linux` and `mac` work the 
 
 ## Descriptions
 
-Archieve collects German and English texts from Steam, GOG and Wikipedia, as far as they belong to the entry, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
+Archieve collects German and English texts from Steam, GOG and Wikipedia, as far as they belong to the entries, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
 
 With **Beschreibung bearbeiten**, admins write their own text in Markdown. The one that was found is kept and can be brought back at any time. An [AI](ai-texts.md) can write uniform texts from the sources.
 

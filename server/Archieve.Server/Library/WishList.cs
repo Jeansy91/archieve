@@ -46,14 +46,15 @@ public class WishList(
             .Select(g => new Game
             {
                 Id = g.Id, Title = g.Title, Folder = "", Edition = g.Edition, Year = g.Year,
-                DetailsSource = g.DetailsSource, MatchState = g.MatchState, MatchName = g.MatchName,
+                DetailsSource = g.DetailsSource, MatchState = g.MatchState, MatchName = g.MatchName, MoreTexts = g.MoreTexts,
             })
             .ToListAsync(ct);
 
     public static Owned Compare(Candidate wish, Game game)
     {
         var known = game.MatchState is "sure" or "manual";
-        if (game.DetailsSource == wish.Source)
+        var sources = game.TextLinks().Select(l => l.Source).ToList();
+        if (sources.Contains(wish.Source))
             return known ? Owned.Yes : Owned.Maybe;
         var title = GameEvidence.TitleOf(game);
         if (!wish.Names.Any(n => TitleMatch.IsSame(title, n) || game.MatchName is { } match && TitleMatch.IsSame(match, n)))
@@ -61,7 +62,7 @@ public class WishList(
         // An original and its remake.
         if (game.Year is { } year && wish.Years.Count > 0 && wish.Years.All(y => Math.Abs(y - year) > 1))
             return Owned.No;
-        var otherEntry = game.DetailsSource?.StartsWith(wish.Source[..(wish.Source.IndexOf(':') + 1)], StringComparison.Ordinal) == true;
+        var otherEntry = sources.Any(s => s.StartsWith(wish.Source[..(wish.Source.IndexOf(':') + 1)], StringComparison.Ordinal));
         return known && game.Year is not null && wish.Years.Count > 0 && !otherEntry ? Owned.Yes : Owned.Maybe;
     }
 

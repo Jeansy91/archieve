@@ -563,7 +563,9 @@ public class MatchTests
 
         var found = (await admin.GetFromJsonAsync<CandidateSearch>(
             $"/api/games/{id}/match/search?query={Uri.EscapeDataString(query)}", Ct))!;
-        Assert.Equal(source, found.Candidates.SingleOrDefault()?.Source);
+        // A game that a shop has comes with Wikipedia's entry after the shop's.
+        string?[] expected = source is null ? [] : query.Contains("wikipedia.org") ? [source, "wikidata:Q8"] : [source];
+        Assert.Equal(expected, found.Candidates.Select(c => c.Source));
         var tooLong = await admin.GetAsync($"/api/games/{id}/match/search?query={new string('a', 201)}", Ct);
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
     }

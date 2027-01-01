@@ -90,17 +90,22 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
 
     /// <summary>The entry a game belongs to, as it was just found or else loaded again.</summary>
     /// <returns>Answered is false if its shop did not answer.</returns>
-    public async Task<(Candidate Entry, bool Answered)> EntryAsync(Game game, CancellationToken ct)
+    public async Task<(Candidate Entry, bool Answered)> EntryAsync(Game game, CancellationToken ct) =>
+        game.DetailsSource is { } source
+            ? await EntryAsync(game, source, game.MatchName, ct)
+            : (new Candidate("", ""), true);
+
+    /// <summary>Any entry of a game, see <see cref="EntryAsync(Game, CancellationToken)"/>.</summary>
+    /// <param name="name">What it is called, for when its shop does not answer.</param>
+    public async Task<(Candidate Entry, bool Answered)> EntryAsync(Game game, string source, string? name, CancellationToken ct)
     {
-        if (game.DetailsSource is not { } source)
-            return (new Candidate("", ""), true);
         if (_entries.GetValueOrDefault(source) is { } known)
             return (known, true);
         var (found, failed) = await ByIdAsync(game, source, ct);
         if (found is not null)
             return (found, true);
         var entry = new Candidate(source, AddressOf(source) ?? "");
-        entry.Add(game.MatchName);
+        entry.Add(name);
         return (entry, !failed.Contains(entry.Shop));
     }
 
@@ -255,6 +260,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
         var failed = new List<string>();
         string? source = null;
+        WikiGame? article = null;
         var isAddress = true;
         if (IsSource(query))
             source = query;
@@ -275,8 +281,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             else if (uri.Host.Split('.') is [var language and ("de" or "en"), .., "wikipedia", "org"] && path is ["wiki", .. var page])
             {
                 var title = HttpUtility.UrlDecode(string.Join('/', page)).Replace('_', ' ');
-                var entry = await AskAsync("Wikipedia", () => wikipedia.BySitelinkAsync(language, title, ct), failed, ct);
-                source = entry is null ? null : entry.SteamIds.Count > 0 ? $"steam:{entry.SteamIds[0]}" : $"wikidata:{entry.Id}";
+                article = await AskAsync("Wikipedia", () => wikipedia.BySitelinkAsync(language, title, ct), failed, ct);
+                source = article is null ? null : $"wikidata:{article.Id}";
             }
         }
         else
@@ -285,13 +291,13 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         if (!isAddress)
             return await SearchAsync(game, query, ct);
         var candidates = new List<Candidate>();
-        // Wikidata is only the entry of a game that no shop has.
+        // A game that a shop has is named by the shop's entry, Wikipedia's is offered along with it.
         if (source is not null && IsSource(source) && Wikidata().Match(source) is { Success: true } wikidata)
         {
-            var known = await AskAsync("Wikipedia", () => wikipedia.ByIdAsync(wikidata.Groups[1].Value, ct), failed, ct);
-            if (known is { SteamIds.Count: > 0 })
-                source = $"steam:{known.SteamIds[0]}";
-            else if (known is { GogSlugs: [var slug, ..] }
+            article ??= await AskAsync("Wikipedia", () => wikipedia.ByIdAsync(wikidata.Groups[1].Value, ct), failed, ct);
+            if (article is { SteamIds.Count: > 0 })
+                source = $"steam:{article.SteamIds[0]}";
+            else if (article is { GogSlugs: [var slug, ..] }
                 && (await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(slug.Replace('_', ' '), ct), failed, ct))
                     ?.FirstOrDefault(p => p.Slug == slug) is { } product)
                 source = $"gog:{product.Id}";
@@ -300,11 +306,32 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         {
             var (found, missing) = await ByIdAsync(game, source, ct);
             if (found is not null)
+            {
+                found.Entity ??= article;
                 candidates.Add(found);
+            }
             failed.AddRange(missing);
         }
         return new(candidates, candidates.FirstOrDefault(), false, [.. failed.Distinct()]);
     }
+
+    /// <summary>
+    /// The candidates and, behind them, Wikipedia's entry of each game they are about that has none of its own there.
+    /// Only for admins to choose from: which entry a game gets by itself does not depend on it.
+    /// </summary>
+    public static List<Candidate> WithWikipedia(Game game, List<Candidate> candidates) =>
+    [
+        .. candidates,
+        .. candidates.Select(c => c.Entity).OfType<WikiGame>().DistinctBy(e => e.Id)
+            .Where(e => candidates.All(c => c.Source != $"wikidata:{e.Id}"))
+            .Select(e =>
+            {
+                var candidate = new Candidate($"wikidata:{e.Id}", WikidataAddress(e.Id));
+                candidate.Add(e);
+                candidate.Fits = GameEvidence.IsSure(game, candidate);
+                return candidate;
+            }),
+    ];
 
     public static bool IsSource(string source) => SourcePattern().IsMatch(source);
 

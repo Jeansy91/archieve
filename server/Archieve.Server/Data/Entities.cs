@@ -49,6 +49,11 @@ public record StartEntry(string System, string Path, string? Name = null, string
     public const int MaxArguments = 1000;
 }
 
+/// <summary>An entry online that a game takes texts or pictures from, besides what it is called and where it is.</summary>
+/// <param name="Source">See <see cref="Game.DetailsSource"/>.</param>
+/// <param name="Name">What the entry is called, if known.</param>
+public record GameLink(string Source, string? Name, string? Address);
+
 /// <summary>A game in one of the games folders. Each subfolder is one game.</summary>
 public class Game
 {
@@ -139,8 +144,9 @@ public class Game
     public string? NfoVersion { get; set; }
 
     /// <summary>
-    /// The entry online that the game belongs to, such as "steam:400", "gog:9" or "wikidata:Q1", or null.
-    /// Everything that is loaded online follows it.
+    /// The entry online that the game belongs to, such as "steam:400", "gog:9" or "wikidata:Q1", or null. It leads
+    /// the texts and alone gives genre, developer and year. See also <see cref="MoreTexts"/> and
+    /// <see cref="PictureEntries"/>.
     /// </summary>
     public string? DetailsSource { get; set; }
 
@@ -156,6 +162,26 @@ public class Game
     /// <summary>Its web page.</summary>
     public string? MatchAddress { get; set; }
 
+    /// <summary>
+    /// Further entries for texts, after the leading one. Like <see cref="PictureEntries"/> always replaced as a whole,
+    /// never changed in place.
+    /// </summary>
+    public List<GameLink> MoreTexts { get; set; } = [];
+
+    /// <summary>Entries for pictures, best first. Empty: the pictures follow the entries of the texts.</summary>
+    public List<GameLink> PictureEntries { get; set; } = [];
+
+    /// <summary>The most entries that texts and pictures each can have.</summary>
+    public const int MaxEntries = 5;
+
+    /// <summary>The entries of the texts, the leading one first.</summary>
+    public List<GameLink> TextLinks() => DetailsSource is { } source
+        ? [new(source, MatchName, MatchAddress), .. MoreTexts.Where(l => l.Source != source)]
+        : [];
+
+    /// <summary>The entries of the pictures, best first.</summary>
+    public List<GameLink> PictureLinks() => PictureEntries.Count > 0 ? PictureEntries : TextLinks();
+
     /// <summary>What was found online, to recognise what somebody changed since.</summary>
     public string? FoundGenre { get; set; }
 
@@ -164,6 +190,9 @@ public class Game
 
     /// <summary>The entry was changed in "game.nfo", what belongs to the old one still has to go.</summary>
     public bool ReloadRequested { get; set; }
+
+    /// <summary>The same for the entries of the pictures alone.</summary>
+    public bool PicturesReloadRequested { get; set; }
 
     /// <summary>Pictures of unknown origin give way to those of the new entry, once it delivered them.</summary>
     public bool ReplacePictures { get; set; }

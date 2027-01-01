@@ -14,7 +14,7 @@ One Docker image contains the server, the built web app and the installer of the
 
 - **The folder is the truth.** What is known about a game lies next to it, in `game.nfo` and as pictures. The database is a cache for speed and can be built again from the folders. Only accounts, invitations and wishes exist nowhere else, which is why it is copied every day.
 - **Game files are never changed.** Neither are pictures of the user and NFO files of other programs.
-- **Only what surely belongs to a game.** Each game is matched with one entry at Steam, GOG or Wikidata. Covers, details and texts follow it. If the match is uncertain, an admin decides.
+- **Only what surely belongs to a game.** Each game is matched with an entry at Steam, GOG or Wikidata. Covers, details and texts follow it, and an admin can choose several entries, for texts and pictures separately. If the match is uncertain, an admin decides.
 
 ## Server
 

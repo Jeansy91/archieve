@@ -87,7 +87,7 @@ public class CoverFetcher(
 
         var games = await db.Games
             .Where(g => !g.IsMissing
-                && (g.ReloadRequested || (g.CoverSource == null || g.ReplacePictures) && g.CoverCheckedAt == null))
+                && (g.ReloadRequested || g.PicturesReloadRequested || (g.CoverSource == null || g.ReplacePictures) && g.CoverCheckedAt == null))
             .OrderBy(g => g.Title).Select(g => g.Id).ToListAsync(ct);
         foreach (var id in games)
         {

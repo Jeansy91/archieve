@@ -2075,6 +2075,13 @@ button.danger::before {
   gap: 0.5rem 1rem;
   margin-top: auto;
 }
+.candidates .choice {
+  gap: 0.25rem;
+}
+.apply {
+  display: grid;
+  gap: 0.6rem;
+}
 .candidates .tags {
   display: flex;
   gap: 0.25rem;

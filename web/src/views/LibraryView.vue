@@ -61,7 +61,7 @@ const scan = () => {
     await refresh();
     const changes = [added && `${countGames(added)} dazugekommen`, missing && `${countGames(missing)} nicht mehr da`];
     if (total || missing) message.value = `${changes.filter(Boolean).join(", ") || "Alles aktuell"}.`;
-    else message.value = "Im Spieleordner liegt noch kein Unterordner.";
+    else message.value = "Im Spieleordner liegt noch kein Spiel.";
   });
 };
 
@@ -131,7 +131,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
             <div>
               <h2>Hier ist noch nichts</h2>
               <template v-if="session.user?.isAdmin">
-                <p>Lege jedes Spiel in einen eigenen Unterordner deines Spieleordners und lies ihn dann ein.</p>
+                <p>Lege jedes Spiel als eigenen Unterordner oder als ZIP- oder 7z-Datei in deinen Spieleordner und lies ihn dann ein.</p>
                 <p v-if="error" class="error" role="alert">{{ error }}</p>
                 <p v-if="message" role="status">{{ message }}</p>
                 <button :disabled="busy" @click="scan">{{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}</button>

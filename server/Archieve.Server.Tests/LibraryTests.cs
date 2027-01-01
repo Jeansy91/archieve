@@ -47,6 +47,28 @@ public class LibraryTests
         Assert.Equal(1234, games[1].Size);
     }
 
+    [Theory]
+    [InlineData(".ZIP")]
+    [InlineData(".7z")]
+    public async Task An_archive_is_a_game_and_takes_the_picture_next_to_it(string extension)
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Anno 1404");
+        File.WriteAllBytes(Path.Combine(server.Games, $"Gothic_II_(Gold_Edition){extension}"), new byte[30]);
+        File.WriteAllBytes(Path.Combine(server.Games, "gothic_ii_(gold_edition).jpg"), FakeWeb.Picture);
+        File.WriteAllBytes(Path.Combine(server.Games, $"._Portal{extension}"), new byte[5]);
+
+        Assert.Equal(new ScanResult(2, 0, 2), await ScanAsync(admin));
+        var game = (await GamesAsync(admin)).Single(g => g.Title != "Anno 1404");
+        Assert.Equal(("Gothic II", "Gold Edition", 30L), (game.Title, game.Edition, game.Size));
+        Assert.Equal(FakeWeb.Picture, await admin.GetByteArrayAsync(game.Cover, Ct));
+
+        Assert.Equal(new ScanResult(0, 0, 2), await ScanAsync(admin));
+        File.Delete(Path.Combine(server.Games, $"Gothic_II_(Gold_Edition){extension}"));
+        Assert.Equal(new ScanResult(0, 1, 1), await ScanAsync(admin));
+    }
+
     [Fact]
     public async Task Scanning_again_updates_games_instead_of_adding_them_twice()
     {

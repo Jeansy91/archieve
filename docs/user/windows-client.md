@@ -25,6 +25,17 @@ If there are several versions, you can choose one. Games are installed one after
 
 **Memory:** large 7z archives can need up to 4 GB of free memory to unpack.
 
+## Install folders
+
+**Einstellungen** (settings) at the top of the client lists the folders for your games under **Installationspfade**, with the free space of each.
+
+- You need at least one folder. **Ordner hinzufügen** adds another, one per drive.
+- New games go into the default folder, marked **Standard**. **Als Standard** makes another one the default.
+- If you have several folders, you can choose one under **Installieren in** before you install a game.
+- **Ändern** picks another folder in place of one, **Entfernen** takes it off the list. Neither moves or deletes files: games that are installed there stay in their folder and keep working.
+
+**Ordner verwalten** on a game's page leads there too.
+
 ## Interrupted downloads
 
 If the connection breaks or you close the client, click **Fortsetzen** (continue). It goes on close to where it stopped. **Verwerfen** (discard) deletes what is there so far.
@@ -69,6 +80,6 @@ The client deletes only folders that it has created. It recognizes them by the f
 
 **The server is not found.** Enter the address exactly as in the browser, with the port. **Anderer Server** on the sign-in page changes it.
 
-**Not enough space.** The message says how much is missing. **Ordner ändern** on a game's page chooses another folder for the next games.
+**Not enough space.** The message says how much is missing. Free some space, or [add a folder](#install-folders) on another drive and choose it under **Installieren in**. With **Als Standard** it gets the next games too.
 
 **A game does not start.** Choose another file with the gear (**Startdatei ändern**). Some games need software that is missing on your computer, see above.

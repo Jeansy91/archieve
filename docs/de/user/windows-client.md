@@ -25,6 +25,17 @@ Gibt es mehrere Versionen, kannst du eine auswählen. Spiele werden nacheinander
 
 **Arbeitsspeicher:** Große 7z-Archive können zum Entpacken bis zu 4 GB freien Arbeitsspeicher brauchen.
 
+## Installationsordner
+
+Unter **Einstellungen** oben im Client stehen bei **Installationspfade** die Ordner für deine Spiele, jeder mit seinem freien Platz.
+
+- Du brauchst mindestens einen Ordner. **Ordner hinzufügen** trägt einen weiteren ein, pro Laufwerk einen.
+- Neue Spiele landen im Ordner mit der Markierung **Standard**. Mit **Als Standard** wird es ein anderer.
+- Hast du mehrere Ordner, kannst du vor dem Installieren bei **Installieren in** einen auswählen.
+- **Ändern** wählt statt eines Ordners einen anderen, **Entfernen** nimmt ihn aus der Liste. Beides verschiebt und löscht keine Dateien: Dort installierte Spiele bleiben in ihrem Ordner und funktionieren weiter.
+
+Auch **Ordner verwalten** auf der Seite eines Spiels führt dorthin.
+
 ## Unterbrochene Downloads
 
 Bricht die Verbindung ab oder schließt du den Client, klicke auf **Fortsetzen**. Es geht nahe der Stelle weiter, an der es aufgehört hat. **Verwerfen** löscht, was schon da ist.
@@ -69,6 +80,6 @@ Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der
 
 **Der Server wird nicht gefunden.** Gib die Adresse genau wie im Browser ein, mit dem Port. Mit **Anderer Server** auf der Anmeldeseite änderst du sie.
 
-**Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. **Ordner ändern** auf der Seite eines Spiels wählt einen anderen Ordner für die nächsten Spiele.
+**Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. Mach Platz frei oder [trag einen Ordner](#installationsordner) auf einem anderen Laufwerk ein und wähle ihn bei **Installieren in**. Mit **Als Standard** landen auch die nächsten Spiele dort.
 
 **Ein Spiel startet nicht.** Wähle mit dem Zahnrad (**Startdatei ändern**) eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.

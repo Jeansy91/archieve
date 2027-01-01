@@ -2,13 +2,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod connection;
+mod drives;
 mod games;
 mod lzma;
 mod programs;
 mod remote;
 mod unpack;
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use connection::{Answer, Connection};
 use games::{Choice, Games, Overview};
@@ -91,14 +92,19 @@ async fn background<T: Send + 'static>(
         .map_err(|_| "Das hat nicht geklappt. Bitte versuche es noch einmal.".into())
 }
 
-/// Lets the user choose where new games go. Returns false if they changed their mind.
+/// Lets the user choose a games folder, in place of `replacing` or as another one.
+/// Returns null if they changed their mind.
 #[tauri::command]
-async fn choose_games_folder(app: AppHandle, games: State<'_, Arc<Games>>) -> Result<bool, String> {
+async fn choose_games_folder(
+    replacing: Option<PathBuf>,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<Option<PathBuf>, String> {
     let mut dialog = app
         .dialog()
         .file()
         .set_title("Ordner für deine Spiele wählen");
-    if let Some(folder) = games.folder() {
+    if let Some(folder) = replacing.clone().or_else(|| games.folder()) {
         dialog = dialog.set_directory(folder);
     }
     let (sender, receiver) = tokio::sync::oneshot::channel();
@@ -106,14 +112,50 @@ async fn choose_games_folder(app: AppHandle, games: State<'_, Arc<Games>>) -> Re
         let _ = sender.send(folder);
     });
     let Some(folder) = receiver.await.ok().flatten() else {
-        return Ok(false);
+        return Ok(None);
     };
     let folder = folder
         .into_path()
         .map_err(|_| "Dieser Ordner lässt sich nicht verwenden.")?;
-    background(&games, move |games| games.set_folder(folder)).await??;
+    let chosen = folder.clone();
+    background(&games, move |games| {
+        games.choose_folder(chosen, replacing.as_deref())
+    })
+    .await??;
     let _ = app.emit("games", ());
-    Ok(true)
+    Ok(Some(folder))
+}
+
+#[tauri::command]
+async fn set_default_folder(
+    folder: PathBuf,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.set_default_folder(&folder)).await??;
+    let _ = app.emit("games", ());
+    Ok(())
+}
+
+/// Only forgets the folder, nothing is deleted.
+#[tauri::command]
+async fn remove_games_folder(
+    folder: PathBuf,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.remove_folder(&folder)).await??;
+    let _ = app.emit("games", ());
+    Ok(())
+}
+
+/// Free bytes on the drive of a games folder, or null. A network drive may take long.
+#[tauri::command]
+async fn folder_space(
+    folder: PathBuf,
+    games: State<'_, Arc<Games>>,
+) -> Result<Option<u64>, String> {
+    background(&games, move |games| games.space_of(&folder)).await
 }
 
 /// Returns at once. How it goes is part of `games`.
@@ -122,10 +164,11 @@ fn install(
     id: String,
     title: String,
     version: Option<String>,
+    folder: Option<PathBuf>,
     app: AppHandle,
     games: State<'_, Arc<Games>>,
 ) -> Result<(), String> {
-    games.prepare(&id, &title, version)?;
+    games.prepare(&id, &title, version, folder)?;
     let _ = app.emit("games", ());
     tauri::async_runtime::spawn(async move {
         let games = app.state::<Arc<Games>>();
@@ -260,6 +303,9 @@ fn main() {
             download,
             games,
             choose_games_folder,
+            set_default_folder,
+            remove_games_folder,
+            folder_space,
             install,
             update,
             cancel_install,

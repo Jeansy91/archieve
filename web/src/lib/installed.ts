@@ -3,7 +3,7 @@ import { reactive } from "vue";
 import { client, inClient, type GameUpdate, type InstalledGame, type Overview } from "./client";
 
 /** The games on this computer, the same for the whole app. Stays empty in a browser. */
-export const installed = reactive({ loaded: false, folder: null, games: [] } as Overview & { loaded: boolean });
+export const installed = reactive({ loaded: false, folder: null, folders: [], games: [] } as Overview & { loaded: boolean });
 
 /** The system of this computer, as the versions of a game name it. */
 export const system = /Windows/.test(navigator.userAgent) ? "windows" : /Mac/.test(navigator.userAgent) ? "mac" : "linux";

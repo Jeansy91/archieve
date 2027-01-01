@@ -2,7 +2,7 @@
 
 ![A search for a game, your wishes and those of others](../screenshots/wishes-own-light.webp)
 
-Is a game missing? Open **Wünsche** in the top bar and wish for it.
+Is a game missing? Open **Wünsche** in the top bar (on a phone it is under **Menü**) and wish for it.
 
 ## Wish for a game
 

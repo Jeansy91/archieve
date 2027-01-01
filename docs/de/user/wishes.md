@@ -2,7 +2,7 @@
 
 ![Die Suche nach einem Spiel, deine Wünsche und die der anderen](../../screenshots/wishes-own-light.webp)
 
-Dir fehlt ein Spiel? Öffne oben **Wünsche** und wünsch es dir.
+Dir fehlt ein Spiel? Öffne oben **Wünsche** (am Handy unter **Menü**) und wünsch es dir.
 
 ## Ein Spiel wünschen
 

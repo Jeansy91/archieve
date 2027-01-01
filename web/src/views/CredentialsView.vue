@@ -21,7 +21,10 @@ const texts = {
     button: "Konto anlegen",
   },
 };
-const text = computed(() => texts[props.mode]);
+// The page that was asked for before signing in, see router.ts.
+const state: unknown = history.state?.wanted;
+const wanted = props.mode === "login" && typeof state === "string" && state.startsWith("/") ? state : null;
+const text = computed(() => (wanted ? { ...texts.login, intro: "Danach geht es weiter zu der Seite, die du öffnen wolltest." } : texts[props.mode]));
 const isNew = computed(() => props.mode !== "login");
 
 const router = useRouter();
@@ -45,7 +48,7 @@ const submit = () =>
           ? await api.register(route.hash.slice(1), name.value, password.value)
           : await api.login(name.value, password.value);
     signedIn(user);
-    await router.push("/");
+    await router.push(wanted ?? "/");
   });
 </script>
 

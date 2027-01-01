@@ -25,6 +25,8 @@ Games are installed one after another.
 
 You can also start it [from the browser or your phone](install-from-web.md).
 
+Admins also see **Im Web bearbeiten** (edit in the browser) at the top right of a game's page. It opens the game in the **Verwaltung** (administration) in your browser. The first time you sign in there, then you get straight to the game.
+
 **Space:** 7z and ZIP archives are unpacked while they are downloaded, so you need only the space for the finished game. The client checks beforehand whether it is there.
 
 **Memory:** large 7z archives can need up to 4 GB of free memory to unpack.

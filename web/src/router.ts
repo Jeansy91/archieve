@@ -102,7 +102,11 @@ router.beforeEach(async (to, from) => {
   if (inClient && !session.server) return to.name === "connect" || { name: "connect" };
   if (to.name === "connect") return { name: "library" };
   if (session.setupRequired) return to.name === "setup" || { name: "setup" };
-  if (!session.user) return (to.meta.open && to.name !== "setup") || { name: "login" };
+  if (!session.user) {
+    if (to.meta.open && to.name !== "setup") return true;
+    // History state, not the query: it survives a reload, and a foreign link cannot set it.
+    return { name: "login", state: to.fullPath === "/" ? {} : { wanted: to.fullPath } };
+  }
   if (to.meta.open || (to.meta.admin && !manages.value)) return { name: "library" };
   return true;
 });

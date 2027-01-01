@@ -52,6 +52,8 @@ Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
 </hiddenversions>
 ```
 
+![Versionen eines Spiels in der Verwaltung](../../screenshots/edit-versions-light.webp)
+
 ## Was nicht zum Spiel gehört
 
 Unterordner wie `Installer` oder `Nordlicht - Soundtrack` lässt Archieve aus. Lege Soundtracks und Handbücher unter [`Extras`](extras.md) ab, dann lassen sie sich in Archieve öffnen.

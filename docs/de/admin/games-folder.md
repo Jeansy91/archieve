@@ -48,6 +48,8 @@ Alles andere wartet unter **Verwaltung** > **Spiele**, wo es nur Admins sehen:
 - **Nicht zugeordnet:** Stimmt die Vermutung, klicke auf **Stimmt**, sonst auf **Auswählen**.
 - **Ohne Installation:** Archieve sucht in den Spielen nach der Startdatei. Wo genau eine passt, sieh die Liste durch und klicke auf **Alle N freigeben**. Sonst wähle die Datei und klicke auf **Freigeben**. **Rückgängig** nimmt es zurück, **Öffnen** führt zu [Versionen und Startdateien](metadata.md#welche-dateien-das-spiel-starten).
 
+![Spiele, die auf ihre Freigabe warten, mit den gefundenen Startdateien](../../screenshots/install-light.webp)
+
 Dort warten auch Spiele, von denen es nur einen Installer von GOG gibt, weil der Client den noch nicht ausführen kann. Du musst nichts tun: Sobald er es kann, erscheinen sie von selbst. Disc-Abbilder und andere Installer werden nicht unterstützt. Lege bei so einem Spiel eine 7z- oder ZIP-Datei oder einen entpackten Ordner dazu.
 
 Freigeben heißt nur, die Startdatei zu speichern, sie steht also in der `game.nfo` des Spiels. Ein Spiel verlässt die Bibliothek wieder, wenn du seine Startdateien entfernst oder [keine seiner Versionen](versions.md#welche-versionen-angeboten-werden) anbietest. Installierte Spiele funktionieren im Client weiter.

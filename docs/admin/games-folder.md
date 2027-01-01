@@ -48,6 +48,8 @@ Everything else waits under **Verwaltung** > **Spiele**, where only admins see i
 - **Nicht zugeordnet** (not matched): if the guess is right, click **Stimmt**, otherwise **Auswählen** (choose).
 - **Ohne Installation** (without installation): Archieve looks into the games for the start file. Where exactly one fits, check the list and click **Alle N freigeben** (release all N). Otherwise choose the file and click **Freigeben** (release). **Rückgängig** takes it back, **Öffnen** leads to [versions and start files](metadata.md#which-files-start-the-game).
 
+![Games waiting for their release, with the start files that were found](../screenshots/install-light.webp)
+
 Games with only an installer from GOG wait there too, because the client cannot run those yet. There is nothing to do for them: they appear by themselves once it can. Disc images and other installers are not supported. Add a 7z or ZIP file or an unpacked folder to such a game.
 
 Releasing is nothing but saving the start file, so it is kept in the game's `game.nfo`. A game leaves the library again if you remove its start files or offer [none of its versions](versions.md#which-versions-are-offered). Installed games keep working in the client.

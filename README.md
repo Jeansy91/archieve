@@ -150,7 +150,7 @@ All screenshots show a made-up collection.
 <td width="50%"><img src="docs/screenshots/client-game-light.webp" alt="A game in the client, with the bar of installed games"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/versions-light.webp" alt="The versions of a game"></td>
+<td><img src="docs/screenshots/versions-light.webp" alt="Facts and versions of a game"></td>
 <td><img src="docs/screenshots/soundtrack-light.webp" alt="A soundtrack with the player"></td>
 </tr>
 </table>

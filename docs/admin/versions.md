@@ -52,6 +52,8 @@ The files stay. Archieve notes the choice in the game's `game.nfo`:
 </hiddenversions>
 ```
 
+![Versions of a game in the Verwaltung](../screenshots/edit-versions-light.webp)
+
 ## What does not belong to the game
 
 Subfolders such as `Installer` or `Nordlicht - Soundtrack` are left out. Put soundtracks and manuals into [`Extras`](extras.md), then they can be opened in Archieve.

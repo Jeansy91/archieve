@@ -50,6 +50,7 @@ AddCoverSource<SteamStore>();
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
 services.AddSingleton<DetailsFetcher>();
+services.AddHostedService<DetailsBackground>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();

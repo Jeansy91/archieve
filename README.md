@@ -52,7 +52,7 @@ Passt ein Cover nicht, lege ein eigenes Bild in den Unterordner und lies den Ord
 
 ### Beschreibung und Bilder
 
-Öffnest du ein Spiel zum ersten Mal, sucht Archieve Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie auf deinem Server.
+Archieve sucht Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie auf deinem Server. Das läuft langsam im Hintergrund, etwa zwölf Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
 
 ## Nutzer einladen
 

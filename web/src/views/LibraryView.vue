@@ -5,7 +5,7 @@ import GamePicture from "../GamePicture.vue";
 import SearchResults from "../SearchResults.vue";
 import { useAction } from "../lib/action";
 import { api, type Library } from "../lib/api";
-import { countGames, groupGames, searchGames, tileRows } from "../lib/games";
+import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, tileRows } from "../lib/games";
 import { session } from "../lib/session";
 
 const { busy, error, run } = useAction();
@@ -14,9 +14,17 @@ const query = ref("");
 const message = ref("");
 
 const games = computed(() => library.value?.games ?? []);
-const groups = computed(() => groupGames(games.value));
 const searching = computed(() => !!query.value.trim());
-const found = computed(() => (searching.value ? searchGames(games.value, query.value) : []));
+const matches = computed(() => (searching.value ? searchGames(games.value, query.value) : games.value));
+
+const genres = computed(() => genresOf(games.value));
+// How many games a click on the genre would show.
+const genreCounts = computed(() => countGenres(matches.value));
+const chosenGenre = ref("");
+// The chosen genre can disappear with its last game.
+const genre = computed(() => (genres.value.includes(chosenGenre.value) ? chosenGenre.value : ""));
+const found = computed(() => (genre.value ? matches.value.filter((g) => genreOf(g) === genre.value) : matches.value));
+const groups = computed(() => (searching.value ? [] : groupGames(found.value)));
 
 // Rows lean alternately, so the page has to know how many tiles fit into one.
 const wall = ref<HTMLElement | null>(null);
@@ -71,7 +79,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
     <template v-if="games.length">
       <form class="toolbar" :class="{ searching }" role="search" @submit.prevent="openBest">
         <h1>Alle Spiele</h1>
-        <small role="status">{{ searching ? `${found.length} von ${games.length}` : countGames(games.length) }}</small>
+        <small role="status">{{ searching || genre ? `${found.length} von ${games.length}` : countGames(games.length) }}</small>
         <input v-model="query" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" />
         <button v-if="session.user?.isAdmin && !searching" type="button" class="quiet" :disabled="busy" @click="scan">
           {{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}
@@ -83,7 +91,16 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
       </p>
       <p v-if="message && library?.coverProblem" class="error" role="alert">{{ library.coverProblem }}</p>
 
-      <SearchResults v-if="searching" :games="found" :query="query" />
+      <div v-if="genres.length > 1" class="filters" role="group" aria-label="Genre">
+        <button class="quiet" :aria-pressed="!genre" @click="chosenGenre = ''">Alle {{ matches.length }}</button>
+        <button v-for="name in genres" :key="name" class="quiet" :aria-pressed="genre === name" @click="chosenGenre = name">
+          {{ name }} {{ genreCounts.get(name) ?? 0 }}
+        </button>
+      </div>
+      <p v-if="genre && matches.length && !found.length" class="no-match">
+        Kein Treffer unter „{{ genre }}“. Wähle „Alle“, um alle Treffer zu sehen.
+      </p>
+      <SearchResults v-else-if="searching" :games="found" :query="query" />
       <nav v-if="!searching && groups.length > 1" class="letters" aria-label="Buchstaben">
         <button v-for="{ letter } in groups" :key="letter" @click="jumpTo(letter)">{{ letter }}</button>
       </nav>

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Archieve.Server.Api;
 using Archieve.Server.Library;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -40,10 +41,17 @@ public class GamePageTests
 
     private static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title)
     {
-        var admin = await server.CreateAdminAsync();
-        Directory.CreateDirectory(Path.Combine(server.Games, title));
-        (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
+        var admin = await AddGamesAsync(server, title);
         return (admin, Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id);
+    }
+
+    private static async Task<HttpClient> AddGamesAsync(TestServer server, params string[] titles)
+    {
+        var admin = await server.CreateAdminAsync();
+        foreach (var title in titles)
+            Directory.CreateDirectory(Path.Combine(server.Games, title));
+        (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
+        return admin;
     }
 
     private static async Task<GamePage> LoadDetailsAsync(HttpClient client, Guid id)
@@ -97,6 +105,40 @@ public class GamePageTests
 
         server.Clock.Advance(DetailsFetcher.Pause);
         Assert.Equal("Valve", (await LoadDetailsAsync(admin, id)).Developer);
+    }
+
+    [Fact]
+    public async Task The_library_learns_all_genres_without_anyone_opening_a_page()
+    {
+        await using var server = new TestServer(web: Web());
+        var admin = await AddGamesAsync(server, "Gothic", "Niemand kennt das", "Portal");
+
+        var fetcher = server.Services.GetRequiredService<DetailsFetcher>();
+        for (var i = 0; i < 3; i++)
+            Assert.True(await fetcher.FetchNextAsync(Ct));
+        Assert.False(await fetcher.FetchNextAsync(Ct));
+
+        var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
+        Assert.Equal(
+            [("Gothic", "Rollenspiel"), ("Niemand kennt das", null), ("Portal", "Action")],
+            library!.Games.OrderBy(g => g.Title).Select(g => (g.Title, g.Genre)));
+    }
+
+    [Fact]
+    public async Task In_the_background_a_failing_source_is_waited_for_and_no_game_holds_up_the_others()
+    {
+        var web = Web();
+        web.Failures["api.gog.com"] = HttpStatusCode.ServiceUnavailable;
+        await using var server = new TestServer(web: web);
+        var admin = await AddGamesAsync(server, "Gothic", "Portal");
+        var fetcher = server.Services.GetRequiredService<DetailsFetcher>();
+
+        Assert.True(await fetcher.FetchNextAsync(Ct));
+        Assert.False(await fetcher.FetchNextAsync(Ct));
+        server.Clock.Advance(DetailsFetcher.Pause);
+        Assert.True(await fetcher.FetchNextAsync(Ct));
+        var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
+        Assert.Equal([null, "Action"], library!.Games.OrderBy(g => g.Title).Select(g => g.Genre));
     }
 
     [Fact]

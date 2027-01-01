@@ -789,6 +789,63 @@ public class AiTests
         }
     }
 
+    // Writes one text, without a game around it.
+    private static async Task<GameTexts?> WriteDirectlyAsync(string title, string intro, string key = Key)
+    {
+        var web = new FakeWeb();
+        var openAi = new Provider(web, OpenAiHost);
+        openAi.Respond = r => openAi.Reply(r.IsCheck ? Review(Texts(german: intro)) : Answer(Texts(german: intro)));
+        await using var server = new TestServer(web: web);
+        await UseAsync(await server.CreateAdminAsync(), "openai", model: "m", key: key);
+        return await server.Services.GetRequiredService<IDescriptionWriter>().WriteAsync(
+            title, null, [new SourceText("steam:400", "de", "Ein Rätsel.", null)], Ct);
+    }
+
+    [Theory]
+    [InlineData("Portal", "Portal ist mit dir, z.B. in S.T.A.L.K.E.R. und das ist das Ende.Der Rest.", true)]
+    [InlineData("Portal.io", "Portal.io ist mit dir und das ist gut.", true)]
+    [InlineData("Portal.io", "Portal.io ist mit dir und das ist auf www.portal.io gut.", false)]
+    [InlineData("Portal", "Portal ist mit dir und die Seite https://beispiel ist das.", false)]
+    [InlineData("Portal", "Portal ist mit dir und www.beispiel ist das.", false)]
+    [InlineData("Portal", "Portal ist mit dir und Beispiel.de ist das.", false)]
+    [InlineData("Portal", "Portal ist mit dir und beispiel.com ist das.", false)]
+    [InlineData("Portal", "Portal ist mit dir und seite.example/pfad ist das.", false)]
+    [InlineData("Portal", "Portal ist mit dir und post@beispiel.example ist das.", false)]
+    public async Task A_text_with_an_address_is_not_taken(string title, string intro, bool accepted)
+    {
+        if (accepted)
+            Assert.NotNull(await WriteDirectlyAsync(title, intro));
+        else
+            Assert.Equal(WriterFailure.Content, (await Assert.ThrowsAsync<WriterException>(() => WriteDirectlyAsync(title, intro))).Failure);
+    }
+
+    [Fact]
+    public async Task The_key_is_found_in_a_text_also_if_JSON_would_escape_it()
+    {
+        const string key = "sk-\"quoted\\-0123456789";
+        var failure = await Assert.ThrowsAsync<WriterException>(
+            () => WriteDirectlyAsync("Portal", $"Portal ist mit dir und die {key} ist das.", key));
+        Assert.Equal(WriterFailure.Content, failure.Failure);
+        Assert.DoesNotContain(key, failure.Message);
+    }
+
+    [Theory]
+    [InlineData("claude")]
+    [InlineData("openai")]
+    public async Task An_answer_that_is_too_large_is_not_read(string name)
+    {
+        var web = Web();
+        var service = new Provider(web, name == "claude" ? ClaudeHost : OpenAiHost);
+        service.Respond = _ => service.Reply(Answer() + new string(' ', AiClient.MaxResponseBytes));
+        var (server, admin, id) = await StartAsync(web);
+        await using var _ = server;
+        await UseAsync(admin, name, model: "m");
+
+        Assert.True(await WriteAsync(server));
+        Assert.Null((await PageAsync(admin, id)).DescriptionBy);
+        Assert.Equal(server.Clock.GetUtcNow() + TimeSpan.FromMinutes(10), (await InfoAsync(admin)).PausedUntil);
+    }
+
     [Fact]
     public void Descriptions_have_one_layout()
     {

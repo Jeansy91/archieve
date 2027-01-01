@@ -10,8 +10,26 @@ public static partial class TitleMatch
     /// <summary>The title without additions in brackets, such as "(GOG)".</summary>
     public static string SearchTerm(string title) => Brackets().Replace(title, " ").Trim();
 
-    /// <summary>Whether both name the same game, word for word.</summary>
-    public static bool IsSame(string title, string name) => Words(SearchTerm(title)) is var words && words == Words(SearchTerm(name));
+    /// <summary>
+    /// Whether both name the same game word for word, apart from editions at the end. Stricter than <see cref="Best"/>,
+    /// for where another game does more harm than none. "Remastered" and the like are other games.
+    /// </summary>
+    public static bool IsSame(string title, string name) =>
+        WithoutEdition(title) is var words && words != "" && words == WithoutEdition(name);
+
+    /// <summary>The title of the version that is meant: "Remastered" may stand in the edition, "Gold Edition" says nothing.</summary>
+    public static string Versioned(string title, string? edition) =>
+        edition is not null && Version().IsMatch(edition) ? $"{title} {edition}" : title;
+
+    private static string WithoutEdition(string title)
+    {
+        // Brackets such as "(Video Game)" say nothing, unless they name another version.
+        var words = Words(Brackets().Replace(title, m => Version().IsMatch(m.Value) ? m.Value : " "));
+        words = EditionOfVersion().Replace(words, "$1 ");
+        while (EditionAtEnd().Match(words) is { Success: true } match)
+            words = match.Groups[1].Value + " ";
+        return words;
+    }
 
     /// <summary>
     /// Searches also return games that are only loosely similar. No cover is better than a wrong one,
@@ -58,4 +76,16 @@ public static partial class TitleMatch
 
     [GeneratedRegex(@"\([^)]*\)|\[[^\]]*\]")]
     private static partial Regex Brackets();
+
+    [GeneratedRegex(@"\b(remaster(ed)?|remake|hd|redux|reloaded)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Version();
+
+    // "Remastered Edition" is "Remastered".
+    [GeneratedRegex("( (?:remastered|remake|hd|redux|reloaded)) edition $")]
+    private static partial Regex EditionOfVersion();
+
+    // Something has to be left in front.
+    [GeneratedRegex("^( .*?[^ ]) (?:(?:(?:[0-9]+(?:th)? )?anniversary|gold|complete|definitive|deluxe|ultimate|enhanced|special|collectors"
+        + "|game of the year|goty|standard|legendary|premium) edition|goty|complete|gold) $")]
+    private static partial Regex EditionAtEnd();
 }

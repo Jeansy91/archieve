@@ -218,7 +218,11 @@ public class DetailsFetcher(
         var answers = _answers.Remove(id, out var cached) && cached.Title == game.Title
             ? cached.Answers
             : await AskSourcesAsync(scope, game, needsDetails: false, ct);
-        var enough = answers.TextsComplete;
+        var (usable, wikiAnswered) = await SelectAsync(scope, game, answers, ct);
+        var complete = answers.TextsComplete && wikiAnswered;
+        if (!wikiAnswered)
+            answers.Failed.Add(WikipediaName);
+        var enough = complete;
         if (!enough)
         {
             var tries = _incomplete[id] = _incomplete.GetValueOrDefault(id) + 1;
@@ -230,7 +234,8 @@ public class DetailsFetcher(
         {
             var now = time.GetUtcNow().UtcDateTime;
             ApplyTexts(game, answers, now, decide: enough);
-            if (answers is { TextsComplete: true, Usable.Count: 0 })
+            // Nothing to write from. With a source missing that only counts if there are texts, none of them sure.
+            if (enough && usable.Count == 0 && (complete || answers.Texts.Count > 0 && !answers.Failed.Contains(WikipediaName)))
                 (game.WriterCheckedAt, game.WritingRequested) = (now, false);
             return Task.CompletedTask;
         }, ct);
@@ -238,12 +243,42 @@ public class DetailsFetcher(
 
         if (!enough)
             return null;
-        if (answers.Usable.Count == 0)
+        if (usable.Count == 0)
         {
-            schedule.Skip(id);
+            if (game.WriterCheckedAt is null)
+                schedule.Skip(id);
             return null;
         }
-        return new WriteJob(game.Id, game.Title, game.Edition, answers.Usable);
+        return new WriteJob(game.Id, game.Title, game.Edition, usable);
+    }
+
+    /// <summary>The texts for the writer: only those that are surely about this game.</summary>
+    /// <returns>Answered is false if Wikipedia could not be asked for something that may help.</returns>
+    private async Task<(List<SourceText> Texts, bool Answered)> SelectAsync(
+        AsyncServiceScope scope, Game game, Answers answers, CancellationToken ct)
+    {
+        // An admin who asks for a new text has seen the found one and means that it is the right game.
+        var trusted = game.WritingRequested;
+        var sure = GameEvidence.Sure(game, answers.Hits, trusted);
+        List<SourceText> texts = [.. sure.SelectMany(h => h.Details.Texts)];
+        var shown = answers.Texts.Where(t => t.Source.StartsWith("wikipedia:", StringComparison.Ordinal)).ToList();
+        var entry = sure.Select(h => h.Entity).FirstOrDefault(e => e is not null);
+        // No shop knows the game, then what is shown is what the admin means.
+        if (entry is null && trusted && answers.Hits.Count == 0)
+            return (shown, true);
+        if (entry is not null && entry.Id == answers.Shown?.Id)
+            return ([.. texts, .. shown], true);
+
+        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var (articles, answered) = await AskAsync<List<SourceText>>(WikipediaName, WikipediaName, async () =>
+        {
+            entry ??= (await wikipedia.SearchByTitleAsync(game.Title, ct)).FirstOrDefault(e => trusted && answers.Hits.Count > 0
+                ? GameEvidence.FitsTo(answers.Hits[0], game, e.Id, e.Names.Concat(e.Articles.Values), e.Years)
+                : GameEvidence.IsSure(game, e));
+            return entry is null ? [] : await wikipedia.ArticlesAsync(entry, ct);
+        }, ct);
+        texts.AddRange(articles ?? []);
+        return (texts, answered);
     }
 
     private async Task WriteAsync(IDescriptionWriter writer, WriteJob job, CancellationToken ct)
@@ -254,7 +289,7 @@ public class DetailsFetcher(
         {
             texts = await writer.WriteAsync(job.Title, job.Edition, job.Texts, ct);
         }
-        catch (Exception e) when (!ct.IsCancellationRequested)
+        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
         {
             var failure = e as WriterException ?? new WriterException(
                 e is JsonException ? WriterFailure.Content : WriterFailure.Unavailable, "Die KI hat nicht richtig geantwortet.");
@@ -282,6 +317,8 @@ public class DetailsFetcher(
                 var english = texts?.English is { } en ? DescriptionMarkdown.Render(en, job.Title) : null;
                 if ((game.DescriptionBy is null || game.WritingRequested) && (german ?? english) is not null)
                 {
+                    // Only what the AI got is named with its text.
+                    game.DescriptionSources = string.Join(' ', job.Texts.Select(t => t.Source).Distinct());
                     game.Description = german ?? game.Description;
                     game.DescriptionEn = english ?? game.DescriptionEn;
                     game.DescriptionBy = texts!.By;
@@ -341,13 +378,14 @@ public class DetailsFetcher(
     private record WriteJob(Guid Id, string Title, string? Edition, List<SourceText> Texts);
 
     /// <param name="Details">Of the first shop that has the game.</param>
-    /// <param name="Texts">Of all sources.</param>
-    /// <param name="Usable">Those which are surely about this game, as material for the writer.</param>
+    /// <param name="Texts">Of all sources, as they are shown.</param>
+    /// <param name="Hits">Of all shops, for choosing what the writer gets.</param>
+    /// <param name="Shown">The Wikidata entry whose articles are among the texts.</param>
     /// <param name="Former">See <see cref="GameDetails.Former"/>, of all shops.</param>
     /// <param name="Failed">The pauses of the sources that did not answer.</param>
     private record Answers(
-        GameDetails? Details, bool DetailsComplete, List<SourceText> Texts, List<SourceText> Usable, bool TextsComplete,
-        List<string> Former, List<string> Failed)
+        GameDetails? Details, bool DetailsComplete, List<SourceText> Texts, List<ShopHit> Hits, WikiGame? Shown,
+        bool TextsComplete, List<string> Former, List<string> Failed)
     {
         /// <summary>Whether Archieve made this German text itself. Whitespace does not count.</summary>
         public bool IsUnedited(string text)
@@ -368,8 +406,7 @@ public class DetailsFetcher(
         var known = needsDetails ? null : $"{game.DetailsSource} {game.DescriptionSources}";
         GameDetails? details = null;
         var texts = new List<SourceText>();
-        var usable = new List<SourceText>();
-        var claims = new List<string>();
+        var hits = new List<ShopHit>();
         var former = new List<string>();
         var failed = new List<string>();
         var complete = true;
@@ -388,29 +425,37 @@ public class DetailsFetcher(
             texts.AddRange(found.Texts);
             if (found.Former is not null)
                 former.Add(found.Former);
-            // A remake or a similar title is another game: the writer must not mix them.
-            var year = game.Year ?? details.Year;
-            if (found.Name is not null && (!TitleMatch.IsSame(game.Title, found.Name)
-                || year is not null && found.Year is not null && Math.Abs(year.Value - found.Year.Value) > 1))
-                continue;
-            usable.AddRange(found.Texts);
-            if (found.Claim is not null)
-                claims.Add(found.Claim);
+            hits.Add(new ShopHit(found));
         }
         var detailsComplete = details is not null || complete;
 
         var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        WikiGame? shown = null;
         var (_, reached) = await AskAsync<object>(WikipediaName, WikipediaName, async () =>
         {
-            var (found, isSure) = await wikipedia.FindAsync(game.Title, claims, claims.Count == 0 && complete, ct);
-            texts.AddRange(found);
-            if (isSure)
-                usable.AddRange(found);
+            var title = GameEvidence.TitleOf(game);
+            foreach (var hit in hits)
+                if (hit.Details.Claim is { } claim)
+                    hit.Entity = await wikipedia.FindByClaimAsync(claim, title, ct);
+            // Shown are the articles of the first shop page. Another shop than Steam only counts if it means the same game.
+            var claimed = hits.Where(h => h.Details.Claim is not null
+                && (h.Details.Source.StartsWith("steam:", StringComparison.Ordinal) || GameEvidence.IsSure(game, h))).ToList();
+            shown = claimed.Select(h => h.Entity).FirstOrDefault(e => e is not null);
+            if (claimed.Count == 0 && complete)
+            {
+                var names = (await wikipedia.SearchByTitleAsync(game.Title, ct))
+                    // Without "(Computerspiel)" and the like.
+                    .SelectMany(e => e.Names.Concat(e.Articles.Values).Select(n => Tuple.Create(e, TitleMatch.SearchTerm(n))))
+                    .ToList();
+                shown = TitleMatch.Best(game.Title, names, n => n.Item2)?.Item1;
+            }
+            if (shown is not null)
+                texts.AddRange(await wikipedia.ArticlesAsync(shown, ct));
             return null;
         }, ct);
         if (!reached)
             failed.Add(WikipediaName);
-        return new(details, detailsComplete, texts, usable, complete && reached, former, failed);
+        return new(details, detailsComplete, texts, hits, shown, complete && reached, former, failed);
     }
 
     private async Task<Answer<Art>> FindArtAsync(AsyncServiceScope scope, Game game, string? details, CancellationToken ct)

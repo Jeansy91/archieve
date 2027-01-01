@@ -93,6 +93,8 @@ export interface AiSettings {
   pausedUntil: string | null;
   /** German, shown as it is. */
   problem: string | null;
+  /** Games whose found texts may be about another one, so the AI writes nothing. */
+  unsure: { id: string; title: string }[];
 }
 
 export interface AiChange {

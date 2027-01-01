@@ -15,11 +15,11 @@ public record SourceText(string Source, string Language, string? Summary, string
 
 /// <param name="Pictures">The first one is the large picture of the game's page.</param>
 /// <param name="Claim">How Wikidata knows this game, for example "P1733=400".</param>
-/// <param name="Name">What a shop calls the game, if it may mean another one than Archieve. Null if that is not checked.</param>
+/// <param name="Names">What the shop calls the game, in German and English.</param>
 /// <param name="Former">The German description as Archieve made it before, to recognise texts that nobody edited.</param>
 public record GameDetails(
     string Source, string? Genre, string? Developer, int? Year, List<byte[]> Pictures, List<SourceText> Texts, string? Claim,
-    string? Former = null, string? Name = null);
+    string? Former = null, List<string>? Names = null);
 
 /// <summary>A website that describes games.</summary>
 public interface IDetailsSource
@@ -35,6 +35,7 @@ public partial class SteamStore
 {
     private record PageAnswer(PageData? Data);
     private record PageData(
+        string? Name,
         [property: JsonPropertyName("short_description")] string? ShortDescription,
         [property: JsonPropertyName("about_the_game")] string? About,
         List<PageGenre>? Genres,
@@ -66,7 +67,8 @@ public partial class SteamStore
                 : [],
             StoreText.Texts(source, (data.ShortDescription, data.About), (english?.ShortDescription, english?.About)),
             $"P1733={id}",
-            StoreText.Former(data.ShortDescription));
+            StoreText.Former(data.ShortDescription),
+            [.. new[] { data.Name, english?.Name }.OfType<string>()]);
     }
 
     private async Task<PageData?> PageAsync(long id, string language, CancellationToken ct)
@@ -120,8 +122,7 @@ public partial class GogCatalog
             // Wikidata stores the address of the shop page, not the number.
             string.IsNullOrEmpty(slug) ? null : $"P2725=game/{slug}",
             StoreText.Former(page?.Description?.Lead) ?? StoreText.Former(page?.Description?.Full),
-            // Found by the title only, which also accepts similar ones.
-            product?.Title ?? english?.Title ?? page?.Title);
+            [.. new[] { product?.Title, page?.Title, english?.Title }.OfType<string>()]);
 
         // The lead is a shortened copy of the full text.
         static (string?, string?) Long(PageAnswer? page) =>

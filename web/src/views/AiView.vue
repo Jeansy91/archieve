@@ -23,6 +23,7 @@ const stored = ref<AiSettings | null>(null);
 const form = reactive({ provider: "" as AiProvider | "", address: "", model: "", key: "" });
 const models = ref<string[]>([]);
 const saved = ref("");
+const showUnsure = ref(false);
 
 const chosen = computed(() => (form.provider ? providers[form.provider] : null));
 const address = () => (form.provider === "other" ? form.address.trim() : null);
@@ -137,6 +138,30 @@ const pause = computed(() => {
       <p v-if="pause">Pausiert bis {{ pause }}, dann geht es von selbst weiter.</p>
     </section>
 
+    <section v-if="stored?.provider && stored.unsure.length" class="unsure">
+      <h2>
+        <button class="accordion" :aria-expanded="showUnsure" aria-controls="unsure" @click="showUnsure = !showUnsure">
+          {{
+            stored.unsure.length === 1
+              ? "1 Spiel ist nicht sicher zugeordnet"
+              : `${stored.unsure.length} Spiele sind nicht sicher zugeordnet`
+          }}
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6" /></svg>
+        </button>
+      </h2>
+      <div v-show="showUnsure" id="unsure">
+        <p>
+          Hier schreibt die KI nichts, damit kein Text zum falschen Spiel entsteht. Öffne das Spiel: Passt der gefundene
+          Text, klicke auf „Von der KI neu schreiben“.
+        </p>
+        <ul>
+          <li v-for="game in stored.unsure" :key="game.id">
+            <RouterLink :to="`/spiel/${game.id}`">{{ game.title }}</RouterLink>
+          </li>
+        </ul>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Anbieter</h2>
       <form v-if="stored" @submit.prevent="save" @input="saved = ''">
@@ -159,7 +184,7 @@ const pause = computed(() => {
             <input
               v-model="form.key"
               type="password"
-              autocomplete="off"
+              autocomplete="new-password"
               :placeholder="keepsKey ? 'Gespeichert' : ''"
               :required="form.provider !== 'other' && !keepsKey"
             />

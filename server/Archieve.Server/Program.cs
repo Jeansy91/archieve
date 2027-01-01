@@ -175,7 +175,11 @@ async Task ScanAfterRestoreAsync()
 }
 
 void AddAiClient(string name, TimeSpan timeout) =>
-    services.AddHttpClient(name, c => c.Timeout = timeout)
+    services.AddHttpClient(name, c =>
+        {
+            c.Timeout = timeout;
+            c.MaxResponseContentBufferSize = AiClient.MaxResponseBytes;
+        })
         .ConfigurePrimaryHttpMessageHandler((handler, _) =>
         {
             if (handler is HttpClientHandler client)

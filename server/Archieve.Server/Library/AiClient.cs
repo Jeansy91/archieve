@@ -21,6 +21,9 @@ public class AiClient(IHttpClientFactory clients, IHttpMessageHandlerFactory han
     /// <summary>With more patience, local models are slow.</summary>
     public const string LocalHttpName = "ai-local";
 
+    /// <summary>No answer of a provider is larger.</summary>
+    public const int MaxResponseBytes = 4 * 1024 * 1024;
+
     // Thinking counts too.
     private const int MaxTokens = 32000;
     // Long enough for an answer of that size in one piece.
@@ -46,7 +49,7 @@ public class AiClient(IHttpClientFactory clients, IHttpMessageHandlerFactory han
         {
             return await ask();
         }
-        catch (Exception e) when (e is not WriterException && !ct.IsCancellationRequested)
+        catch (Exception e) when (e is not WriterException && !(e is OperationCanceledException && ct.IsCancellationRequested))
         {
             logger.LogWarning("{Provider} did not answer: {Reason}.", config.Provider, e.GetType().Name);
             throw e is JsonException or AnthropicInvalidDataException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException
@@ -135,6 +138,8 @@ public class AiClient(IHttpClientFactory clients, IHttpMessageHandlerFactory han
         {
             var response = await base.SendAsync(request, ct);
             RetryAfter = RetryAfterOf(response);
+            // Here, because the package reads the answer itself, without the limit of the HttpClient.
+            await response.Content.LoadIntoBufferAsync(MaxResponseBytes, ct);
             return response;
         }
     }

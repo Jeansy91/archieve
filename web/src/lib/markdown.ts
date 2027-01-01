@@ -2,6 +2,8 @@ import MarkdownIt from "markdown-it";
 
 // HTML stays off, so a description cannot bring scripts along.
 const markdown = new MarkdownIt({ html: false, linkify: true, breaks: true });
+// Only whole addresses: "name.com" in a text is not meant as a link.
+markdown.linkify.set({ fuzzyLink: false, fuzzyEmail: false });
 // The page may only load pictures from this server. Without the rule, they become links.
 markdown.disable("image");
 

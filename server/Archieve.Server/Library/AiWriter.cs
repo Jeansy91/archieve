@@ -24,7 +24,7 @@ public partial class AiWriter(AiSettings settings, AiClient client) : IDescripti
     private record Review(List<Problem?>? Problems, GameText? German, GameText? English);
     private record Problem(string? Weight);
     private record Draft(Answer Answer, int Checks);
-    private record Material(string Text, bool IsThin, HashSet<string> Numbers);
+    private record Material(string Text, bool IsThin, HashSet<string> Numbers, HashSet<string> Addresses);
 
     // Written but not yet through the check, so that a pause does not cost the writing again.
     private readonly ConcurrentDictionary<string, Draft> _drafts = new();
@@ -158,7 +158,9 @@ public partial class AiWriter(AiSettings settings, AiClient client) : IDescripti
             numbers.UnionWith(NumbersIn(text));
             length += text.Length;
         }
-        return length == 0 ? null : new Material(result.ToString(), length < ThinSources, numbers);
+        // Only what the game itself is called may look like an address.
+        var addresses = Address().Matches($"{title}\n{edition}").Select(m => m.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return length == 0 ? null : new Material(result.ToString(), length < ThinSources, numbers, addresses);
     }
 
     // A source cannot end its own block.
@@ -182,11 +184,16 @@ public partial class AiWriter(AiSettings settings, AiClient client) : IDescripti
     /// <summary>What code can check about a text.</summary>
     private static void Verify(Answer answer, Material material, AiConfig config, bool needsSections)
     {
-        if (!IsUsable(answer.German, german: true, needsSections) || !IsUsable(answer.English, german: false, needsSections)
-            // A server that repeats the key must not get it into "game.nfo".
-            || config.Key is { Length: >= 8 } key && JsonSerializer.Serialize(answer, Readable).Contains(key, StringComparison.Ordinal))
+        if (!IsUsable(answer.German, german: true, needsSections) || !IsUsable(answer.English, german: false, needsSections))
             throw Unusable();
-        if (PartsOf(answer.German!).Concat(PartsOf(answer.English!)).SelectMany(NumbersIn).Any(n => !material.Numbers.Contains(n)))
+        var parts = PartsOf(answer.German!).Concat(PartsOf(answer.English!)).OfType<string>().ToList();
+        // A server that repeats the key must not get it into "game.nfo".
+        if (config.Key is { Length: >= 8 } key && parts.Any(p => p.Contains(key, StringComparison.Ordinal)))
+            throw Unusable();
+        // The web UI turns addresses into links, and nobody checked where they lead.
+        if (parts.SelectMany(p => Address().Matches(p)).Any(m => !material.Addresses.Contains(m.Value)))
+            throw new WriterException(WriterFailure.Content, "Die KI nennt eine Web- oder Mailadresse.");
+        if (parts.SelectMany(NumbersIn).Any(n => !material.Numbers.Contains(n)))
             throw new WriterException(WriterFailure.Content, "Die KI nennt Zahlen, die nicht in den Quellen stehen.");
     }
 
@@ -257,6 +264,11 @@ public partial class AiWriter(AiSettings settings, AiClient client) : IDescripti
             ["additionalProperties"] = false,
         };
     }
+
+    // Not every dot makes an address: "z.B.", "S.T.A.L.K.E.R." and a missing space after a sentence stay.
+    [GeneratedRegex(@"://|\bwww\.|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:[\w-]+\.)+(?:[a-z]{2,}/|(?:com|net|org|de|io|gg|ru|cn|info|biz|xyz)(?![\w-]))",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex Address();
 
     [GeneratedRegex(@"</(?=\s*(source|text))", RegexOptions.IgnoreCase)]
     private static partial Regex BlockEnd();

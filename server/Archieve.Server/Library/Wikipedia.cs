@@ -1,12 +1,18 @@
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace Archieve.Server.Library;
 
+/// <summary>A game as Wikidata knows it.</summary>
+/// <param name="Names">Labels and other names, German and English.</param>
+/// <param name="Articles">The titles of the Wikipedia articles by language.</param>
+public record WikiGame(string Id, List<string> Names, List<int> Years, Dictionary<string, string> Articles);
+
 /// <summary>
-/// The German and English Wikipedia articles, found through Wikidata. Only their introductions are shown,
-/// the writer gets what else says something about the game.
+/// What Wikidata knows about a game, and its German and English Wikipedia articles. Only their introductions are
+/// shown, the writer gets what else says something about the game.
 /// </summary>
 public partial class Wikipedia(HttpClient http)
 {
@@ -14,7 +20,9 @@ public partial class Wikipedia(HttpClient http)
     private record SearchQuery(List<Hit>? Search);
     private record Hit(string Title);
     private record EntityAnswer(Dictionary<string, Entity>? Entities);
-    private record Entity(Dictionary<string, Link>? Sitelinks, Dictionary<string, Label>? Labels);
+    private record Entity(
+        Dictionary<string, Link>? Sitelinks, Dictionary<string, Label>? Labels, Dictionary<string, List<Label>>? Aliases,
+        Dictionary<string, JsonElement>? Claims);
     private record Link(string Title);
     private record Label(string Value);
     private record PageAnswer(PageQuery? Query);
@@ -23,47 +31,43 @@ public partial class Wikipedia(HttpClient http)
 
     private static readonly string[] Languages = ["de", "en"];
 
-    /// <param name="claims">See <see cref="GameDetails.Claim"/>.</param>
-    /// <param name="searchByTitle">No shop knows the game, so its title is all there is.</param>
-    /// <returns>The articles, and whether they are surely about this game.</returns>
-    /// <exception cref="HttpRequestException">Wikipedia is unreachable or refuses the request.</exception>
-    public async Task<(List<SourceText> Texts, bool IsSure)> FindAsync(string title, IReadOnlyList<string> claims, bool searchByTitle, CancellationToken ct)
+    /// <returns>The game a shop page belongs to, or null. Of several ones the one with this title.</returns>
+    /// <param name="claim">See <see cref="GameDetails.Claim"/>.</param>
+    /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
+    public async Task<WikiGame?> FindByClaimAsync(string claim, string title, CancellationToken ct)
     {
-        Entity? game = null;
-        var isSure = true;
-        foreach (var claim in claims)
-            if (game is null && await SearchAsync($"haswbstatement:{claim}", ct) is [var id, ..])
-                game = (await EntitiesAsync([id], ct)).FirstOrDefault();
-        if (game is null && searchByTitle
-            // Q7889 is "video game".
-            && await SearchAsync($"{TitleMatch.SearchTerm(title)} haswbstatement:P31=Q7889", ct) is { Count: > 0 } ids)
-        {
-            var names = (await EntitiesAsync(ids, ct))
-                .SelectMany(e => (e.Labels?.Values.Select(l => l.Value) ?? [])
-                    .Concat(e.Sitelinks?.Values.Select(l => l.Title) ?? [])
-                    // Without "(Computerspiel)" and the like.
-                    .Select(name => (Entity: e, Name: TitleMatch.SearchTerm(name))))
-                .ToList();
-            var best = TitleMatch.Best(title, names.Select(n => Tuple.Create(n.Entity, n.Name)).ToList(), n => n.Item2);
-            game = best?.Item1;
-            isSure = best is not null && TitleMatch.IsSame(title, best.Item2);
-        }
+        if (await SearchAsync($"haswbstatement:{claim}", ct) is not { Count: > 0 } ids)
+            return null;
+        var games = await EntitiesAsync(ids, ct);
+        return games.FirstOrDefault(g => g.Names.Any(n => TitleMatch.IsSame(title, n))) ?? games.FirstOrDefault();
+    }
 
+    /// <returns>Video games with a similar name, the best hit of the search first.</returns>
+    /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
+    public async Task<List<WikiGame>> SearchByTitleAsync(string title, CancellationToken ct) =>
+        // Q7889 is "video game".
+        await SearchAsync($"{TitleMatch.SearchTerm(title)} haswbstatement:P31=Q7889", ct) is { Count: > 0 } ids
+            ? await EntitiesAsync(ids, ct)
+            : [];
+
+    /// <exception cref="HttpRequestException">Wikipedia is unreachable or refuses the request.</exception>
+    public async Task<List<SourceText>> ArticlesAsync(WikiGame game, CancellationToken ct)
+    {
         var texts = new List<SourceText>();
         foreach (var language in Languages)
         {
-            if (game?.Sitelinks?.GetValueOrDefault(language + "wiki") is not { } link)
+            if (game.Articles.GetValueOrDefault(language) is not { } title)
                 continue;
             var answer = await http.GetFromJsonAsync<PageAnswer>(
                 $"https://{language}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1"
-                + $"&format=json&formatversion=2&titles={Uri.EscapeDataString(link.Title)}", ct);
+                + $"&format=json&formatversion=2&titles={Uri.EscapeDataString(title)}", ct);
             if (answer?.Query?.Pages?.FirstOrDefault()?.Extract is { } extract && !string.IsNullOrWhiteSpace(extract))
             {
                 var (intro, full) = Article(extract);
-                texts.Add(new SourceText($"wikipedia:{language}:{link.Title.Replace(' ', '_')}", language, null, intro, full));
+                texts.Add(new SourceText($"wikipedia:{language}:{title.Replace(' ', '_')}", language, null, intro, full));
             }
         }
-        return (texts, isSure);
+        return texts;
     }
 
     // Plain text with "== Heading ==" lines as HTML, like the texts of the shops. Sections about the reception,
@@ -114,12 +118,42 @@ public partial class Wikipedia(HttpClient http)
         return answer?.Query?.Search?.Select(h => h.Title).ToList() ?? [];
     }
 
-    private async Task<List<Entity>> EntitiesAsync(List<string> ids, CancellationToken ct)
+    private async Task<List<WikiGame>> EntitiesAsync(List<string> ids, CancellationToken ct)
     {
         var answer = await http.GetFromJsonAsync<EntityAnswer>(
-            "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks%7Clabels&sitefilter=dewiki%7Cenwiki"
+            "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks%7Clabels%7Caliases%7Cclaims"
+            + "&sitefilter=dewiki%7Cenwiki"
             + $"&languages=de%7Cen&format=json&ids={Uri.EscapeDataString(string.Join('|', ids))}", ct);
         // In the order of the search, the best hit first.
-        return [.. ids.Select(id => answer?.Entities?.GetValueOrDefault(id)).OfType<Entity>()];
+        return [.. ids.Select(id => answer?.Entities?.GetValueOrDefault(id) is { } e ? Read(id, e) : null).OfType<WikiGame>()];
+    }
+
+    private static WikiGame Read(string id, Entity entity)
+    {
+        var articles = new Dictionary<string, string>();
+        foreach (var language in Languages)
+            if (entity.Sitelinks?.GetValueOrDefault(language + "wiki") is { } link)
+                articles[language] = link.Title;
+        List<string> names =
+        [
+            .. entity.Labels?.Values.Select(l => l.Value) ?? [],
+            .. entity.Aliases?.Values.SelectMany(a => a).Select(a => a.Value) ?? [],
+        ];
+        return new WikiGame(id, names, ReleaseYears(entity), articles);
+    }
+
+    // P577 is the date of publication, one per platform and region.
+    private static List<int> ReleaseYears(Entity entity)
+    {
+        var years = new List<int>();
+        if (entity.Claims?.GetValueOrDefault("P577") is not { ValueKind: JsonValueKind.Array } dates)
+            return years;
+        foreach (var date in dates.EnumerateArray())
+            // A date looks like "+2007-10-10T00:00:00Z".
+            if (date.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var data)
+                && data.TryGetProperty("value", out var value) && value.TryGetProperty("time", out var time)
+                && time.GetString() is { Length: > 5 } written && int.TryParse(written.AsSpan(1, 4), out var year))
+                years.Add(year);
+        return years;
     }
 }

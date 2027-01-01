@@ -16,7 +16,7 @@ public class DescriptionTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     internal static string Steam(string summary, string about) => """
-        {"400":{"success":true,"data":{"short_description":"SUMMARY","about_the_game":"ABOUT",
+        {"400":{"success":true,"data":{"name":"Portal","short_description":"SUMMARY","about_the_game":"ABOUT",
           "genres":[{"description":"Action"}],"developers":["Valve"],"release_date":{"date":"10. Okt. 2007"},
           "screenshots":[{"path_full":"https://shared.akamai.steamstatic.com/0.jpg"}]}}}
         """.Replace("SUMMARY", summary).Replace("ABOUT", about);
@@ -33,8 +33,8 @@ public class DescriptionTests
         ["shared.akamai.steamstatic.com/0.jpg"] = "bild",
 
         ["catalog.gog.com/v1/catalog"] = """{"products":[{"id":"9","title":"Portal"}]}""",
-        ["api.gog.com/products/9?locale=de-DE"] = """{"slug":"portal","description":{"lead":"Kurz","full":"<p>Der Text von GOG.</p>"}}""",
-        ["api.gog.com/products/9?locale=en-US"] = """{"slug":"portal","description":{"lead":"Short","full":"<p>The text of GOG.</p>"}}""",
+        ["api.gog.com/products/9?locale=de-DE"] = """{"title":"Portal","slug":"portal","description":{"lead":"Kurz","full":"<p>Der Text von GOG.</p>"}}""",
+        ["api.gog.com/products/9?locale=en-US"] = """{"title":"Portal","slug":"portal","description":{"lead":"Short","full":"<p>The text of GOG.</p>"}}""",
 
         ["www.wikidata.org/w/api.php?srsearch=haswbstatement:P1733=400"] = """{"query":{"search":[{"title":"Q1"}]}}""",
         ["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q1"] = """

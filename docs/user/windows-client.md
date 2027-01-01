@@ -17,13 +17,19 @@ You get the client that belongs to the version of your server. If the server has
 
 Click your name at the top to sign out, or to change [your account](account.md) in the browser.
 
+## Start, close and quit
+
+- **Einstellungen** (settings) at the top of the client has the switch **Mit Windows starten** (start with Windows). Archieve then starts without a window and waits next to the clock.
+- Closing the window does not quit Archieve. It stays next to the clock, and installations go on. Click the icon to open it again.
+- To quit, right-click the icon and choose **Beenden**. On Windows 11 the icon may be behind the small arrow next to the clock.
+
 ## New versions of the client
 
 The client keeps itself up to date. It regularly asks your server whether it has a newer client, downloads it in the background and installs it when that disturbs nobody:
 
-- when you close Archieve,
+- when you quit Archieve,
 - at the next start, if it was not possible before,
-- while Archieve [waits next to the clock](install-from-web.md#connect-a-pc) and no game or music is playing and nothing is being installed.
+- while Archieve [waits next to the clock](#start-close-and-quit) and no game or music is playing and nothing is being installed.
 
 While the window is open, nothing restarts by itself. **Einstellungen** (settings) at the top of the client shows the version, and **Jetzt neu starten** installs a new one right away. Your games and settings stay.
 
@@ -60,7 +66,7 @@ Admins also see **Im Web bearbeiten** (edit in the browser) at the top right of 
 
 ## Interrupted downloads
 
-If the connection breaks or you close the client, click **Fortsetzen** (continue). It goes on close to where it stopped. **Verwerfen** (discard) deletes what is there so far.
+If the connection breaks or you quit the client, click **Fortsetzen** (continue). It goes on close to where it stopped. **Verwerfen** (discard) deletes what is there so far.
 
 ## Play
 

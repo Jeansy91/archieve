@@ -42,8 +42,9 @@ const LONGEST_TITLE: usize = 200;
 
 /// What the agent needs from the app around it.
 pub trait Host: Send + Sync + 'static {
-    /// Whether Archieve starts with the computer.
+    /// Changes whether Archieve starts with the computer.
     fn autostart(&self, on: bool) -> Result<(), ()>;
+    fn autostart_enabled(&self) -> bool;
     fn notify(&self, title: &str, body: &str);
     /// What `state` shows has changed.
     fn changed(&self);
@@ -310,6 +311,7 @@ impl Orders {
 
     pub fn switch_on(&self) -> Result<(), String> {
         let who = self.connection.identity().ok_or(NO_SERVER)?;
+        let started = self.host.autostart_enabled();
         self.host.autostart(true).map_err(|_| NO_AUTOSTART)?;
         {
             let mut saved = self.saved.lock().unwrap();
@@ -322,7 +324,7 @@ impl Orders {
                 };
             }
             if write_json(&self.file, &next).is_err() {
-                if !saved.enabled {
+                if !started {
                     let _ = self.host.autostart(false);
                 }
                 return Err(NOT_SAVED.into());
@@ -334,7 +336,8 @@ impl Orders {
         Ok(())
     }
 
-    /// Installations that are running go on as ones of this computer.
+    /// Installations that are running go on as ones of this computer. Starting with the computer
+    /// is a setting of the user and stays as it is.
     pub async fn switch_off(&self) {
         let who = self.connection.identity();
         let before = {
@@ -347,7 +350,6 @@ impl Orders {
             let _ = write_json(&self.file, &*saved);
             before
         };
-        let _ = self.host.autostart(false);
         self.switched.send_replace(());
         *self.problem.lock().unwrap() = None;
         self.host.changed();

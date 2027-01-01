@@ -22,6 +22,8 @@ fn main() {
         "start",
         "remote",
         "set_remote",
+        "autostart",
+        "set_autostart",
         "renewal",
         "renew",
         "set_playing",

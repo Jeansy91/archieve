@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onUnmounted, ref, watch } from "vue";
+import { listen } from "@tauri-apps/api/event";
+import { computed, defineAsyncComponent, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import MediaViewer from "./MediaViewer.vue";
 import StatusNote from "./StatusNote.vue";
 import { extraAddress, previewAddress, type ExtraFile } from "./lib/api";
+import { inClient } from "./lib/client";
 import { playing } from "./lib/renewal";
 
 // Large, and most visits do not need it.
@@ -19,6 +21,13 @@ const broken = ref("");
 const stopped = () => playing("video", false);
 watch([file, broken], stopped);
 onUnmounted(stopped);
+
+// A window of the client that is closed only hides, and a video is not to play on unseen.
+const video = useTemplateRef("video");
+if (inClient) {
+  const unlisten = listen("hidden", () => video.value?.pause());
+  onUnmounted(() => void unlisten.then((stop) => stop()));
+}
 </script>
 
 <template>
@@ -32,6 +41,7 @@ onUnmounted(stopped);
     <img v-else-if="file.view === 'image'" :src="previewAddress(id, file, true)" :alt="file.name" @error="broken = file.path" />
     <video
       v-else-if="file.view === 'video'"
+      ref="video"
       :src="extraAddress(id, file)"
       controls
       autoplay

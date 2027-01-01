@@ -34,3 +34,28 @@ public class Invite
     public DateTime CreatedAt { get; init; }
     public DateTime ExpiresAt { get; init; }
 }
+
+/// <summary>A game in the games folder. Each subfolder is one game.</summary>
+public class Game
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public required string Title { get; set; }
+
+    /// <summary>Name of the subfolder. A scan recognises the game by it.</summary>
+    public required string Folder { get; init; }
+
+    public long Size { get; set; }
+    public DateTime AddedAt { get; init; }
+
+    /// <summary>
+    /// The last scan did not find the folder. The entry is kept but hidden, because the cause may
+    /// just be a drive that was not connected.
+    /// </summary>
+    public bool IsMissing { get; set; }
+
+    /// <summary>Where the stored cover came from, or null if there is none. Changes with the picture.</summary>
+    public string? CoverSource { get; set; }
+
+    /// <summary>When the cover was looked up online, so that a miss is not repeated at every start.</summary>
+    public DateTime? CoverCheckedAt { get; set; }
+}

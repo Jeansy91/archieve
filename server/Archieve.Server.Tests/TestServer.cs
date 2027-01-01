@@ -9,19 +9,29 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Archieve.Server.Tests;
 
 /// <summary>The real server with its own empty database and a clock the test can move.</summary>
-public sealed class TestServer(int attemptsPerMinute = 1000) : WebApplicationFactory<Program>
+/// <param name="web">Answers in place of the cover websites. Tests never reach the real ones.</param>
+public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null) : WebApplicationFactory<Program>
 {
     public const string Password = "ein gutes Passwort";
 
+    private readonly FakeWeb _web = web ?? new FakeWeb();
     private readonly string _data = Directory.CreateTempSubdirectory("archieve-test-").FullName;
+
+    public string Games { get; } = Directory.CreateTempSubdirectory("archieve-games-").FullName;
 
     public TestClock Clock { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ARCHIEVE_DATA", _data);
+        builder.UseSetting("ARCHIEVE_GAMES", Games);
         builder.UseSetting("ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE", attemptsPerMinute.ToString());
-        builder.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(Clock));
+        builder.UseSetting("ARCHIEVE_STEAMGRIDDB_KEY", FakeWeb.Key);
+        builder.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<TimeProvider>(Clock);
+            s.ConfigureHttpClientDefaults(c => c.ConfigurePrimaryHttpMessageHandler(() => _web));
+        });
     }
 
     public async Task<HttpClient> CreateAdminAsync(string name = "Jens")
@@ -52,6 +62,8 @@ public sealed class TestServer(int attemptsPerMinute = 1000) : WebApplicationFac
         await base.DisposeAsync();
         SqliteConnection.ClearAllPools();
         Directory.Delete(_data, recursive: true);
+        if (Directory.Exists(Games))
+            Directory.Delete(Games, recursive: true);
     }
 }
 

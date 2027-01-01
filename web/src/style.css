@@ -37,6 +37,13 @@
     --ok: #1c6b38;
   }
 }
+/* Drawings for games without a cover. Pictures look the same in light and dark. */
+.art-0 { --sky: #ffb35c; --sun: #fff0c4; --far: #d4553a; --near: #6d1f2b; }
+.art-1 { --sky: #4b1d6b; --sun: #ff8f6b; --far: #8c2f7a; --near: #1c0f38; }
+.art-2 { --sky: #2b8f9e; --sun: #ffe08a; --far: #14596b; --near: #0c2f42; }
+.art-3 { --sky: #c8dc7d; --sun: #fff8cf; --far: #4f8a4b; --near: #1d4630; }
+.art-4 { --sky: #b8d9ee; --sun: #ffffff; --far: #5c86b0; --near: #22406b; }
+.art-5 { --sky: #b32638; --sun: #ffc45e; --far: #7a1630; --near: #2b0a1e; }
 * {
   box-sizing: border-box;
 }
@@ -165,6 +172,10 @@ nav a.router-link-exact-active {
 .library > h1 {
   padding: 1rem var(--gutter) 1.5rem;
 }
+.library > .error,
+.library > .success {
+  padding: 0 var(--gutter) 1rem;
+}
 .strips {
   display: flex;
   gap: 6px;
@@ -201,9 +212,138 @@ nav a.router-link-exact-active {
   transform: skewX(calc(-1 * var(--lean)));
   transform-origin: bottom left;
 }
+.fold .error {
+  color: inherit !important;
+  font-weight: 700;
+}
+.fold button {
+  margin-top: 1.1rem;
+}
 .fold h2 {
   margin-bottom: 0.6rem;
   font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.4rem);
+}
+
+/* Library: every game by letter. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem var(--gutter);
+}
+.toolbar input {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+  margin-left: auto;
+  background: none;
+}
+.letters {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0;
+  overflow-x: auto;
+  padding: 0 calc(var(--gutter) - 0.5rem);
+  background: var(--bg);
+}
+.letters button {
+  flex: 1 0 2.5rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 700;
+  color: var(--text);
+}
+.letters button::before {
+  background: none;
+}
+.letters button:hover {
+  color: var(--deep);
+}
+.letters button:focus-visible {
+  outline-offset: -3px;
+}
+/* Every game is a picture. The rows lean alternately, like folded paper. */
+.wall {
+  display: grid;
+  gap: 5px;
+  padding: 0.5rem var(--gutter) 3rem;
+  overflow: clip;
+}
+.wall ul {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  --tilt: var(--lean);
+  transform: skewX(var(--tilt));
+}
+.wall ul:nth-child(even) {
+  --tilt: calc(-1 * var(--lean));
+}
+.wall li {
+  position: relative;
+  aspect-ratio: 4 / 7;
+  overflow: hidden;
+  background: var(--surface);
+  scroll-margin-top: 3.25rem;
+}
+/* Wider than the tile, so that the upright picture fills the leaning corners: tan(8deg) * 7/4 = 25%. */
+.wall img,
+.wall svg {
+  position: absolute;
+  top: 0;
+  left: -12.5%;
+  width: 125%;
+  height: calc(100% - 2.9rem);
+  object-fit: cover;
+  object-position: 50% 30%;
+  transform: skewX(calc(-1 * var(--tilt)));
+}
+.wall p {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  align-items: center;
+  height: 2.9rem;
+  padding: 0 0.7rem;
+  background: var(--surface);
+}
+.wall p span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1.15;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  transform: skewX(calc(-1 * var(--tilt)));
+}
+.wall li:has(h2) {
+  background: var(--deep);
+}
+.wall h2 {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: clamp(3rem, 5vw, 5.5rem);
+  color: var(--on-deep);
+  transform: skewX(calc(-1 * var(--tilt)));
+}
+.no-match {
+  padding: 1.5rem var(--gutter);
+}
+@media (max-width: 48rem) {
+  .toolbar input {
+    flex-basis: 100%;
+    max-width: none;
+  }
 }
 
 form {

@@ -1,0 +1,114 @@
+using System.Net;
+using System.Net.Http.Json;
+using Archieve.Server.Api;
+using Archieve.Server.Library;
+using Xunit;
+
+namespace Archieve.Server.Tests;
+
+public class LibraryTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static void AddGame(TestServer server, string folder, int size = 10)
+    {
+        var path = Path.Combine(server.Games, folder, "daten");
+        Directory.CreateDirectory(path);
+        File.WriteAllBytes(Path.Combine(path, "setup.exe"), new byte[size]);
+    }
+
+    private static async Task<ScanResult> ScanAsync(HttpClient admin)
+    {
+        var response = await admin.PostAsync("/api/library/scan", null, Ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<ScanResult>(Ct))!;
+    }
+
+    private static async Task<List<GameInfo>> GamesAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games;
+
+    [Fact]
+    public async Task Scan_turns_each_subfolder_into_a_game_for_everyone()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        var (member, _) = await server.CreateMemberAsync(admin, "Mia");
+        AddGame(server, "Die_Säulen_der_Erde", 1234);
+        AddGame(server, "Anno 1404");
+        AddGame(server, ".versteckt");
+        AddGame(server, "@eaDir");
+        File.WriteAllText(Path.Combine(server.Games, "liesmich.txt"), "kein Spiel");
+
+        Assert.Empty(await GamesAsync(member));
+        Assert.Equal(new ScanResult(2, 0, 2), await ScanAsync(admin));
+
+        var games = (await GamesAsync(member)).OrderBy(g => g.Title).ToList();
+        Assert.Equal(["Anno 1404", "Die Säulen der Erde"], games.Select(g => g.Title));
+        Assert.Equal(1234, games[1].Size);
+    }
+
+    [Fact]
+    public async Task Scanning_again_updates_games_instead_of_adding_them_twice()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Anno 1404", 10);
+        await ScanAsync(admin);
+        var before = Assert.Single(await GamesAsync(admin));
+
+        AddGame(server, "Anno 1404", 20);
+        Assert.Equal(new ScanResult(0, 0, 1), await ScanAsync(admin));
+        Assert.Equal(before with { Size = 20 }, Assert.Single(await GamesAsync(admin)));
+    }
+
+    [Fact]
+    public async Task A_missing_game_is_hidden_and_comes_back_as_the_same_game()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Anno 1404");
+        await ScanAsync(admin);
+        var before = Assert.Single(await GamesAsync(admin));
+
+        Directory.Delete(Path.Combine(server.Games, "Anno 1404"), recursive: true);
+        Assert.Equal(new ScanResult(0, 1, 0), await ScanAsync(admin));
+        Assert.Equal(new ScanResult(0, 0, 0), await ScanAsync(admin));
+        Assert.Empty(await GamesAsync(admin));
+
+        AddGame(server, "Anno 1404");
+        Assert.Equal(new ScanResult(1, 0, 1), await ScanAsync(admin));
+        Assert.Equal(before, Assert.Single(await GamesAsync(admin)));
+    }
+
+    [Fact]
+    public async Task An_unreachable_folder_changes_nothing()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Anno 1404");
+        await ScanAsync(admin);
+
+        Directory.Delete(server.Games, recursive: true);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync("/api/library/scan", null, Ct)).StatusCode);
+        Assert.Single(await GamesAsync(admin));
+    }
+
+    [Fact]
+    public async Task A_link_that_leads_in_circles_does_not_stop_the_scan()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        AddGame(server, "Anno 1404", 10);
+        Directory.CreateSymbolicLink(Path.Combine(server.Games, "Anno 1404", "kreis"), server.Games);
+
+        await ScanAsync(admin);
+        Assert.Equal(10, Assert.Single(await GamesAsync(admin)).Size);
+    }
+
+    [Fact]
+    public async Task Strangers_do_not_see_the_games()
+    {
+        await using var server = new TestServer();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync("/api/library", Ct)).StatusCode);
+    }
+}

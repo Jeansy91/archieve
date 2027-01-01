@@ -1,0 +1,138 @@
+using Archieve.Server.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Archieve.Server.Library;
+
+public record GamesFolder(string Path);
+
+/// <param name="Cover">A picture the admin put into the game's folder.</param>
+public record FoundGame(long Size, FileInfo? Cover);
+
+public record ScanResult(int Added, int Missing, int Total);
+
+/// <summary>Brings the database in line with the games folder.</summary>
+public class LibraryScanner(
+    GamesFolder folder, CoverStore covers, CoverFetcher fetcher, IServiceScopeFactory scopes, TimeProvider time,
+    ILogger<LibraryScanner> logger)
+{
+    // Folders that a NAS or an operating system puts next to the games.
+    private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "@eaDir", "#recycle", "#snapshot", "$RECYCLE.BIN", "System Volume Information", "lost+found",
+    };
+
+    private static readonly HashSet<string> CoverNames = new(
+        from name in (string[])["cover", "folder"]
+        from extension in (string[])[".jpg", ".jpeg", ".png", ".webp"]
+        select name + extension, StringComparer.OrdinalIgnoreCase);
+
+    // Links inside a game are not followed: they could lead in circles.
+    private static readonly EnumerationOptions AllFiles = new()
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    private static readonly EnumerationOptions OwnFiles = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    private readonly SemaphoreSlim _lock = new(1, 1);
+
+    /// <summary>Returns null if a scan is already running.</summary>
+    /// <exception cref="IOException">The games folder cannot be read. Nothing was changed.</exception>
+    /// <exception cref="UnauthorizedAccessException">See above.</exception>
+    public async Task<ScanResult?> ScanAsync()
+    {
+        if (!await _lock.WaitAsync(0))
+            return null;
+        try
+        {
+            // Measuring many large folders takes a while, so it happens before the database is touched.
+            var result = await SaveAsync(await Task.Run(ReadFolder));
+            fetcher.Start();
+            return result;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private Dictionary<string, FoundGame> ReadFolder() =>
+        new DirectoryInfo(folder.Path).EnumerateDirectories()
+            .Where(d => !d.Name.StartsWith('.') && !SystemFolders.Contains(d.Name))
+            .ToDictionary(d => d.Name, d => new FoundGame(
+                d.EnumerateFiles("*", AllFiles).Sum(f => f.Length),
+                d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
+
+    private async Task<ScanResult> SaveAsync(Dictionary<string, FoundGame> found)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
+        var known = await db.Games.ToDictionaryAsync(g => g.Folder);
+        var now = time.GetUtcNow().UtcDateTime;
+        int added = 0, missing = 0;
+
+        foreach (var (name, entry) in found)
+        {
+            if (!known.TryGetValue(name, out var game))
+            {
+                game = new Game { Title = TitleFor(name), Folder = name, AddedAt = now };
+                db.Games.Add(game);
+                added++;
+            }
+            if (game.IsMissing)
+                added++;
+            game.IsMissing = false;
+            game.Size = entry.Size;
+            await UpdateCoverAsync(game, entry.Cover);
+        }
+
+        foreach (var game in known.Values.Where(g => !g.IsMissing && !found.ContainsKey(g.Folder)))
+        {
+            game.IsMissing = true;
+            missing++;
+        }
+
+        await db.SaveChangesAsync();
+        return new ScanResult(added, missing, found.Count);
+    }
+
+    private async Task UpdateCoverAsync(Game game, FileInfo? file)
+    {
+        const string own = "folder:";
+        if (file is { Length: <= CoverStore.MaxBytes })
+        {
+            var source = $"{own}{file.Name}:{file.Length}:{file.LastWriteTimeUtc.Ticks}";
+            if (game.CoverSource == source)
+                return;
+            try
+            {
+                if (await covers.SaveAsync(game.Id, await File.ReadAllBytesAsync(file.FullName)))
+                {
+                    game.CoverSource = source;
+                    return;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "The cover of {Game} could not be copied.", game.Title);
+            }
+        }
+        if (game.CoverSource?.StartsWith(own, StringComparison.Ordinal) == true)
+            game.CoverSource = null;
+        // Scanning by hand is also the way to look again for covers that were not found before.
+        if (game.CoverSource is null)
+            game.CoverCheckedAt = null;
+    }
+
+    private static string TitleFor(string folder)
+    {
+        var title = string.Join(' ', folder.Split(['_', ' '], StringSplitOptions.RemoveEmptyEntries));
+        return title.Length > 0 ? title : folder;
+    }
+}

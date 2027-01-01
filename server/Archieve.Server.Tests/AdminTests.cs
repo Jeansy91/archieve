@@ -48,6 +48,7 @@ public class AdminTests
     [InlineData("GET", "/api/users")]
     [InlineData("GET", "/api/invites")]
     [InlineData("POST", "/api/invites")]
+    [InlineData("POST", "/api/library/scan")]
     [InlineData("DELETE", "/api/users/00000000-0000-0000-0000-000000000001")]
     public async Task Admin_area_is_closed_to_everyone_else(string method, string url)
     {

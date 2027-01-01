@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import MediaIcon from "./MediaIcon.vue";
+import StartMenu from "./StartMenu.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client } from "./lib/client";
-import { formatSize } from "./lib/games";
+import { formatSize, startLabel } from "./lib/games";
 import { blocked, installed, isInstalled, percentOf, progressOf, refresh, system, working } from "./lib/installed";
 import { noteVersions, updateOf } from "./lib/updates";
 
@@ -38,6 +39,26 @@ watch(
   (found) => found && noteVersions(props.id, found),
   { immediate: true },
 );
+
+// The admin may have changed the ways to start it since it was installed.
+watch(
+  [() => props.id, ready],
+  () => ready.value && client.refreshStarts(props.id).catch(() => {}),
+  { immediate: true },
+);
+
+/** The ways to start it besides the one of the play button. */
+const others = computed(() => {
+  const entries = game.value?.entries ?? [];
+  const main = entries.findIndex((e) => e.path === game.value!.program);
+  return entries.filter((_, i) => i !== main);
+});
+
+/** A file to choose from, with its name if it has one. */
+const fileLabel = (file: string) => {
+  const name = game.value?.entries?.find((e) => e.path === file && e.name)?.name;
+  return name ? `${startLabel({ name, path: file })} (${file})` : file;
+};
 
 /** The installation or update that is under way. */
 const job = computed(() => {
@@ -197,7 +218,7 @@ const takeProgram = () =>
         <label v-if="programs?.length">
           Welche Datei startet das Spiel?
           <select v-model="program">
-            <option v-for="file in programs" :key="file">{{ file }}</option>
+            <option v-for="file in programs" :key="file" :value="file">{{ fileLabel(file) }}</option>
           </select>
         </label>
         <p v-else-if="programs">Archieve findet in diesem Spiel keine Datei zum Starten.</p>
@@ -212,7 +233,10 @@ const takeProgram = () =>
           <button v-if="choosing && programs?.length" :disabled="busy" @click="takeProgram">Übernehmen</button>
           <button v-if="changing" class="quiet" data-back @click="close('changing')">Abbrechen</button>
           <template v-else>
-            <button v-if="playable && game!.program" :disabled="busy" @click="act(() => client.start(id))">Spielen</button>
+            <span v-if="playable && game!.program" :class="{ split: others.length }">
+              <button :disabled="busy" @click="act(() => client.start(id))">Spielen</button>
+              <StartMenu v-if="others.length" :entries="others" :disabled="busy" @start="(entry) => act(() => client.start(id, entry))" />
+            </span>
             <button v-if="available" :disabled="busy" @click="load(available.version)">Aktualisieren</button>
             <template v-if="update?.status === 'failed'">
               <button title="Update fortsetzen" :disabled="busy" @click="load(update.version)">Fortsetzen</button>

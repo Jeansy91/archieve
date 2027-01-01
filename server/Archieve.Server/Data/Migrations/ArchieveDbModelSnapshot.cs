@@ -120,13 +120,8 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("StartFileLinux")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("StartFileMac")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("StartFileWindows")
+                    b.Property<string>("StartEntries")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("TextsCheckedAt")

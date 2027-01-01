@@ -11,7 +11,7 @@ mod unpack;
 use std::sync::Arc;
 
 use connection::{Answer, Connection};
-use games::{Games, Overview};
+use games::{Choice, Games, Overview};
 use tauri::{
     AppHandle, Emitter, Manager, State, UriSchemeContext, UriSchemeResponder, Wry,
     http::{Request, Response, StatusCode, header},
@@ -176,9 +176,23 @@ async fn choose_program(
     background(&games, move |games| games.choose_program(&id, &program)).await?
 }
 
+/// Asks the server again how an installed game starts.
 #[tauri::command]
-async fn start(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
-    background(&games, move |games| games.start(&id)).await?
+async fn refresh_starts(
+    id: String,
+    games: State<'_, Arc<Games>>,
+    connection: State<'_, Connection>,
+) -> Result<(), String> {
+    games.refresh_starts(&connection, &id).await
+}
+
+#[tauri::command]
+async fn start(
+    id: String,
+    entry: Option<Choice>,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.start(&id, entry)).await?
 }
 
 /// Pictures, music and videos: "archieve://localhost/api/games/…/cover" is fetched from the server, with the user's session.
@@ -252,6 +266,7 @@ fn main() {
             uninstall,
             programs_of,
             choose_program,
+            refresh_starts,
             start
         ])
         .setup(|app| {

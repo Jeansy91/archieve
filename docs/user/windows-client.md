@@ -33,6 +33,8 @@ If the connection breaks or you close the client, click **Fortsetzen** (continue
 
 **Spielen** starts the game. If it is not clear which file does that, the client asks once. You can change it later with the gear (**Startdatei ändern**).
 
+If a game has more to start, such as an expansion or a map editor, the arrow next to **Spielen** (**Anderes starten**) shows it. Admins [set these entries](../admin/metadata.md#which-files-start-the-game) on the server. The client takes over changes when you open the game's page.
+
 The bar on the left shows all games on this computer. You can start them there even if the server cannot be reached.
 
 ## Update a game

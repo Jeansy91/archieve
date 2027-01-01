@@ -714,6 +714,71 @@ form.toolbar {
   width: clamp(2rem, 9cqi, 3rem);
   padding: 0;
 }
+/* "Spielen" and the arrow for the other ways to start read as one button. */
+.install .row > span {
+  display: flex;
+}
+.install .split {
+  position: relative;
+}
+.install .split > button::before {
+  right: 0;
+}
+.install .split .more {
+  display: flex;
+}
+.install .split .more > button::before {
+  inset: 0 0.2rem 0 2px;
+}
+.install .row .split > button:first-child {
+  padding-inline: clamp(0.4rem, 5cqi - 0.7rem, 1.5rem);
+}
+/* Narrower than the other symbols: it is only one half of a button. */
+.install .row .split .more > button.symbol {
+  width: clamp(1.6rem, 7cqi, 2.5rem);
+}
+/* The menu lies over whatever follows. */
+.install:has(.menu) {
+  position: relative;
+  z-index: 2;
+}
+.install .menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0.2rem;
+  z-index: 1;
+  width: max-content;
+  min-width: 100%;
+  max-width: min(22rem, 100cqi - 0.4rem);
+  max-height: 60dvh;
+  margin: 0;
+  padding: 0.25rem 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+.install .row .menu button {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+  font-stretch: 100%;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+}
+.menu button::before {
+  content: none;
+}
+.install .row .menu button:is(:hover, :focus-visible) {
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.menu button:focus-visible {
+  outline-offset: -3px;
+}
 .install .where {
   display: flex;
   flex-wrap: wrap;
@@ -1503,6 +1568,52 @@ input[type="range"]::-moz-range-thumb {
 }
 .order button {
   flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
+/* Admin: the ways to start a game. */
+.starts {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.starts h2:focus:not(:focus-visible) {
+  outline: none;
+}
+.starts > .actions {
+  align-items: center;
+}
+.starts .choice button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.starts ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.starts li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 0.75rem 1rem;
+  align-items: start;
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.starts li > .wide {
+  grid-column: 1 / -1;
+}
+.starts .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.starts .bar .tag {
+  margin: 0 auto 0 0;
+}
+.starts .bar .symbol {
   width: 2.75rem;
   padding: 0;
 }

@@ -33,6 +33,8 @@ Bricht die Verbindung ab oder schließt du den Client, klicke auf **Fortsetzen**
 
 **Spielen** startet das Spiel. Ist nicht klar, welche Datei das tut, fragt der Client einmal. Mit dem Zahnrad (**Startdatei ändern**) kannst du das später ändern.
 
+Hat ein Spiel mehr zu starten, etwa eine Erweiterung oder einen Karteneditor, zeigt es der Pfeil neben **Spielen** (**Anderes starten**). Admins [legen diese Einträge](../admin/metadata.md#welche-dateien-das-spiel-starten) auf dem Server fest. Änderungen übernimmt der Client, wenn du die Seite des Spiels öffnest.
+
 Die Leiste links zeigt alle Spiele auf diesem Computer. Dort startest du sie auch, wenn der Server nicht erreichbar ist.
 
 ## Ein Spiel aktualisieren

@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Archieve.Server.Data;
@@ -17,6 +19,14 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
         model.Entity<Session>().HasIndex(s => s.TokenHash).IsUnique();
         model.Entity<Invite>().HasIndex(i => i.TokenHash).IsUnique();
         model.Entity<Game>().HasIndex(g => g.Folder).IsUnique();
+        // One JSON text. The migration "MehrereStartdateien" writes it too, with the same property names.
+        model.Entity<Game>().Property(g => g.StartEntries).HasConversion(
+            v => JsonSerializer.Serialize(v, JsonSerializerOptions.Default),
+            v => JsonSerializer.Deserialize<List<StartEntry>>(v, JsonSerializerOptions.Default)!,
+            new ValueComparer<List<StartEntry>>(
+                (a, b) => a!.SequenceEqual(b!),
+                v => v.Aggregate(0, (hash, entry) => HashCode.Combine(hash, entry)),
+                v => v.ToList()));
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder conventions) =>

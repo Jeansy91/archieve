@@ -113,6 +113,6 @@ public static class DownloadEndpoints
 
     private static IResult UnknownGame() => Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
 
-    private static IResult Unreadable() =>
+    internal static IResult Unreadable() =>
         Problems.Conflict("Die Dateien dieses Spiels sind gerade nicht erreichbar. Versuche es später noch einmal.");
 }

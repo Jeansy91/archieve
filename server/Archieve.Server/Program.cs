@@ -48,6 +48,7 @@ services.AddSingleton<GameMedia>();
 services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
 services.AddSingleton<GamePackages>();
+services.AddSingleton<StartCandidates>();
 services.AddSingleton<GameExtras>();
 services.AddSingleton<SongTags>();
 services.AddSingleton(s => new ExtraPreviews(Path.Combine(dataDir, "previews"), s.GetRequiredService<ILogger<ExtraPreviews>>()));

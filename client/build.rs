@@ -15,6 +15,7 @@ fn main() {
         "uninstall",
         "programs_of",
         "choose_program",
+        "refresh_starts",
         "start",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))

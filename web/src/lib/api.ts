@@ -54,6 +54,26 @@ export interface Library {
   coverProblem: string | null;
 }
 
+export type System = "windows" | "linux" | "mac";
+
+/** A named way to start a game. The first one of its system is the default. */
+export interface StartEntry {
+  system: System;
+  /** Null: the file name stands for it. */
+  name: string | null;
+  /** Relative to the installed game, with "/". */
+  path: string;
+  arguments: string | null;
+}
+
+/** The programs in the newest version of a game. */
+export interface StartCandidates {
+  /** Likely ones first, helpers like setup and uninstaller last. */
+  files: { path: string; isHelper: boolean }[];
+  /** False if an archive could not be looked into. */
+  isComplete: boolean;
+}
+
 /** Everything a game's own page shows. */
 export interface GamePage extends Omit<Game, "picture"> {
   /** Markdown, in the user's language, or in the other one if that is missing. */
@@ -70,6 +90,8 @@ export interface GamePage extends Omit<Game, "picture"> {
   developer: string | null;
   /** Addresses. The first one is the large picture. */
   pictures: string[];
+  /** All systems, each in its order. */
+  startEntries: StartEntry[];
   /** The lettering of the game, or null. */
   logo: string | null;
   /** Its files come from GOG. */
@@ -171,7 +193,7 @@ export interface AiChange {
 export interface GameVersion {
   /** Null if the name of the file does not tell. */
   version: string | null;
-  system: "windows" | "linux" | "mac";
+  system: System;
   /** The newest one for its system. */
   isNewest: boolean;
 }
@@ -307,6 +329,11 @@ export const api = {
   /** Null lets the server sort again. */
   sortVersions: (id: string, versions: string[] | null) =>
     request<GameVersions>("PUT", `/games/${id}/versions/order`, { versions }),
+  startCandidates: (id: string, system: System) =>
+    request<StartCandidates>("GET", `/games/${id}/start-files/${system}/candidates`),
+  /** Replaces the list of one system. Empty removes it. */
+  setStartEntries: (id: string, system: System, entries: Omit<StartEntry, "system">[]) =>
+    page("PUT", `/games/${id}/start-files/${system}`, { entries }),
   extras: (id: string) => request<GameExtra[]>("GET", `/games/${id}/extras`),
   songs: (id: string) => request<Song[]>("GET", `/games/${id}/extras/songs`),
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),

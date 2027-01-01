@@ -139,3 +139,7 @@ export function formatSize(bytes: number) {
 }
 
 export const countGames = (n: number) => (n === 1 ? "1 Spiel" : `${n} Spiele`);
+
+/** What a way to start a game is called: its name, or the file without folder and ending. */
+export const startLabel = ({ name, path }: { name: string | null; path: string }) =>
+  name || path.slice(path.lastIndexOf("/") + 1).replace(/(?<=.)\.[^.]*$/, "");

@@ -23,7 +23,7 @@ use zstd::{
 };
 
 use super::{
-    Games, SYSTEM, Status, Wanted, blocking, clash, not_written, remove,
+    Games, SYSTEM, StartEntry, Status, Wanted, blocking, clash, not_written, remove,
     update::{self, Old},
 };
 use crate::{
@@ -120,11 +120,14 @@ struct Step {
     incremental: bool,
 }
 
+/// The version, how the game starts, and the packages to load.
+type Planned = (Option<String>, Option<Vec<StartEntry>>, Vec<Step>);
+
 /// What was loaded.
 pub(super) struct Loaded {
     pub(super) version: Option<String>,
-    /// What starts the game according to the server.
-    pub(super) start_file: Option<String>,
+    /// How the game starts according to the server. None if it did not tell.
+    pub(super) entries: Option<Vec<StartEntry>>,
     /// Every file of the packages together, written or kept. Later packages win.
     pub(super) files: Vec<Entry>,
     /// What deletion lists name, in lower case.
@@ -239,7 +242,7 @@ impl Games {
             planned = self.plan(connection, wanted, workshop, old.as_deref()) => planned,
             _ = stop.wait_for(|stop| *stop) => Err(STOPPED.into()),
         };
-        let Some((version, start_file, mut steps)) = planned? else {
+        let Some((version, entries, mut steps)) = planned? else {
             return Ok(None);
         };
         for (index, step) in steps.iter_mut().enumerate() {
@@ -278,7 +281,7 @@ impl Games {
                 connection, &wanted.id, workshop, game, &mut steps, &progress, &stop,
             );
             match filled.await {
-                Ok(()) => return Ok(Some(loaded(version, start_file, &steps, workshop))),
+                Ok(()) => return Ok(Some(loaded(version, entries, &steps, workshop))),
                 Err(Trouble::Text(text)) => return Err(text),
                 Err(Trouble::Checkpoint) => {
                     start_anew(workshop, game)?;
@@ -299,11 +302,11 @@ impl Games {
         wanted: &Wanted,
         workshop: &Path,
         old: Option<&Old>,
-    ) -> Result<Option<(Option<String>, Option<String>, Vec<Step>)>, String> {
+    ) -> Result<Option<Planned>, String> {
         let address = format!("/api/games/{}", wanted.id);
         // An update leaves the picture of the game as it is.
         let cover = old.is_none();
-        let start_file = self
+        let entries = self
             .load_page(connection, &wanted.id, &address, cover)
             .await;
         let offered: Offered = connection.read(&format!("{address}/versions")).await?;
@@ -400,7 +403,7 @@ impl Games {
                 incremental: incremental[index],
             });
         }
-        Ok(Some((version.version, start_file, steps)))
+        Ok(Some((version.version, entries, steps)))
     }
 
     /// Fails if the drive has not enough room for what is still to be written.
@@ -1006,7 +1009,7 @@ fn read_note(path: &Path) -> Option<Vec<String>> {
 
 fn loaded(
     version: Option<String>,
-    start_file: Option<String>,
+    entries: Option<Vec<StartEntry>>,
     steps: &[Step],
     workshop: &Path,
 ) -> Loaded {
@@ -1029,7 +1032,7 @@ fn loaded(
     }
     Loaded {
         version,
-        start_file,
+        entries,
         files: files.into_values().collect(),
         removed,
         complete: steps.first().is_some_and(|s| !s.incremental),

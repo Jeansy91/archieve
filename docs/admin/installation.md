@@ -60,6 +60,12 @@ Apply it with `docker compose up -d`. User 1654 must be able to read this folder
 
 `ARCHIEVE_VERSION` in `.env` selects the tag. The image is `ghcr.io/jeansy91/archieve`.
 
+### Try the newest state
+
+`edge` is built from every change on `main` that passes the tests, before it is part of a release. Write `ARCHIEVE_VERSION=edge` into `.env` and run `docker compose pull` and `docker compose up -d`, also for every later update.
+
+The way back to `latest` may be blocked until the next release, because an older version cannot read a newer database. So [save a copy](backup-and-updates.md#update) before you switch.
+
 ## Another port
 
 The port is the first number under `ports` in `compose.yaml`. To keep your changes out of that file, create `compose.override.yaml`:

@@ -92,9 +92,8 @@ public class GameNfo
         }
         if (_document.Root!.Element("startfiles") is { } start)
         {
-            game.StartFileWindows = StartFile(start, "windows", game.StartFileWindows);
-            game.StartFileLinux = StartFile(start, "linux", game.StartFileLinux);
-            game.StartFileMac = StartFile(start, "mac", game.StartFileMac);
+            game.StartEntries = [.. GamePackages.Systems.SelectMany(system =>
+                StartEntries(start, system, game.StartEntries.Where(e => e.System == system)))];
         }
     }
 
@@ -145,9 +144,8 @@ public class GameNfo
             Set("descriptionsources", game.DescriptionSources);
         Set("versions", null).Add(game.VersionOrder?.Select(v => new XElement("version", Clean(v))));
         var start = Child(_document.Root!, "startfiles");
-        Set(start, "windows", game.StartFileWindows);
-        Set(start, "linux", game.StartFileLinux);
-        Set(start, "mac", game.StartFileMac);
+        foreach (var system in GamePackages.Systems)
+            SetStartEntries(start, system, game.StartEntries.Where(e => e.System == system));
         var entry = Set("source", game.DetailsSource);
         entry.SetAttributeValue(MatchName, game.MatchState);
         entry.SetAttributeValue(WrittenName, game.DetailsSource ?? "");
@@ -232,9 +230,58 @@ public class GameNfo
         return line?.Length > max ? line[..max] : line;
     }
 
-    // A path that is not allowed says nothing, like a missing element.
-    private static string? StartFile(XElement parent, string system, string? known) =>
-        parent.Element(system) is { } element && GameFiles.TryStartFile(element.Value, out var path) ? path : known;
+    // One element per entry. Entries that are not allowed are left out. If only such ones remain, the elements say
+    // nothing, like missing ones. Empty elements say that there is nothing to start.
+    private static IEnumerable<StartEntry> StartEntries(XElement parent, string system, IEnumerable<StartEntry> known)
+    {
+        var entries = new List<StartEntry>();
+        var isAnyInvalid = false;
+        var elements = parent.Elements(system).ToList();
+        foreach (var element in elements)
+        {
+            var arguments = element.Attribute("arguments")?.Value.Trim() ?? "";
+            if (!GameFiles.TryStartFile(element.Value, out var path))
+                isAnyInvalid = true;
+            else if (path is null)
+                continue;
+            else if (arguments.Length > StartEntry.MaxArguments || arguments.Any(char.IsControl))
+                isAnyInvalid = true;
+            else
+                entries.Add(new StartEntry(system, path, EntryName(element.Attribute("name")?.Value), NullIfEmpty(arguments)));
+        }
+        return elements.Count == 0 || entries.Count == 0 && isAnyInvalid ? known : entries;
+    }
+
+    private static string? EntryName(string? value)
+    {
+        var line = string.Join(' ', (value ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        line = string.Concat(line.Where(c => !char.IsControl(c)));
+        return NullIfEmpty(line.Length > StartEntry.MaxName ? line[..StartEntry.MaxName].TrimEnd() : line);
+    }
+
+    // Replaces the elements of the system where they are. Without entries one empty element stays.
+    private static void SetStartEntries(XElement parent, string system, IEnumerable<StartEntry> entries)
+    {
+        var elements = entries.Select(entry => new XElement(
+                system,
+                entry.Name is { } name ? new XAttribute("name", Clean(name)) : null,
+                entry.Arguments is { } arguments ? new XAttribute("arguments", Clean(arguments)) : null,
+                Clean(entry.Path)))
+            .DefaultIfEmpty(new XElement(system)).ToList();
+        var old = parent.Elements(system).ToList();
+        if (old.Count == 0)
+        {
+            parent.Add(elements);
+            return;
+        }
+        // People read the file, so every entry keeps its own line.
+        var gap = Gap(old[0]);
+        old.Skip(1).Select(Gap).OfType<XText>().ToList().ForEach(g => g.Remove());
+        old[0].AddBeforeSelf(elements.SelectMany((e, i) => i > 0 && gap is not null ? [new XText(gap), e] : new XNode[] { e }));
+        old.Remove();
+
+        static XText? Gap(XElement element) => element.PreviousNode is XText text && string.IsNullOrWhiteSpace(text.Value) ? text : null;
+    }
 
     private static string? NullIfEmpty(string value) => value == "" ? null : value;
 }

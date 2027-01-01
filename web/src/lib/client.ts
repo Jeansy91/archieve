@@ -9,6 +9,28 @@ interface Answer {
   text: string;
 }
 
+/** A game on this computer, or one on its way there. */
+export interface InstalledGame {
+  id: string;
+  title: string;
+  version: string | null;
+  status: "ready" | "running" | "waiting" | "loading" | "unpacking" | "failed";
+  /** Bytes, while loading or unpacking. */
+  done: number;
+  total: number;
+  error: string | null;
+  /** What starts it. Null if the user has to choose. */
+  program: string | null;
+  /** Changes with the picture. Null if there is none. */
+  picture: number | null;
+}
+
+export interface Overview {
+  /** Where new games go. */
+  folder: string | null;
+  games: InstalledGame[];
+}
+
 /** What only the desktop client can do. */
 export const client = {
   server: () => invoke<string | null>("server"),
@@ -22,6 +44,17 @@ export const client = {
   /** Null if the server cannot be reached. */
   request: (method: string, path: string, body?: unknown) =>
     invoke<Answer | null>("request", { method, path, body: body ?? null }),
+  games: () => invoke<Overview>("games"),
+  /** Opens a dialog. False if the user cancelled. */
+  chooseGamesFolder: () => invoke<boolean>("choose_games_folder"),
+  /** Returns at once. Null means the newest version. */
+  install: (id: string, title: string, version: string | null) => invoke<void>("install", { id, title, version }),
+  cancelInstall: (id: string) => invoke<void>("cancel_install", { id }),
+  uninstall: (id: string) => invoke<void>("uninstall", { id }),
+  /** The files that could start the game, best guess first. */
+  programsOf: (id: string) => invoke<string[]>("programs_of", { id }),
+  chooseProgram: (id: string, program: string) => invoke<void>("choose_program", { id, program }),
+  start: (id: string) => invoke<void>("start", { id }),
 };
 
 // Windows spells the address of the client's own protocol differently.

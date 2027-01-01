@@ -650,6 +650,39 @@ form.toolbar {
   gap: 2rem;
   align-content: start;
 }
+/* Client: install, start and uninstall on the page of a game. */
+.install {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: start;
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.install label {
+  max-width: 20rem;
+}
+.install .actions {
+  align-items: center;
+}
+.install .where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.done {
+  width: calc(100% - 0.5rem);
+  height: 0.9rem;
+  margin-left: 0.25rem;
+  background: var(--surface);
+  border-bottom: 2px solid var(--line);
+  transform: skewX(var(--lean));
+}
+.done > div {
+  height: 100%;
+  background: var(--fold);
+}
+
 .markdown {
   display: grid;
   gap: 1rem;
@@ -1527,6 +1560,7 @@ label small {
   font-weight: 400;
 }
 input,
+select,
 textarea {
   width: 100%;
   min-height: 3rem;
@@ -1544,7 +1578,8 @@ textarea {
   line-height: 1.5;
   resize: vertical;
 }
-.card input {
+.card input,
+.card select {
   background: var(--bg);
 }
 

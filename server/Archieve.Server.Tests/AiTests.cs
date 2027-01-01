@@ -414,7 +414,7 @@ public class AiTests
     public async Task A_requested_text_is_followed_until_it_is_there()
     {
         var web = Web();
-        var openAi = new Provider(web, OpenAiHost);
+        new Provider(web, OpenAiHost);
         var (server, admin, id) = await StartAsync(web);
         await using var _ = server;
         await UseAsync(admin, "openai", model: "first");

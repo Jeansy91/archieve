@@ -42,6 +42,7 @@ public class WriterSchedule(AiSettings settings, TimeProvider time)
         return _attempts[game] = MaxAttempts;
     });
 
+    /// <summary>The AI answered with a text for this game, so earlier problems are over.</summary>
     /// <param name="revision">Of the settings when the request was made. Old news change nothing.</param>
     public void Succeeded(Guid game, int revision) => Locked(() =>
     {

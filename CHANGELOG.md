@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Creating the first account needs a [token from the server's log](docs/admin/installation.md#start), so that nobody else can take over a new server
 - The log no longer lists every request and database command, so that messages are easy to find
+- On phones and other narrow screens the top bar stays in one row, with the links under **Menü**
 - The logo on the pages for setup and sign-in is no longer cut off in large windows
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
 - Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.

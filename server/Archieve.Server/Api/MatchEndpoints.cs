@@ -27,7 +27,7 @@ public record CandidateInfo(string Source, string Shop, string Title, int? Year,
 /// <param name="Mode">"entry", "none" or "auto".</param>
 public record MatchChange(string? Source, string? Mode, bool ReplacePictures = false);
 
-/// <summary>Which game online a game is, for admins only.</summary>
+/// <summary>Which game online a game is, for admins only. The pictures of entries are for everyone signed in.</summary>
 public static class MatchEndpoints
 {
     private const int MaxQuery = 200;
@@ -40,7 +40,8 @@ public static class MatchEndpoints
         admin.MapGet("/games/{id:guid}/match", Get);
         admin.MapGet("/games/{id:guid}/match/search", Search);
         admin.MapPut("/games/{id:guid}/match", Put);
-        admin.MapGet("/match/picture/{source}", Picture);
+        // The search of the wish list shows them too.
+        api.MapGet("/match/picture/{source}", Picture).RequireAuthorization();
     }
 
     private static async Task<MatchList> List(ArchieveDb db, GameMatcher matcher)
@@ -82,8 +83,8 @@ public static class MatchEndpoints
         Guid id, string? query, ArchieveDb db, GameMatcher matcher, CancellationToken ct)
     {
         var term = query?.Trim() ?? "";
-        if (term.Length is 0 or > MaxQuery || term.Any(char.IsControl))
-            return Problems.Invalid($"Gib einen Titel oder die Adresse eines Eintrags an, höchstens {MaxQuery} Zeichen.");
+        if (CheckQuery(term) is { } problem)
+            return problem;
         if (await FindAsync(id, db, ct) is not { } game)
             return NoGame();
         var result = await matcher.FindAsync(game, term, ct);
@@ -91,21 +92,25 @@ public static class MatchEndpoints
     }
 
     private static async Task<IResult> Put(
-        Guid id, MatchChange body, ClaimsPrincipal principal, ArchieveDb db, DetailsFetcher fetcher)
+        Guid id, MatchChange body, ClaimsPrincipal principal, ArchieveDb db, DetailsFetcher fetcher, WishList wishes)
     {
         if (body.Mode is not ("entry" or "none" or "auto"))
             return Problems.Invalid("Möglich sind die Arten entry, none und auto.");
         if (body.Mode == "entry" && (body.Source is null || !GameMatcher.IsSource(body.Source)))
             return Problems.Invalid("Diesen Eintrag gibt es nicht. Wähle einen aus der Suche.");
-        return await fetcher.ChooseAsync(id, body.Mode, body.Mode == "entry" ? body.Source : null, body.ReplacePictures) switch
+        switch (await fetcher.ChooseAsync(id, body.Mode, body.Mode == "entry" ? body.Source : null, body.ReplacePictures))
         {
-            Choosing.NoGame => NoGame(),
-            Choosing.NoEntry => Problems.Invalid("Diesen Eintrag gibt es nicht. Wähle einen aus der Suche."),
-            _ => await LibraryEndpoints.PageAsync(id, principal, db),
-        };
+            case Choosing.NoGame:
+                return NoGame();
+            case Choosing.NoEntry:
+                return Problems.Invalid("Diesen Eintrag gibt es nicht. Wähle einen aus der Suche.");
+            default:
+                // The choice may fulfil a wish.
+                await wishes.CheckAsync(CancellationToken.None);
+                return await LibraryEndpoints.PageAsync(id, principal, db);
+        }
     }
 
-    // Loads only from the picture hosts of the shops, never from an address the caller names.
     private static async Task<IResult> Picture(
         string source, HttpContext http, GameMatcher matcher, SteamStore steam, GogCatalog gog, CancellationToken ct)
     {
@@ -114,21 +119,8 @@ public static class MatchEndpoints
             return missing;
         if (!matcher.ShownPictures.TryGetValue(source, out var picture))
         {
-            var entry = new Entry("", source, null);
-            var listed = matcher.PictureOf(source);
-            try
-            {
-                if (entry.SteamId is { } app)
-                    picture = await steam.PictureAsync(SteamStore.CoverAddress(app), ct)
-                        ?? (listed is null ? null : await steam.PictureAsync(listed, ct));
-                else if (entry.GogId is not null && listed is not null)
-                    picture = await gog.PictureAsync(listed, ct);
-            }
-            catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !ct.IsCancellationRequested)
-            {
-                return missing;
-            }
-            if (picture is null || PictureStore.TypeOf(picture) is null)
+            picture = await ShopPicture.LoadAsync(source, matcher.PictureOf(source), steam, gog, ct);
+            if (picture is null)
                 return missing;
             if (matcher.ShownPictures.Count >= CachedPictures)
                 matcher.ShownPictures.Clear();
@@ -143,7 +135,11 @@ public static class MatchEndpoints
 
     private static IResult NoGame() => Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
 
-    private static string? ProblemOf(List<string> failed) => failed.Count == 0
+    internal static IResult? CheckQuery(string term) => term.Length is 0 or > MaxQuery || term.Any(char.IsControl)
+        ? Problems.Invalid($"Gib einen Titel oder die Adresse eines Eintrags an, höchstens {MaxQuery} Zeichen.")
+        : null;
+
+    internal static string? ProblemOf(List<string> failed) => failed.Count == 0
         ? null
         : $"Keine richtige Antwort von {string.Join(" und ", failed)}. Die Liste ist vielleicht nicht vollständig.";
 

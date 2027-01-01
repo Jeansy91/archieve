@@ -15,7 +15,8 @@ Der Link gilt 7 Tage und für genau ein Konto. Solange ihn niemand benutzt hat, 
 |---|---|---|
 | Alle Spiele sehen, laden und installieren | ja | ja |
 | Eigenes Passwort und eigene Sprache ändern | ja | ja |
-| Ordner einlesen, Spiele bearbeiten, Zuordnung, KI | nein | ja |
+| [Sich Spiele wünschen](../user/wishes.md) | ja | ja |
+| Ordner einlesen, Spiele bearbeiten, Zuordnung, KI, über Wünsche entscheiden | nein | ja |
 | Andere einladen, löschen und zu Admins machen | nein | ja |
 
 Alle sehen alle Spiele. Bearbeiten und verwalten geht nur im Browser, der Windows-Client zeigt diese Funktionen nicht.
@@ -24,6 +25,6 @@ Alle sehen alle Spiele. Bearbeiten und verwalten geht nur im Browser, der Window
 
 ## Passwort vergessen
 
-Zurücksetzen lässt es sich noch nicht. Lösche das Konto und verschicke eine neue Einladung. Verloren gehen nur Passwort und Sprache, sonst hängt nichts an einem Konto.
+Zurücksetzen lässt es sich noch nicht. Lösche das Konto und verschicke eine neue Einladung. Verloren gehen nur Passwort, Sprache und die eigenen Wünsche, sonst hängt nichts an einem Konto.
 
 Hat der einzige Admin sein Passwort vergessen: [von vorn anfangen](troubleshooting.md#der-einzige-admin-hat-sein-passwort-vergessen).

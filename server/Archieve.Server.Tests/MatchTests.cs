@@ -443,8 +443,11 @@ public class MatchTests
         await using var server = new TestServer(web: Web());
         var (admin, id) = await LoadedAsync(server);
         var (member, _) = await server.CreateMemberAsync(admin, "Anna");
-        foreach (var address in new[] { "/api/matches", $"/api/games/{id}/match", $"/api/games/{id}/match/search?query=a", "/api/match/picture/steam:1" })
+        foreach (var address in new[] { "/api/matches", $"/api/games/{id}/match", $"/api/games/{id}/match/search?query=a" })
             Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(address, Ct)).StatusCode);
+        // The search of the wish list shows these pictures to everyone signed in.
+        Assert.Equal(HttpStatusCode.OK, (await member.GetAsync("/api/match/picture/steam:1", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync("/api/match/picture/steam:1", Ct)).StatusCode);
         var put = await member.PutAsJsonAsync($"/api/games/{id}/match", new MatchChange("steam:2", "entry"), Ct);
         Assert.Equal(HttpStatusCode.Forbidden, put.StatusCode);
         Assert.Equal("steam:1", (await PageAsync(member, id)).Match.Source);

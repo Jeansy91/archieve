@@ -246,7 +246,7 @@ public static class LibraryEndpoints
     private static string Version(string source) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..12];
 
-    private static IResult SendPicture(HttpContext http, (Stream Content, string Type)? picture)
+    internal static IResult SendPicture(HttpContext http, (Stream Content, string Type)? picture)
     {
         if (picture is not { } found)
             return Problems.NotFound("Dieses Bild gibt es nicht.");

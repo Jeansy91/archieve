@@ -16,7 +16,10 @@ const infoOf = (game: Game) => [game.edition, game.year, game.genre, formatSize(
 </script>
 
 <template>
-  <p v-if="!best" class="no-match">Kein Spiel gefunden. Prüfe die Schreibweise.</p>
+  <p v-if="!best" class="no-match">
+    Kein Spiel gefunden. Prüfe die Schreibweise.
+    <RouterLink :to="{ name: 'wishes', query: { titel: query.trim() } }">Spiel wünschen</RouterLink>
+  </p>
   <div v-else class="results">
     <RouterLink class="best" :to="{ name: 'game', params: { id: best.id } }">
       <img v-if="best.picture" :src="best.picture" alt="" />

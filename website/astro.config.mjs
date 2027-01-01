@@ -39,13 +39,14 @@ const admin = [
   'metadata',
   'ai-texts',
   'users',
+  'wishes',
   'reverse-proxy',
   'configuration',
   'backup-and-updates',
   'privacy',
   'troubleshooting',
 ]
-const user = ['getting-started', 'library', 'windows-client', 'account']
+const user = ['getting-started', 'library', 'wishes', 'windows-client', 'account']
 const reference = ['architecture']
 
 const guide = (dir, slugs) => [

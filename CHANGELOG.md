@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
 
+- Users can [wish for games](docs/user/wishes.md) that are missing and join the wishes of others. Admins [accept or decline](docs/admin/wishes.md) them, with price and link to Steam or GOG. Archieve ticks a wish off once the game is in a games folder.
+
 ### Windows client
 
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it

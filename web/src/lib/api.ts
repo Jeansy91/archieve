@@ -241,6 +241,77 @@ export interface ScanResult {
   total: number;
 }
 
+export type WishState = "open" | "accepted" | "declined" | "done";
+
+export type WishShop = "Steam" | "GOG";
+
+export interface WishGame {
+  id: string;
+  title: string;
+}
+
+/** A game at a shop that can be wished for. */
+export interface WishHit {
+  source: string;
+  shop: WishShop;
+  title: string;
+  year: number | null;
+  picture: string | null;
+  address: string;
+  inLibrary: "yes" | "maybe" | null;
+  game: WishGame | null;
+  wish: Pick<Wish, "id" | "state" | "count" | "isMine" | "reason"> | null;
+}
+
+export interface WishSearch {
+  hits: WishHit[];
+  /** A shop did not answer, so the list may be incomplete. */
+  problem: string | null;
+}
+
+export interface WishPrice {
+  /** Null: the shop names no price. 0: free. */
+  cents: number | null;
+  currency: string | null;
+  checkedAt: string;
+}
+
+export interface Wish {
+  id: string;
+  /** For example "steam:400". */
+  source: string;
+  title: string;
+  year: number | null;
+  shop: WishShop;
+  /** Of the shop's page. */
+  address: string;
+  cover: string;
+  state: WishState;
+  /** Why it was declined. */
+  reason: string | null;
+  createdAt: string;
+  /** Users who wish for it. */
+  count: number;
+  isMine: boolean;
+  /** A decision I have not seen yet. */
+  isNew: boolean;
+  /** Set if it is done and the game is still there. */
+  game: WishGame | null;
+  /** The rest is only for admins. */
+  users: string[] | null;
+  /** Null: the shop never answered. */
+  price: WishPrice | null;
+  /** A game that may be the wished one. */
+  suggestion: (WishGame & { year: number | null }) | null;
+}
+
+export interface WishNews {
+  /** Own wishes with an unseen decision. */
+  news: number;
+  /** For admins: wishes that need a decision. */
+  waiting: number;
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -313,7 +384,32 @@ async function matches(): Promise<Matches> {
   return { ...found, open: found.open.map((g) => ({ ...g, cover: pictureOrNull(g.cover) })) };
 }
 
+const withCover = (wish: Wish): Wish => ({ ...wish, cover: fileAddress(wish.cover) });
+
+const wish = async (method: string, path: string, body: unknown) => withCover(await request<Wish>(method, path, body));
+
+async function searchWishes(query: string): Promise<WishSearch> {
+  const found = await request<WishSearch>("GET", `/wishes/search?query=${encodeURIComponent(query)}`);
+  return { ...found, hits: found.hits.map((h) => ({ ...h, picture: pictureOrNull(h.picture) })) };
+}
+
 export const api = {
+  searchWishes,
+  wishes: async () => (await request<Wish[]>("GET", "/wishes")).map(withCover),
+  /** A new wish, or the user joins the one for the same game. */
+  addWish: (source: string) => wish("POST", "/wishes", { source }),
+  /** Takes the user's own wish back. */
+  removeOwnWish: (id: string) => request<void>("DELETE", `/wishes/${id}/mine`),
+  wishNews: () => request<WishNews>("GET", "/wishes/news"),
+  seeWishes: () => request<void>("POST", "/wishes/seen"),
+  /** A reason only goes with "declined", a game only with "done". */
+  setWish: (id: string, change: { state: WishState; reason?: string; gameId?: string }) =>
+    wish("PUT", `/wishes/${id}`, change),
+  /** The game is not the wished one. */
+  notWishedGame: (id: string, gameId: string) => wish("PUT", `/wishes/${id}/not-game`, { gameId }),
+  /** For everybody. */
+  deleteWish: (id: string) => request<void>("DELETE", `/wishes/${id}`),
+  loadWishPrices: () => request<void>("POST", "/wishes/prices"),
   status: () => request<Status>("GET", "/status"),
   setup: (name: string, password: string) => request<User>("POST", "/setup", { name, password }),
   login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),

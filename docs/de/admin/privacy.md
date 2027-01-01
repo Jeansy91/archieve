@@ -7,6 +7,8 @@ Es gibt keine Telemetrie, kein Konto bei uns und keine Cloud. Dein Browser und d
 | An | Wann | Was |
 |---|---|---|
 | Steam, GOG | für jedes Spiel | der Titel, um Cover, Angaben und Texte zu finden |
+| Steam, GOG, Wikidata | wenn jemand ein Spiel für einen [Wunsch](wishes.md) sucht | der Suchtext |
+| Steam, GOG | für Preise von Wünschen, höchstens einmal am Tag | Nummer oder Titel des Spiels |
 | Wikidata, Wikipedia | für jedes Spiel | der Titel |
 | SteamGridDB | nur mit deinem Schlüssel | der Titel |
 | Der KI-Anbieter deiner Wahl | nur wenn du ihn einrichtest | Titel, Edition und die gefundenen Texte |
@@ -20,6 +22,7 @@ Bilder und Texte werden einmal geladen und kommen danach von deinem Server. Die 
 - **Passwörter** nur als Prüfwert (PBKDF2).
 - **Anmeldungen** gelten 30 Tage und verlängern sich bei Nutzung. Wer sein Passwort ändert, meldet damit alle anderen Geräte ab.
 - **Einladungen** gelten 7 Tage und für ein Konto.
+- **Wünsche** mit den Namen derer, die sie teilen. Die Namen sehen nur Admins.
 - **Der Schlüssel der KI** im Klartext in `/data/ai.json`, lesbar nur auf dem Server. Die Oberfläche zeigt ihn nie wieder an.
 - **Der Client** legt seine Anmeldung unverschlüsselt in deinem Windows-Benutzerordner ab.
 

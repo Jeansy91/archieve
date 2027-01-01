@@ -4,5 +4,6 @@ Dieses Handbuch ist für alle mit einem Konto auf einem Archieve-Server. Wie man
 
 - [Erste Schritte](getting-started.md): Einladung annehmen und anmelden.
 - [Bibliothek](library.md): Spiele finden, darüber lesen, Soundtracks hören.
+- [Wünsche](wishes.md): ein Spiel wünschen, das noch fehlt.
 - [Windows-Client](windows-client.md): Spiele installieren und spielen.
 - [Dein Konto](account.md): Passwort und Sprache.

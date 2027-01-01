@@ -10,6 +10,7 @@ import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
 import MatchesView from "./views/MatchesView.vue";
 import UsersView from "./views/UsersView.vue";
+import WishesView from "./views/WishesView.vue";
 
 declare module "vue-router" {
   interface RouteMeta {
@@ -26,6 +27,7 @@ export const router = createRouter({
     { path: "/", name: "library", component: LibraryView },
     { path: "/spiel/:id", name: "game", component: GameView, props: true },
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
+    { path: "/wuensche", name: "wishes", component: WishesView },
     { path: "/konto", name: "account", component: AccountView },
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
     { path: "/zuordnung", name: "matches", component: MatchesView, meta: { admin: true } },

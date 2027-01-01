@@ -89,14 +89,14 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
       </nav>
       <div v-if="!searching" ref="wall" class="wall" :style="{ '--columns': columns }">
         <ul v-for="(row, i) in rows" :key="i">
-          <li v-for="tile in row" :id="'letter' in tile ? `buchstabe-${tile.letter}` : undefined" :key="'letter' in tile ? tile.letter : tile.game.id">
-            <h2 v-if="'letter' in tile">{{ tile.letter }}</h2>
-            <RouterLink v-else :to="{ name: 'game', params: { id: tile.game.id } }">
-              <GamePicture :game="tile.game" />
-              <p :class="{ edition: tile.game.edition }" :title="[tile.game.title, tile.game.edition].filter(Boolean).join(', ')">
+          <li v-for="{ game, letter } in row" :id="letter && `buchstabe-${letter}`" :key="game.id">
+            <h2 v-if="letter"><span><b>{{ letter }}</b></span></h2>
+            <RouterLink :to="{ name: 'game', params: { id: game.id } }">
+              <GamePicture :game="game" />
+              <p :class="{ edition: game.edition }" :title="[game.title, game.edition].filter(Boolean).join(', ')">
                 <span>
-                  <strong>{{ tile.game.title }}</strong>
-                  <small v-if="tile.game.edition">{{ tile.game.edition }}</small>
+                  <strong>{{ game.title }}</strong>
+                  <small v-if="game.edition">{{ game.edition }}</small>
                 </span>
               </p>
             </RouterLink>

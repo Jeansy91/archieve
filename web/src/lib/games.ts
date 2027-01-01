@@ -76,11 +76,17 @@ export function markParts(text: string, query: string): { text: string; hit: boo
   return parts;
 }
 
-export type Tile = { letter: string } | { game: Game };
+export interface Tile {
+  game: Game;
+  /** Set on the first game of a letter. */
+  letter?: string;
+}
 
-/** Rows of equal length: each letter takes a tile of its own in front of its games. */
+/** Rows of equal length. */
 export function tileRows(groups: LetterGroup[], columns: number): Tile[][] {
-  const tiles: Tile[] = groups.flatMap(({ letter, games }) => [{ letter }, ...games.map((game) => ({ game }))]);
+  const tiles = groups.flatMap(({ letter, games }) =>
+    games.map((game, i): Tile => (i === 0 ? { game, letter } : { game })),
+  );
   const rows: Tile[][] = [];
   for (let i = 0; i < tiles.length; i += columns) rows.push(tiles.slice(i, i + columns));
   return rows;

@@ -21,13 +21,10 @@ export interface LetterGroup {
 
 const nameOf = (game: Game) => (game.edition ? `${game.title} ${game.edition}` : game.title);
 
-/** The games whose title and edition contain every word of the query, by first letter. "#" holds the rest and comes first. */
-export function groupGames(games: Game[], query: string): LetterGroup[] {
-  const words = plain(query).split(/\s+/);
+/** The games by first letter. "#" holds the rest and comes first. */
+export function groupGames(games: Game[]): LetterGroup[] {
   const groups = new Map<string, Game[]>();
   for (const game of games) {
-    const name = plain(nameOf(game));
-    if (!words.every((word) => name.includes(word))) continue;
     const letter = letterOf(game.title);
     const group = groups.get(letter);
     if (group) group.push(game);
@@ -36,6 +33,47 @@ export function groupGames(games: Game[], query: string): LetterGroup[] {
   return [...groups]
     .map(([letter, found]) => ({ letter, games: found.sort((a, b) => collator.compare(nameOf(a), nameOf(b))) }))
     .sort((a, b) => (a.letter < b.letter ? -1 : 1));
+}
+
+const wordsOf = (query: string) => plain(query).split(/\s+/).filter(Boolean);
+
+/**
+ * The games whose title and edition contain every word of the query. The best match comes first: the
+ * title itself, then titles that start with the query, then those with a word that starts with it.
+ */
+export function searchGames(games: Game[], query: string): Game[] {
+  const words = wordsOf(query);
+  const wanted = words.join(" ");
+  const rank = (game: Game) => {
+    const title = plain(game.title);
+    if (title === wanted) return 0;
+    if (title.startsWith(wanted)) return 1;
+    return ` ${title}`.includes(` ${wanted}`) ? 2 : 3;
+  };
+  return games
+    .filter((game) => words.every((word) => plain(nameOf(game)).includes(word)))
+    .map((game) => ({ game, rank: rank(game) }))
+    .sort((a, b) => a.rank - b.rank || collator.compare(nameOf(a.game), nameOf(b.game)))
+    .map(({ game }) => game);
+}
+
+/** Cuts a text into parts, so that the searched words can be marked. */
+export function markParts(text: string, query: string): { text: string; hit: boolean }[] {
+  const letters = [...text.normalize("NFC")];
+  // Letter by letter, so that positions stay the same although accents are removed.
+  const simple = letters.map((letter) => [...plain(letter)][0] ?? letter);
+  const hits = letters.map(() => false);
+  for (const word of wordsOf(query).map((w) => [...w])) {
+    for (let i = 0; i + word.length <= simple.length; i++)
+      if (word.every((letter, n) => simple[i + n] === letter)) hits.fill(true, i, i + word.length);
+  }
+  const parts: { text: string; hit: boolean }[] = [];
+  letters.forEach((letter, i) => {
+    const last = parts.at(-1);
+    if (last && last.hit === hits[i]) last.text += letter;
+    else parts.push({ text: letter, hit: hits[i]! });
+  });
+  return parts;
 }
 
 export type Tile = { letter: string } | { game: Game };

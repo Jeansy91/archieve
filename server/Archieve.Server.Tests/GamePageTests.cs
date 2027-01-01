@@ -67,6 +67,8 @@ public class GamePageTests
         Assert.Equal(2, page.Pictures.Count);
         Assert.Equal(FakeWeb.Picture, await admin.GetByteArrayAsync(page.Pictures[1], Ct));
 
+        var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
+        Assert.Equal(page.Pictures[0], Assert.Single(library!.Games).Picture);
         Assert.Equivalent(page, await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct));
     }
 

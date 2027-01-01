@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from "vue";
+import { useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
+import SearchResults from "../SearchResults.vue";
 import { useAction } from "../lib/action";
 import { api, type Library } from "../lib/api";
-import { countGames, groupGames, tileRows } from "../lib/games";
+import { countGames, groupGames, searchGames, tileRows } from "../lib/games";
 import { session } from "../lib/session";
 
 const { busy, error, run } = useAction();
@@ -12,8 +14,9 @@ const query = ref("");
 const message = ref("");
 
 const games = computed(() => library.value?.games ?? []);
-const groups = computed(() => groupGames(games.value, query.value));
-const found = computed(() => groups.value.reduce((sum, group) => sum + group.games.length, 0));
+const groups = computed(() => groupGames(games.value));
+const searching = computed(() => !!query.value.trim());
+const found = computed(() => (searching.value ? searchGames(games.value, query.value) : []));
 
 // Rows lean alternately, so the page has to know how many tiles fit into one.
 const wall = ref<HTMLElement | null>(null);
@@ -54,30 +57,37 @@ const scan = () => {
   });
 };
 
+const router = useRouter();
+function openBest() {
+  const best = found.value[0];
+  if (best) router.push({ name: "game", params: { id: best.id } });
+}
+
 const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`)?.scrollIntoView();
 </script>
 
 <template>
   <main class="library">
     <template v-if="games.length">
-      <div class="toolbar">
+      <form class="toolbar" :class="{ searching }" role="search" @submit.prevent="openBest">
         <h1>Alle Spiele</h1>
-        <small role="status">{{ query.trim() ? `${found} von ${games.length}` : countGames(games.length) }}</small>
+        <small role="status">{{ searching ? `${found.length} von ${games.length}` : countGames(games.length) }}</small>
         <input v-model="query" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" />
-        <button v-if="session.user?.isAdmin" class="quiet" :disabled="busy" @click="scan">
+        <button v-if="session.user?.isAdmin && !searching" type="button" class="quiet" :disabled="busy" @click="scan">
           {{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}
         </button>
-      </div>
+      </form>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <p v-if="message" class="success" role="status">
         {{ message }} <template v-if="library?.coversLoading">Cover werden geladen …</template>
       </p>
       <p v-if="message && library?.coverProblem" class="error" role="alert">{{ library.coverProblem }}</p>
 
-      <nav v-if="groups.length > 1" class="letters" aria-label="Buchstaben">
+      <SearchResults v-if="searching" :games="found" :query="query" />
+      <nav v-if="!searching && groups.length > 1" class="letters" aria-label="Buchstaben">
         <button v-for="{ letter } in groups" :key="letter" @click="jumpTo(letter)">{{ letter }}</button>
       </nav>
-      <div ref="wall" class="wall" :style="{ '--columns': columns }">
+      <div v-if="!searching" ref="wall" class="wall" :style="{ '--columns': columns }">
         <ul v-for="(row, i) in rows" :key="i">
           <li v-for="tile in row" :id="'letter' in tile ? `buchstabe-${tile.letter}` : undefined" :key="'letter' in tile ? tile.letter : tile.game.id">
             <h2 v-if="'letter' in tile">{{ tile.letter }}</h2>
@@ -93,7 +103,6 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
           </li>
         </ul>
       </div>
-      <p v-if="!found" class="no-match">Kein Spiel gefunden. Prüfe die Schreibweise.</p>
     </template>
 
     <template v-else>

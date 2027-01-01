@@ -10,12 +10,14 @@ use std::{
 
 use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, header, redirect};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use tokio::sync::watch;
 use url::Url;
 
 use crate::{remote::CHANGED, unpack::is_device};
 
 const COOKIE: &str = "archieve_session";
 pub const UNREACHABLE: &str = "Der Server ist nicht erreichbar.";
+pub const SIGNED_OUT: &str = "Melde dich erst wieder an.";
 pub const NOT_SAVED: &str = "Die Einstellungen lassen sich nicht speichern.";
 
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -66,10 +68,18 @@ impl Target {
     }
 }
 
+/// Which server, and as whom, at one moment.
+#[derive(Clone, PartialEq)]
+pub struct Identity {
+    pub server: String,
+    pub session: Option<String>,
+}
+
 pub struct Connection {
     file: PathBuf,
     saved: Mutex<Saved>,
     client: Client,
+    changed: watch::Sender<()>,
 }
 
 impl Connection {
@@ -83,6 +93,7 @@ impl Connection {
             file,
             saved: Mutex::new(saved),
             client: client(redirect::Policy::none()),
+            changed: watch::channel(()).0,
         }
     }
 
@@ -90,6 +101,41 @@ impl Connection {
         self.current()
             .server
             .map(|url| url.origin().ascii_serialization())
+    }
+
+    /// Tells when the server or the session changed.
+    pub fn watch(&self) -> watch::Receiver<()> {
+        self.changed.subscribe()
+    }
+
+    /// None if no server was chosen.
+    pub fn identity(&self) -> Option<Identity> {
+        let saved = self.current();
+        Some(Identity {
+            server: saved.server?.origin().ascii_serialization(),
+            session: saved.session,
+        })
+    }
+
+    /// Asks exactly that server with exactly that session, even if another one was chosen
+    /// since. Never changes the session. None if the server cannot be reached.
+    pub async fn send_as(
+        &self,
+        who: &Identity,
+        method: Method,
+        path: &str,
+        body: Option<&serde_json::Value>,
+        limit: Duration,
+    ) -> Option<(u16, String)> {
+        let url = api(&Url::parse(&who.server).ok()?, path)?;
+        let request = self.client.request(method, url).timeout(limit);
+        let mut request = signed(request, who.session.as_deref());
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        let response = request.send().await.ok()?;
+        let status = response.status().as_u16();
+        Some((status, response.text().await.ok()?))
     }
 
     pub async fn connect(&self, address: &str) -> Result<(), String> {
@@ -312,7 +358,10 @@ impl Connection {
     }
 
     fn save(&self, next: Saved) -> Result<(), String> {
-        *self.saved.lock().unwrap() = next.clone();
+        let previous = std::mem::replace(&mut *self.saved.lock().unwrap(), next.clone());
+        if previous.server != next.server || previous.session != next.session {
+            self.changed.send_replace(());
+        }
         write_json(&self.file, &next).map_err(|_| NOT_SAVED.into())
     }
 }
@@ -360,9 +409,9 @@ pub fn write_json(file: &Path, content: &impl Serialize) -> io::Result<()> {
 }
 
 /// The server explains what went wrong, unless it does not know itself.
-fn problem(status: u16, text: &str) -> String {
+pub fn problem(status: u16, text: &str) -> String {
     if status == 401 {
-        return "Melde dich erst wieder an.".into();
+        return SIGNED_OUT.into();
     }
     serde_json::from_str::<serde_json::Value>(text)
         .ok()
@@ -514,13 +563,33 @@ pub(crate) mod tests {
                 let answer = answer.clone();
                 tokio::spawn(async move {
                     let mut buffer = vec![0; 4096];
-                    let length = stream.read(&mut buffer).await.unwrap_or(0);
+                    let mut length = stream.read(&mut buffer).await.unwrap_or(0);
+                    while length < buffer.len() && !complete(&buffer[..length]) {
+                        match stream.read(&mut buffer[length..]).await {
+                            Ok(0) | Err(_) => break,
+                            Ok(more) => length += more,
+                        }
+                    }
                     let bytes = answer(&String::from_utf8_lossy(&buffer[..length])).into();
                     let _ = stream.write_all(&bytes).await;
                 });
             }
         });
         address
+    }
+
+    /// Whether the body that the headers announce has arrived.
+    fn complete(request: &[u8]) -> bool {
+        let text = String::from_utf8_lossy(request);
+        // Anything else, such as the start of TLS, is answered as it is.
+        let Some((head, body)) = text.split_once("\r\n\r\n") else {
+            return true;
+        };
+        let head = head.to_lowercase();
+        let announced = head
+            .lines()
+            .find_map(|l| l.strip_prefix("content-length: "));
+        body.len() >= announced.and_then(|l| l.parse().ok()).unwrap_or(0)
     }
 
     fn json(headers: &str, body: &str) -> String {

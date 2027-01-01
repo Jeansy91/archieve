@@ -9,6 +9,8 @@ publish = false
 tauri-build = "2"
 
 [dependencies]
+bytes = "1"
+crc32fast = "1"
 fs4 = "1.1.1"
 pelite = "0.10.0"
 reqwest = { version = "0.13", features = ["json"] }

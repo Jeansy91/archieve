@@ -2,26 +2,26 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    fs::{self, File},
-    io::{self, Seek, SeekFrom, Write},
+    fs, io,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
-use reqwest::{StatusCode, header};
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
-use url::form_urlencoded;
 
 use crate::{
-    connection::{Connection, NOT_SAVED, UNREACHABLE, file_name, write_json},
+    connection::{Connection, NOT_SAVED, file_name, write_json},
     programs,
-    unpack::{STOPPED, inside, unpack, unpacked_size},
+    unpack::{STOPPED, inside},
 };
+
+#[path = "load.rs"]
+mod load;
 
 /// Where downloads wait inside the games folder until a game is complete.
 const WORKSHOP: &str = ".archieve";
@@ -30,8 +30,6 @@ const MARKER: &str = ".archieve.json";
 /// In the workshop, says that everything is unpacked and only has to move to its place.
 const READY: &str = "ready";
 const INTERRUPTED: &str = "Die Installation wurde unterbrochen.";
-const CHANGED: &str =
-    "Die Dateien auf dem Server haben sich gerade geändert. Versuche es noch einmal.";
 const SYSTEM: &str = if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {
@@ -138,47 +136,8 @@ pub struct Games {
     turn: tokio::sync::Mutex<()>,
     /// Tells the window to look again.
     changed: Box<dyn Fn() + Send + Sync>,
-}
-
-#[derive(Deserialize)]
-struct Content {
-    versions: Vec<Version>,
-    packages: Vec<PackageInfo>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Version {
-    version: Option<String>,
-    system: String,
-    is_newest: bool,
-    packages: Vec<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PackageInfo {
-    name: String,
-    is_archive: bool,
-}
-
-#[derive(Deserialize)]
-struct FileList {
-    files: Vec<RemoteFile>,
-}
-
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-struct RemoteFile {
-    path: String,
-    size: u64,
-    version: String,
-}
-
-#[derive(PartialEq, Serialize, Deserialize)]
-struct Package {
-    name: String,
-    is_archive: bool,
-    files: Vec<RemoteFile>,
+    /// How much is free on the drive of a folder.
+    free_space: fn(&Path) -> io::Result<u64>,
 }
 
 impl Games {
@@ -218,6 +177,7 @@ impl Games {
             running: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
             changed: Box::new(changed),
+            free_space: |folder| fs4::available_space(folder),
         }
     }
 
@@ -442,13 +402,13 @@ impl Games {
                 tokio::task::spawn_blocking(move || delete_settled(&folder, &protected, &owner))
                     .await
                     .map_err(|e| e.to_string())??;
-                let _ = fs::remove_file(workshop.join(READY));
-                let loaded = tokio::select! {
-                    loaded = self.load_packages(connection, &wanted, &workshop) => loaded,
-                    _ = stop.wait_for(|stop| *stop) => Err(STOPPED.into()),
-                };
-                let (version, start_file, packages) = loaded?;
-                self.unpack_packages(id, packages, &workshop, &game, stop.clone())
+                // Otherwise half a game would count as complete after the next break.
+                match fs::remove_file(workshop.join(READY)) {
+                    Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(not_written(&e)),
+                    _ => {}
+                }
+                let (version, start_file) = self
+                    .load_game(connection, &wanted, &workshop, &game, stop.clone())
                     .await?;
                 let ready = Ready {
                     wanted: wanted.version.clone(),
@@ -495,233 +455,6 @@ impl Games {
         let _ = blocking(move || remove(&workshop)).await;
         self.take_icon(id, &folder, program.as_deref());
         Ok(())
-    }
-
-    /// Loads everything that is not there yet, and returns the version, the file that starts
-    /// it according to the server, and the packages.
-    async fn load_packages(
-        &self,
-        connection: &Connection,
-        wanted: &Wanted,
-        workshop: &Path,
-    ) -> Result<(Option<String>, Option<String>, Vec<Package>), String> {
-        let address = format!("/api/games/{}", wanted.id);
-        let start_file = self.load_page(connection, &wanted.id, &address).await;
-        let content: Content = connection.read(&format!("{address}/versions")).await?;
-        let version = content
-            .versions
-            .into_iter()
-            .find(|v| {
-                v.system == SYSTEM
-                    && match &wanted.version {
-                        Some(_) => v.version == wanted.version,
-                        None => v.is_newest,
-                    }
-            })
-            .ok_or("Dieses Spiel lässt sich auf diesem Computer noch nicht installieren.")?;
-        let mut packages = Vec::new();
-        for name in version.packages {
-            let package = query(&[("package", &name)]);
-            let list: FileList = connection
-                .read(&format!("{address}/files?{package}"))
-                .await?;
-            packages.push(Package {
-                is_archive: content
-                    .packages
-                    .iter()
-                    .any(|p| p.name == name && p.is_archive),
-                files: list.files,
-                name,
-            });
-        }
-
-        // What an earlier attempt left is only of use if nothing has changed since.
-        let plan = workshop.join("plan.json");
-        let earlier = fs::read(&plan)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Vec<Package>>(&bytes).ok());
-        if earlier.as_ref() != Some(&packages) {
-            if workshop.exists() {
-                remove(workshop).map_err(|e| not_written(&e))?;
-            }
-            write_json(&plan, &packages).map_err(|e| not_written(&e))?;
-        }
-
-        const WRONG_NAMES: &str = "Der Server nennt ungültige Dateinamen.";
-        let mut files = Vec::new();
-        for (index, package) in packages.iter().enumerate() {
-            let folder = package_folder(workshop, index);
-            let targets: Option<Vec<PathBuf>> = package
-                .files
-                .iter()
-                .map(|file| inside(&folder, &file.path))
-                .collect();
-            let targets = targets.ok_or(WRONG_NAMES)?;
-            // There, both would be the same file.
-            if cfg!(any(windows, target_os = "macos")) && clash(&targets) {
-                return Err(WRONG_NAMES.into());
-            }
-            for (file, target) in package.files.iter().zip(targets) {
-                let path = query(&[("package", &package.name), ("path", &file.path)]);
-                files.push((file, target, format!("{address}/file?{path}")));
-            }
-        }
-        let total = files.iter().map(|(file, ..)| file.size).sum();
-        let there = files
-            .iter()
-            .map(|(file, target, _)| size_of(target).min(file.size))
-            .sum::<u64>();
-        check_space(workshop, total - there)?;
-        let done = self.begin(&wanted.id, Status::Loading, total, there);
-        for (file, target, path) in files {
-            self.load_file(connection, file, &target, &path, &done)
-                .await?;
-        }
-        Ok((version.version, start_file, packages))
-    }
-
-    /// Goes on where an earlier attempt stopped, and tries again when the connection breaks.
-    async fn load_file(
-        &self,
-        connection: &Connection,
-        file: &RemoteFile,
-        target: &Path,
-        path: &str,
-        done: &AtomicU64,
-    ) -> Result<(), String> {
-        const ATTEMPTS: u32 = 6;
-        if let Some(folder) = target.parent() {
-            fs::create_dir_all(folder).map_err(|e| not_written(&e))?;
-        }
-        // Not opened for appending, as Windows would not let it be truncated then.
-        let mut output = File::options()
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(target)
-            .map_err(|e| not_written(&e))?;
-        let mut size = size_of(target);
-        // More than there is to load cannot be a piece of it.
-        if size > file.size {
-            start_over(&mut output).map_err(|e| not_written(&e))?;
-            done.fetch_sub(file.size, Ordering::Relaxed);
-            size = 0;
-        }
-        output
-            .seek(SeekFrom::Start(size))
-            .map_err(|e| not_written(&e))?;
-        let tag = format!("\"{}\"", file.version);
-        let mut restarted = false;
-        let mut failures = 0;
-        let mut shown = Instant::now();
-        while size != file.size {
-            if failures > 0 {
-                if failures == ATTEMPTS {
-                    return Err(UNREACHABLE.into());
-                }
-                tokio::time::sleep(Duration::from_secs(1 << failures)).await;
-            }
-            failures += 1;
-            let mut response = match connection.file(path, size, &file.version).await {
-                Ok(response) => response,
-                Err(None) => continue,
-                Err(Some(error)) => return Err(error),
-            };
-            let answered = response.headers().get(header::ETAG);
-            if answered.is_some_and(|answered| answered.as_bytes() != tag.as_bytes()) {
-                return Err(CHANGED.into());
-            }
-            if size > 0 && response.status() != StatusCode::PARTIAL_CONTENT {
-                // Without a piece of the same version, both halves would not fit together.
-                if answered.is_none() {
-                    return Err(CHANGED.into());
-                }
-                // The same file, but from the start.
-                start_over(&mut output).map_err(|e| not_written(&e))?;
-                done.fetch_sub(size, Ordering::Relaxed);
-                size = 0;
-                restarted = true;
-            }
-            while let Ok(Some(bytes)) = response.chunk().await {
-                if bytes.len() as u64 > file.size - size {
-                    return Err(CHANGED.into());
-                }
-                output.write_all(&bytes).map_err(|e| not_written(&e))?;
-                size += bytes.len() as u64;
-                done.fetch_add(bytes.len() as u64, Ordering::Relaxed);
-                // Otherwise a connection that always breaks would be tried forever.
-                if !restarted {
-                    failures = 0;
-                }
-                if shown.elapsed() > Duration::from_millis(250) {
-                    shown = Instant::now();
-                    (self.changed)();
-                }
-            }
-        }
-        Ok(())
-    }
-
-    async fn unpack_packages(
-        &self,
-        id: &str,
-        packages: Vec<Package>,
-        workshop: &Path,
-        game: &Path,
-        stop: watch::Receiver<bool>,
-    ) -> Result<(), String> {
-        let archives: Vec<PathBuf> = packages
-            .iter()
-            .enumerate()
-            .filter(|(_, package)| package.is_archive)
-            .flat_map(|(index, package)| {
-                let folder = package_folder(workshop, index);
-                package
-                    .files
-                    .iter()
-                    .filter_map(move |f| inside(&folder, &f.path))
-            })
-            .collect();
-        let sizes = archives.clone();
-        let total = blocking(move || sizes.iter().map(|a| unpacked_size(a)).sum())
-            .await
-            .map_err(|e| damaged(&e))?;
-        check_space(workshop, total)?;
-        let done = self.begin(id, Status::Unpacking, total, 0);
-
-        let (workshop, game) = (workshop.to_path_buf(), game.to_path_buf());
-        let work = blocking(move || {
-            // Half a game from an earlier attempt.
-            if game.exists() {
-                remove(&game)?;
-            }
-            fs::create_dir_all(&game)?;
-            let mut progress = |bytes| {
-                done.fetch_add(bytes, Ordering::Relaxed);
-                !*stop.borrow()
-            };
-            for (index, package) in packages.iter().enumerate() {
-                let folder = package_folder(&workshop, index);
-                for file in &package.files {
-                    let source = inside(&folder, &file.path).ok_or(io::ErrorKind::InvalidData)?;
-                    if package.is_archive {
-                        unpack(&source, &game, &mut progress)?;
-                        continue;
-                    }
-                    let target = inside(&game, &file.path).ok_or(io::ErrorKind::InvalidData)?;
-                    fs::create_dir_all(target.parent().unwrap_or(&game))?;
-                    fs::rename(source, target)?;
-                }
-            }
-            Ok(())
-        });
-        tokio::pin!(work);
-        loop {
-            tokio::select! {
-                result = &mut work => return result.map_err(|e| damaged(&e)),
-                _ = tokio::time::sleep(Duration::from_millis(250)) => (self.changed)(),
-            }
-        }
     }
 
     pub async fn uninstall(&self, id: &str) -> Result<(), String> {
@@ -1114,47 +847,10 @@ fn start_failed(error: &io::Error) -> String {
     }
 }
 
-fn start_over(file: &mut File) -> io::Result<()> {
-    file.set_len(0)?;
-    file.rewind()
-}
-
-fn package_folder(workshop: &Path, index: usize) -> PathBuf {
-    workshop.join("load").join(index.to_string())
-}
-
-fn size_of(path: &Path) -> u64 {
-    fs::metadata(path).map_or(0, |m| m.len())
-}
-
-fn query(values: &[(&str, &str)]) -> String {
-    form_urlencoded::Serializer::new(String::new())
-        .extend_pairs(values)
-        .finish()
-}
-
-fn check_space(folder: &Path, needed: u64) -> Result<(), String> {
-    match fs4::available_space(folder) {
-        Ok(free) if free < needed => Err(format!(
-            "Auf dem Laufwerk ist zu wenig Platz: {} GB fehlen.",
-            ((needed - free) as f64 / 1e9).ceil()
-        )),
-        // If the system does not tell, writing will show it.
-        _ => Ok(()),
-    }
-}
-
 fn not_written(error: &io::Error) -> String {
     match error.kind() {
         io::ErrorKind::StorageFull => "Auf dem Laufwerk ist kein Platz mehr.".into(),
         _ => format!("Archieve kann nicht in deinen Spieleordner schreiben: {error}"),
-    }
-}
-
-fn damaged(error: &io::Error) -> String {
-    match error.kind() {
-        io::ErrorKind::StorageFull | io::ErrorKind::PermissionDenied => not_written(error),
-        _ => format!("Das Spiel lässt sich nicht entpacken: {error}"),
     }
 }
 
@@ -1169,10 +865,11 @@ async fn blocking<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{connection::tests::serve, unpack::tests::zip};
+    use crate::{connection::tests::serve, remote::CHANGED, unpack::tests::zip};
     use std::sync::atomic::AtomicU32;
+    use url::form_urlencoded;
 
-    const ID: &str = "a1";
+    pub(super) const ID: &str = "a1";
     const SEVEN_ZIP: &[u8] = include_bytes!("../tests/two-files.7z");
 
     /// Name, whether it is an archive, and its files.
@@ -1180,18 +877,23 @@ mod tests {
 
     /// What the server has, and what was asked of it.
     #[derive(Default)]
-    struct Remote {
-        packages: Vec<Served>,
+    pub(super) struct Remote {
+        pub(super) packages: Vec<Served>,
         start_file: Option<String>,
         /// The next file is only sent up to here, then the connection closes.
-        break_at: Option<usize>,
+        pub(super) break_at: Option<usize>,
+        /// The first answer that starts behind the beginning and reaches over this position
+        /// of the file ends there, and the connection closes.
+        pub(super) cut: Option<usize>,
+        /// Ignores Range, like a server that cannot send parts of a file.
+        pub(super) whole: bool,
         /// Replaces the first file when the connection breaks.
         change_to: Option<Vec<u8>>,
         /// After a break, files are answered with this status.
-        then: Option<u16>,
+        pub(super) then: Option<u16>,
         broken: bool,
         /// The path of each file that was asked for, and the Range.
-        asked: Vec<(String, Option<String>)>,
+        pub(super) asked: Vec<(String, Option<String>)>,
     }
 
     fn version(bytes: &[u8]) -> String {
@@ -1220,8 +922,11 @@ mod tests {
     }
 
     fn respond(remote: &Mutex<Remote>, request: &str) -> Vec<u8> {
+        // A cancelled client may close a connection without asking anything.
+        let Some(address) = request.split(' ').nth(1) else {
+            return Vec::new();
+        };
         let mut remote = remote.lock().unwrap();
-        let address = request.split(' ').nth(1).unwrap();
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
         let query: HashMap<String, String> = form_urlencoded::parse(query.as_bytes())
             .into_owned()
@@ -1284,11 +989,29 @@ mod tests {
             .1
             .clone();
         let tag = format!("\"{}\"", version(&bytes));
-        let begin = range
-            .filter(|_| header("if-range").as_ref() == Some(&tag))
-            .and_then(|r| r.strip_prefix("bytes=")?.strip_suffix('-')?.parse().ok());
+        let all = bytes.len();
+        let part = range
+            .as_ref()
+            .filter(|_| !remote.whole && header("if-range").as_ref() == Some(&tag))
+            .and_then(|r| {
+                let (begin, last) = r.strip_prefix("bytes=")?.split_once('-')?;
+                let end = last.parse().map_or(all, |last: usize| all.min(last + 1));
+                Some((begin.parse::<usize>().ok()?, end))
+            });
         let headers = format!("ETag: {tag}\r\n");
-        let send = remote.break_at.take();
+        // Without ranges, only loading the file itself breaks, not looking into it.
+        let mut send = if remote.whole && range.is_some() {
+            None
+        } else {
+            remote.break_at.take()
+        };
+        if let (Some(cut), Some((begin, end))) = (remote.cut, part)
+            && (1..cut).contains(&begin)
+            && cut < end
+        {
+            remote.cut = None;
+            send = Some(cut - begin);
+        }
         if send.is_some() {
             remote.broken = true;
             if let Some(next) = remote.change_to.take() {
@@ -1296,29 +1019,28 @@ mod tests {
             }
         }
         let send = send.unwrap_or(usize::MAX);
-        match begin {
-            Some(begin) => {
-                let all = bytes.len();
+        match part {
+            Some((begin, end)) => {
                 let headers = format!(
                     "{headers}Content-Range: bytes {begin}-{}/{all}\r\n",
-                    all - 1
+                    end - 1
                 );
-                answer("206 Partial Content", &headers, &bytes[begin..], send)
+                answer("206 Partial Content", &headers, &bytes[begin..end], send)
             }
             None => answer("200 OK", &headers, &bytes, send),
         }
     }
 
-    struct Setup {
+    pub(super) struct Setup {
         root: PathBuf,
-        folder: PathBuf,
-        remote: Arc<Mutex<Remote>>,
-        connection: Connection,
-        games: Arc<Games>,
+        pub(super) folder: PathBuf,
+        pub(super) remote: Arc<Mutex<Remote>>,
+        pub(super) connection: Connection,
+        pub(super) games: Arc<Games>,
     }
 
     impl Setup {
-        async fn new() -> Self {
+        pub(super) async fn new() -> Self {
             static COUNT: AtomicU32 = AtomicU32::new(0);
             let count = COUNT.fetch_add(1, Ordering::Relaxed);
             let root =
@@ -1342,7 +1064,7 @@ mod tests {
             }
         }
 
-        fn package(&self, name: &str, is_archive: bool, files: &[(&str, &[u8])]) {
+        pub(super) fn package(&self, name: &str, is_archive: bool, files: &[(&str, &[u8])]) {
             let files = files
                 .iter()
                 .map(|(path, bytes)| (path.to_string(), bytes.to_vec()))
@@ -1351,16 +1073,16 @@ mod tests {
             remote.packages.push((name.into(), is_archive, files));
         }
 
-        async fn install(&self, id: &str, title: &str) {
+        pub(super) async fn install(&self, id: &str, title: &str) {
             self.games.prepare(id, title, None).unwrap();
             self.games.install(&self.connection, id).await;
         }
 
-        fn shown(&self, id: &str) -> Option<Shown> {
+        pub(super) fn shown(&self, id: &str) -> Option<Shown> {
             self.games.overview().games.into_iter().find(|g| g.id == id)
         }
 
-        fn assert_ready(&self, id: &str) {
+        pub(super) fn assert_ready(&self, id: &str) {
             let shown = self.shown(id).unwrap();
             assert_eq!(
                 (shown.status, shown.error),
@@ -1369,25 +1091,25 @@ mod tests {
             );
         }
 
-        fn error(&self) -> String {
+        pub(super) fn error(&self) -> String {
             let shown = self.shown(ID).unwrap();
             assert_eq!(shown.status, Status::Failed);
             shown.error.unwrap()
         }
 
-        fn read(&self, path: &str) -> String {
+        pub(super) fn read(&self, path: &str) -> String {
             fs::read_to_string(self.folder.join(path)).unwrap()
         }
 
-        fn asked(&self) -> Vec<(String, Option<String>)> {
+        pub(super) fn asked(&self) -> Vec<(String, Option<String>)> {
             std::mem::take(&mut self.remote.lock().unwrap().asked)
         }
 
-        fn workshop(&self) -> PathBuf {
+        pub(super) fn workshop(&self) -> PathBuf {
             self.folder.join(WORKSHOP).join(ID)
         }
 
-        fn restart(&mut self) {
+        pub(super) fn restart(&mut self) {
             self.games = Arc::new(Games::load(&self.root.join("data"), || {}));
         }
     }

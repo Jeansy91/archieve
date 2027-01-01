@@ -40,6 +40,32 @@ pub struct Media {
     pub bytes: Vec<u8>,
 }
 
+/// One file of the server, for readers that ask for it piece by piece.
+#[derive(Clone)]
+pub struct Target {
+    client: Client,
+    url: Url,
+    session: Option<String>,
+}
+
+impl Target {
+    /// Asks for the bytes from `begin` to `end`, both included, as long as the file is the given version.
+    /// Fails like `Connection::file`.
+    pub async fn range(
+        &self,
+        begin: u64,
+        end: Option<u64>,
+        version: &str,
+    ) -> Result<Response, Option<String>> {
+        let end = end.map(|end| end.to_string()).unwrap_or_default();
+        let request = self.client.get(self.url.clone());
+        let request = signed(request, self.session.as_deref())
+            .header(header::RANGE, format!("bytes={begin}-{end}"))
+            .header(header::IF_RANGE, format!("\"{version}\""));
+        send(request).await
+    }
+}
+
 pub struct Connection {
     file: PathBuf,
     saved: Mutex<Saved>,
@@ -226,26 +252,23 @@ impl Connection {
                 .header(header::RANGE, format!("bytes={begin}-"))
                 .header(header::IF_RANGE, format!("\"{version}\""));
         }
-        let response = request.send().await.map_err(|_| None)?;
-        let status = response.status();
-        if status.is_success() {
-            return Ok(response);
-        }
-        // The server, or what stands in front of it, may be back soon.
-        if status.is_server_error() {
-            return Err(None);
-        }
-        let text = response.text().await.unwrap_or_default();
-        Err(Some(problem(status.as_u16(), &text)))
+        send(request).await
+    }
+
+    /// None if no server was chosen or the path is not one of its API.
+    pub fn target(&self, path: &str) -> Option<Target> {
+        let saved = self.current();
+        Some(Target {
+            client: self.client.clone(),
+            url: api(&saved.server?, path)?,
+            session: saved.session,
+        })
     }
 
     fn prepare(&self, method: Method, path: &str) -> Option<RequestBuilder> {
         let saved = self.current();
         let request = self.client.request(method, api(&saved.server?, path)?);
-        Some(match saved.session {
-            Some(session) => request.bearer_auth(session),
-            None => request,
-        })
+        Some(signed(request, saved.session.as_deref()))
     }
 
     /// The server hands out the session as a cookie, and takes it back with an empty one.
@@ -281,6 +304,28 @@ impl Connection {
         *self.saved.lock().unwrap() = next.clone();
         write_json(&self.file, &next).map_err(|_| NOT_SAVED.into())
     }
+}
+
+fn signed(request: RequestBuilder, session: Option<&str>) -> RequestBuilder {
+    match session {
+        Some(session) => request.bearer_auth(session),
+        None => request,
+    }
+}
+
+/// Fails with None if it is worth another try, and otherwise with a text for the user.
+async fn send(request: RequestBuilder) -> Result<Response, Option<String>> {
+    let response = request.send().await.map_err(|_| None)?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    // The server, or what stands in front of it, may be back soon.
+    if status.is_server_error() {
+        return Err(None);
+    }
+    let text = response.text().await.unwrap_or_default();
+    Err(Some(problem(status.as_u16(), &text)))
 }
 
 /// The user alone can read the file.

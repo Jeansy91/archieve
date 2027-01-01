@@ -3,7 +3,9 @@
 
 mod connection;
 mod games;
+mod lzma;
 mod programs;
+mod remote;
 mod unpack;
 
 use std::sync::Arc;

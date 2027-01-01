@@ -85,6 +85,7 @@ services.AddSingleton<DetailsFetcher>();
 services.AddHostedService<DetailsBackground>();
 services.AddHostedService<WriterBackground>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+services.AddSingleton<SetupToken>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
 
@@ -125,6 +126,21 @@ using (var scope = app.Services.CreateScope())
     await db.Database.MigrateAsync();
     // Lets people browse while a large import is writing.
     await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+
+    // Without this, whoever opens a fresh server first would become its admin.
+    if (!await db.Users.AnyAsync())
+    {
+        var token = app.Services.GetRequiredService<SetupToken>().Create();
+        // Once started, so that it stands below the lines about the addresses.
+        app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogWarning(
+            """
+            There is no account yet. This setup token is needed to create the admin account:
+
+                {Token}
+
+            Enter it at http://<your-server>:8080/einrichten (or the address and port you use).
+            """, token));
+    }
 }
 
 app.UseForwardedHeaders();

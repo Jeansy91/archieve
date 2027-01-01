@@ -30,7 +30,6 @@ Archieve does not record who plays what.
 
 ## Advice
 
-- Create the admin account right after the first start.
 - Do not put Archieve on the internet without HTTPS. A VPN is the safest way, see [reverse proxy and HTTPS](reverse-proxy.md).
 - Invite only people you trust: every account can download every game.
 - Share games only with people who are allowed to use them.

@@ -7,7 +7,7 @@
   </defs>
   <rect x="-50" y="-50" width="100" height="100" rx="25" fill="#131a33"/>
   <g mask="url(#gap)">
-    <polygon points="-7,-37 6,-37 -19,35 -38,35" fill="#ff8a5c"/>
+    <polygon points="-7,-37 6,-37 1,-22.6 1,-14 -1.98,-14 -19,35 -38,35" fill="#ff8a5c"/>
     <polygon points="-6,-37 7,-37 38,35 19,35" fill="#ff4f64"/>
   </g>
   <polygon transform="translate(0,12)" points="0,-26 5.9,-8.1 24.7,-8 9.5,3.1 15.3,21 0,10 -15.3,21 -9.5,3.1 -24.7,-8 -5.9,-8.1" fill="#fff3e2"/>

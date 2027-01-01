@@ -183,10 +183,11 @@ docker compose pull
 docker compose up -d
 ```
 
-Open `http://<your-server>:8080` and create your admin account.
+Open `http://<your-server>:8080` and create your admin account. The page asks for a token, which is in the log:
 
-> [!IMPORTANT]
-> Do this right after the start. Whoever opens the page first becomes the admin.
+```sh
+docker compose logs archieve
+```
 
 Put a game into `games`, for example as `games/Nordlicht (2019)/v1.0.7z`. Let Archieve, which runs as user 1654, save covers next to your games:
 

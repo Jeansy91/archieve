@@ -411,7 +411,8 @@ export const api = {
   deleteWish: (id: string) => request<void>("DELETE", `/wishes/${id}`),
   loadWishPrices: () => request<void>("POST", "/wishes/prices"),
   status: () => request<Status>("GET", "/status"),
-  setup: (name: string, password: string) => request<User>("POST", "/setup", { name, password }),
+  setup: (token: string, name: string, password: string) =>
+    request<User>("POST", "/setup", { token, name, password }),
   login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),
   register: (token: string, name: string, password: string) =>
     request<User>("POST", "/register", { token, name, password }),

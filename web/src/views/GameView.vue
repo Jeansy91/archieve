@@ -9,6 +9,7 @@ import MatchPicker from "../MatchPicker.vue";
 import MediaViewer from "../MediaViewer.vue";
 import PicturePicker from "../PicturePicker.vue";
 import PictureStrip from "../PictureStrip.vue";
+import RemoteInstall from "../RemoteInstall.vue";
 import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
@@ -49,15 +50,6 @@ const listOf = (isNewest: boolean) => {
 const olderVersions = "Ältere Versionen";
 const showOlder = ref(false);
 
-const installRow = "Installieren";
-const forWindows = computed(() => !!versions.value?.some((v) => v.system === "windows"));
-/** What the browser says about installing. The client has its install button instead. */
-const install = computed(() => {
-  if (inClient) return "";
-  if (forWindows.value) return "Mit dem Windows-Client";
-  return versions.value?.length === 0 ? "Noch nicht möglich" : "";
-});
-
 const matchRow = "Zuordnung";
 const picturesRow = "Bilder";
 const shops: Record<string, string> = { steam: "Steam", gog: "GOG", wikidata: "Wikipedia" };
@@ -77,7 +69,8 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     [picturesRow, match.pictures.length],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
-    [installRow, install.value],
+    // Otherwise there is a button for it. The client tells more.
+    ["Installieren", !inClient && versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
   ];
@@ -271,6 +264,7 @@ onMounted(() =>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
+          <RemoteInstall v-else :id="id" :size="game.size" :versions="content" />
           <MatchPicker v-if="matching" :id="id" :title="game.title" show-folder @saved="matched" @cancel="closeMatch" />
           <StartEntries v-if="starting" :id="id" :game="game" :versions="versions ?? []" @saved="(page) => (game = page)" @close="closeStarts" />
           <PicturePicker v-if="picking" :id="id" :title="game.title" @saved="picked" @cancel="closePictures" />
@@ -359,9 +353,6 @@ onMounted(() =>
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>
-              </dd>
-              <dd v-else-if="name === installRow && forWindows">
-                <RouterLink to="/windows-client">{{ value }}</RouterLink>
               </dd>
               <dd v-else>{{ value }}</dd>
             </div>

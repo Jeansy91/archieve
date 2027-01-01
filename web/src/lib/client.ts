@@ -64,6 +64,13 @@ export interface Overview {
   games: InstalledGame[];
 }
 
+/** Whether this PC accepts installations from the web. */
+export interface Remote {
+  enabled: boolean;
+  /** German, shown as it is. */
+  problem: string | null;
+}
+
 /** What only the desktop client can do. */
 export const client = {
   server: () => invoke<string | null>("server"),
@@ -78,6 +85,10 @@ export const client = {
   request: (method: string, path: string, body?: unknown) =>
     invoke<Answer | null>("request", { method, path, body: body ?? null }),
   games: () => invoke<Overview>("games"),
+  /** The event "remote" tells when this changes. */
+  remote: () => invoke<Remote>("remote"),
+  /** Fails with a text for the user. */
+  setRemote: (enabled: boolean) => invoke<void>("set_remote", { enabled }),
   /**
    * Opens a dialog, then adds the chosen folder or puts it in place of `replacing`. Null if the user cancelled, or
    * fails with a text for the user.

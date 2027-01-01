@@ -7,6 +7,8 @@ import ClientView from "./views/ClientView.vue";
 import ConnectView from "./views/ConnectView.vue";
 import CredentialsView from "./views/CredentialsView.vue";
 import GameView from "./views/GameView.vue";
+import DevicesView from "./views/DevicesView.vue";
+import InstallsView from "./views/InstallsView.vue";
 import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
 import MatchesView from "./views/MatchesView.vue";
@@ -31,8 +33,14 @@ export const router = createRouter({
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/wuensche", name: "wishes", component: WishesView },
     { path: "/konto", name: "account", component: AccountView },
-    // The client does not offer itself: there, the address leads to the library.
-    ...(inClient ? [] : [{ path: "/windows-client", name: "client", component: ClientView }]),
+    // The client does not offer itself, and installs on its own PC only: there, these addresses lead to the library.
+    ...(inClient
+      ? []
+      : [
+          { path: "/windows-client", name: "client", component: ClientView },
+          { path: "/installationen", name: "installs", component: InstallsView },
+          { path: "/pcs", name: "devices", component: DevicesView },
+        ]),
     ...(inClient ? [{ path: "/einstellungen", name: "settings", component: SettingsView }] : []),
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
     { path: "/zuordnung", name: "matches", component: MatchesView, meta: { admin: true } },

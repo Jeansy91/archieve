@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useAction } from "../lib/action";
 import { api, languageNames, type Language } from "../lib/api";
+import { inClient } from "../lib/client";
 import { session } from "../lib/session";
 
 const { busy, error, run } = useAction();
@@ -38,6 +39,11 @@ const choose = (choice: Language) =>
 <template>
   <main class="page">
     <h1>{{ session.user?.name }}</h1>
+    <section v-if="!inClient" class="card">
+      <h2>Meine PCs</h2>
+      <p>Hier siehst du, auf welchen PCs du Spiele aus dem Web installieren kannst.</p>
+      <RouterLink to="/pcs">Meine PCs ansehen</RouterLink>
+    </section>
     <section class="card">
       <h2>Sprache der Beschreibungen</h2>
       <p>Fehlt ein Text in deiner Sprache, siehst du den in der anderen.</p>

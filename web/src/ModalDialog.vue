@@ -1,0 +1,86 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
+import MediaIcon from "./MediaIcon.vue";
+
+/** A window over the page. It is open as long as it is mounted; `close` asks the parent to remove it. */
+const props = defineProps<{ title: string; busy?: boolean }>();
+const emit = defineEmits<{ close: [] }>();
+
+const heading = useId();
+const dialog = useTemplateRef("dialog");
+const opener = document.activeElement as HTMLElement | null;
+
+function close() {
+  if (!props.busy) emit("close");
+}
+
+const focusFirst = () =>
+  (
+    dialog.value?.querySelector<HTMLElement>(".modal-body :is(input, select, textarea, button):enabled") ??
+    dialog.value?.querySelector<HTMLElement>(".modal-actions button:enabled") ??
+    dialog.value?.querySelector<HTMLElement>("button:enabled")
+  )?.focus();
+
+// On the document, as a disabled button leaves the focus outside. A list inside that took Esc has prevented it.
+function onKey(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+  event.preventDefault();
+  close();
+}
+
+/** Only a click that also began beside the panel closes, not a selection that was dragged out of it. */
+const beside = ref(false);
+
+// Disabling the focused button loses the focus, so it is given back afterwards.
+let held: HTMLElement | null = null;
+watch(
+  () => props.busy,
+  async (busy) => {
+    if (busy) {
+      held = document.activeElement as HTMLElement | null;
+      return;
+    }
+    await nextTick();
+    if (dialog.value?.contains(document.activeElement)) return;
+    if (held?.isConnected && dialog.value?.contains(held)) held.focus();
+    else focusFirst();
+  },
+);
+
+onMounted(() => {
+  dialog.value?.showModal();
+  focusFirst();
+  document.addEventListener("keydown", onKey);
+});
+onBeforeUnmount(() => dialog.value?.close());
+onUnmounted(() => {
+  document.removeEventListener("keydown", onKey);
+  if (opener?.isConnected) opener.focus();
+});
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    class="modal"
+    :aria-labelledby="heading"
+    @cancel.prevent="close"
+    @mousedown="beside = $event.target === dialog"
+    @click="beside && $event.target === dialog && close()"
+  >
+    <div class="modal-panel">
+      <header>
+        <h2 :id="heading">{{ title }}</h2>
+        <button type="button" class="icon" aria-label="Schließen" title="Schließen" :disabled="busy" @click="close">
+          <MediaIcon name="close" />
+        </button>
+      </header>
+      <div class="modal-body">
+        <slot></slot>
+      </div>
+      <div class="modal-actions actions">
+        <slot name="actions"></slot>
+      </div>
+    </div>
+  </dialog>
+</template>

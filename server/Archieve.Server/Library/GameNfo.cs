@@ -16,6 +16,9 @@ public class GameNfo
     private const long MaxBytes = 1_000_000;
     private const string Root = "game";
     private const string HashName = "hash";
+    private const string FoundName = "found";
+    private const string MatchName = "match";
+    private const string WrittenName = "written";
 
     private readonly XDocument _document;
 
@@ -62,12 +65,14 @@ public class GameNfo
             game.Developer = NullIfEmpty(developer);
         if (Value("year") is { } year)
             game.Year = int.TryParse(year, out var number) && number is > 1900 and < 2200 ? number : null;
+        game.FoundGenre = FoundValue("genre") ?? game.FoundGenre;
+        game.FoundDeveloper = FoundValue("developer") ?? game.FoundDeveloper;
+        game.FoundYear = int.TryParse(FoundValue("year"), out var found) ? found : game.FoundYear;
         if (Line("source", 200) is { } source)
-        {
-            game.DetailsSource = NullIfEmpty(source);
-            if (source != "")
-                game.DetailsCheckedAt ??= now;
-        }
+            ApplyEntry(game, NullIfEmpty(source), now);
+        if (_document.Root!.Element("pictures") is { } pictures)
+            game.WrittenPictures = [.. pictures.Elements("file")
+                .Select(f => $"{f.Attribute("name")?.Value}|{f.Attribute("size")?.Value}|{f.Attribute(HashName)?.Value}")];
         (game.Description, game.OwnDescription) = Description(
             "description", "founddescription", game.Description, game.OwnDescription, isOwnIfUnknown: game.DetailsSource is null);
         // Only Archieve writes this element, always with a hash. Without one somebody added it by hand.
@@ -93,14 +98,43 @@ public class GameNfo
         }
     }
 
+    // Archieve notes what it wrote, so that a change by hand shows. Without the note, a database that already read
+    // this file and knows another entry says so.
+    private void ApplyEntry(Game game, string? source, DateTime now)
+    {
+        var element = _document.Root!.Element("source")!;
+        var match = element.Attribute(MatchName)?.Value;
+        var state = match is "sure" or "unsure" or "manual" or "none" ? match : null;
+        var changed = element.Attribute(WrittenName)?.Value is { } written
+            ? written != (source ?? "")
+            : game.NfoVersion is not null && source != game.DetailsSource;
+        if (changed && (source is null || GameMatcher.IsSource(source)))
+        {
+            game.MatchState = source is null ? "none" : "manual";
+            game.ReloadRequested = true;
+            (game.MatchName, game.MatchAddress) = (null, GameMatcher.AddressOf(source));
+        }
+        else if (game.NfoVersion is null || source != game.DetailsSource)
+        {
+            game.MatchState = state;
+            game.MatchAddress = GameMatcher.AddressOf(source);
+        }
+        game.DetailsSource = source;
+        if (source is not null)
+            game.DetailsCheckedAt ??= now;
+    }
+
+    private string? FoundValue(string name) => _document.Root!.Element(name)?.Attribute(FoundName)?.Value;
+
     public byte[] With(Game game)
     {
         Set("id", game.Id.ToString());
         Set("title", game.Title);
         Set("edition", game.Edition);
-        Set("year", game.Year?.ToString(CultureInfo.InvariantCulture));
-        Set("genre", game.Genre);
-        Set("developer", game.Developer);
+        Set("year", game.Year?.ToString(CultureInfo.InvariantCulture))
+            .SetAttributeValue(FoundName, game.FoundYear?.ToString(CultureInfo.InvariantCulture));
+        Set("genre", game.Genre).SetAttributeValue(FoundName, game.FoundGenre is { } genre ? Clean(genre) : null);
+        Set("developer", game.Developer).SetAttributeValue(FoundName, game.FoundDeveloper is { } developer ? Clean(developer) : null);
         SetDescription("description", "founddescription", game.Description, game.OwnDescription);
         SetDescription("description_en", "founddescription_en", game.DescriptionEn, game.OwnDescriptionEn);
         // Also known while a source is missing, so that the written texts are not taken for old ones.
@@ -114,7 +148,14 @@ public class GameNfo
         Set(start, "windows", game.StartFileWindows);
         Set(start, "linux", game.StartFileLinux);
         Set(start, "mac", game.StartFileMac);
-        Set("source", game.DetailsSource);
+        var entry = Set("source", game.DetailsSource);
+        entry.SetAttributeValue(MatchName, game.MatchState);
+        entry.SetAttributeValue(WrittenName, game.DetailsSource ?? "");
+        if (game.WrittenPictures is { Count: > 0 } written)
+            Set("pictures", null).Add(written.Select(w => w.Split('|')).Where(w => w.Length == 3).Select(w =>
+                new XElement("file", new XAttribute("name", Clean(w[0])), new XAttribute("size", w[1]), new XAttribute(HashName, w[2]))));
+        else
+            _document.Root!.Element("pictures")?.Remove();
         Set("added", game.AddedAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
 
         using var content = new MemoryStream();

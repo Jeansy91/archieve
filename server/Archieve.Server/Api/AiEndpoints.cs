@@ -11,13 +11,10 @@ namespace Archieve.Server.Api;
 /// <param name="Written">Games with a written description.</param>
 /// <param name="Waiting">Games the writer still has to do.</param>
 /// <param name="PausedUntil">The writer goes on then by itself.</param>
-/// <param name="Unsure">Games with texts that the writer left alone, at most 200.</param>
+/// <param name="UnsureCount">Games the writer leaves alone because nobody knows for sure which game they are.</param>
 public record AiInfo(
     string? Provider, string Model, string? Address, bool HasKey, int Written, int Waiting, DateTimeOffset? PausedUntil,
-    string? Problem, List<UnsureGame> Unsure);
-
-/// <summary>A game whose found texts may be about another one.</summary>
-public record UnsureGame(Guid Id, string Title);
+    string? Problem, int UnsureCount);
 
 /// <param name="Provider">Null switches the writer off and deletes the key.</param>
 /// <param name="Key">Null keeps the stored one, as long as provider and address stay. Empty deletes it.</param>
@@ -31,7 +28,6 @@ public static class AiEndpoints
 {
     private const int MaxModel = 200;
     private const int MaxKey = 500;
-    private const int MaxUnsure = 200;
 
     public static void Map(RouteGroupBuilder api)
     {
@@ -56,10 +52,10 @@ public static class AiEndpoints
         return new AiInfo(
             config.Provider, config.Model, config.Address, config.Key is not null,
             await games.CountAsync(g => g.DescriptionBy != null),
-            await games.CountAsync(g => g.WritingRequested || g.DescriptionBy == null && g.WriterCheckedAt == null),
+            await games.CountAsync(g => g.MatchState != "unsure" && g.MatchState != "none"
+                && (g.WritingRequested || g.DescriptionBy == null && g.WriterCheckedAt == null)),
             schedule.PausedUntil, missing ?? schedule.Problem,
-            await games.Where(g => g.DescriptionBy == null && g.WriterCheckedAt != null && g.DescriptionSources != null)
-                .OrderBy(g => g.Title).Take(MaxUnsure).Select(g => new UnsureGame(g.Id, g.Title)).ToListAsync());
+            await games.CountAsync(g => g.MatchState == "unsure"));
     }
 
     private static async Task<IResult> Put(AiChange body, AiSettings settings, WriterSchedule schedule, ArchieveDb db)
@@ -147,8 +143,14 @@ public static class AiEndpoints
     {
         if (!writer.IsConfigured)
             return Problems.Conflict("Richte zuerst eine KI ein, die die Texte schreibt.");
-        return await fetcher.RequestWritingAsync(id)
-            ? Results.Accepted()
-            : Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
+        return await fetcher.RequestWritingAsync(id) switch
+        {
+            WritingRequest.Accepted => Results.Accepted(),
+            WritingRequest.NoEntry => Problems.Conflict(
+                "Zu diesem Spiel gibt es laut Zuordnung keinen Eintrag. Ordne zuerst einen zu."),
+            WritingRequest.NotMatched => Problems.Conflict(
+                "Das Spiel ist noch nicht zugeordnet, weil eine Webseite nicht antwortet. Versuche es später noch einmal."),
+            _ => Problems.NotFound("Dieses Spiel gibt es nicht mehr."),
+        };
     }
 }

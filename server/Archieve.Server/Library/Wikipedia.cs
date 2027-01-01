@@ -8,7 +8,10 @@ namespace Archieve.Server.Library;
 /// <summary>A game as Wikidata knows it.</summary>
 /// <param name="Names">Labels and other names, German and English.</param>
 /// <param name="Articles">The titles of the Wikipedia articles by language.</param>
-public record WikiGame(string Id, List<string> Names, List<int> Years, Dictionary<string, string> Articles);
+/// <param name="SteamIds">Its pages at Steam (P1733).</param>
+/// <param name="GogSlugs">Its pages at GOG (P2725), without "game/".</param>
+public record WikiGame(
+    string Id, List<string> Names, List<int> Years, Dictionary<string, string> Articles, List<long> SteamIds, List<string> GogSlugs);
 
 /// <summary>
 /// What Wikidata knows about a game, and its German and English Wikipedia articles. Only their introductions are
@@ -49,6 +52,20 @@ public partial class Wikipedia(HttpClient http)
         await SearchAsync($"{TitleMatch.SearchTerm(title)} haswbstatement:P31=Q7889", ct) is { Count: > 0 } ids
             ? await EntitiesAsync(ids, ct)
             : [];
+
+    /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
+    public async Task<WikiGame?> ByIdAsync(string id, CancellationToken ct) => (await EntitiesAsync([id], ct)).FirstOrDefault();
+
+    /// <returns>The entry of the article with this title, or null.</returns>
+    /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
+    public async Task<WikiGame?> BySitelinkAsync(string language, string title, CancellationToken ct)
+    {
+        var answer = await http.GetFromJsonAsync<EntityAnswer>(
+            $"https://www.wikidata.org/w/api.php?action=wbgetentities&props=info&sites={language}wiki"
+            + $"&titles={Uri.EscapeDataString(title)}&format=json", ct);
+        var id = answer?.Entities?.Keys.FirstOrDefault(k => k.StartsWith('Q'));
+        return id is null ? null : await ByIdAsync(id, ct);
+    }
 
     /// <exception cref="HttpRequestException">Wikipedia is unreachable or refuses the request.</exception>
     public async Task<List<SourceText>> ArticlesAsync(WikiGame game, CancellationToken ct)
@@ -139,7 +156,20 @@ public partial class Wikipedia(HttpClient http)
             .. entity.Labels?.Values.Select(l => l.Value) ?? [],
             .. entity.Aliases?.Values.SelectMany(a => a).Select(a => a.Value) ?? [],
         ];
-        return new WikiGame(id, names, ReleaseYears(entity), articles);
+        return new WikiGame(
+            id, names, ReleaseYears(entity), articles,
+            [.. Strings(entity, "P1733").Select(v => long.TryParse(v, out var app) ? app : 0).Where(app => app > 0)],
+            [.. Strings(entity, "P2725").Where(v => v.StartsWith("game/", StringComparison.Ordinal)).Select(v => v[5..])]);
+    }
+
+    private static IEnumerable<string> Strings(Entity entity, string property)
+    {
+        if (entity.Claims?.GetValueOrDefault(property) is not { ValueKind: JsonValueKind.Array } claims)
+            yield break;
+        foreach (var claim in claims.EnumerateArray())
+            if (claim.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var data)
+                && data.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String)
+                yield return value.GetString()!;
     }
 
     // P577 is the date of publication, one per platform and region.

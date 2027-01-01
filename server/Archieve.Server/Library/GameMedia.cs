@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Archieve.Server.Data;
 
 namespace Archieve.Server.Library;
@@ -18,7 +19,7 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
     public const string NfoName = "game.nfo";
     private const string Screenshots = "Screenshots";
     private const int MaxScreenshots = 12;
-    private const string FromFolder = "folder:";
+    public const string FromFolder = "folder:";
 
     private static readonly string[] PictureExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
@@ -27,6 +28,9 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
         IgnoreInaccessible = true,
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
+
+    public const string CoverKind = "cover";
+    public const string ScreenshotKind = "screenshots";
 
     // A scan, the background work and an admin may want to write the same file.
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -70,15 +74,135 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
         [.. files.Where(f => f.Length <= PictureStore.MaxBytes).OrderBy(f => f.Name, StringComparer.OrdinalIgnoreCase).Take(MaxScreenshots)];
 
     /// <summary>
-    /// Takes over what changed in the folder, then applies `change` and writes the result back.
-    /// The caller saves the database.
+    /// Every picture in the folder that Archieve shows, by kind: "cover" (also "folder"), "banner", "logo" and
+    /// "screenshots". With the name as the record of written pictures knows it.
+    /// </summary>
+    private List<(string Kind, string Name, FileInfo File)> PicturesOf(Game game)
+    {
+        var path = folder.PathOf(game.Folder);
+        var found = new List<(string, string, FileInfo)>();
+        try
+        {
+            if (new FileInfo(path) is { Exists: true } archive)
+            {
+                var files = Find(archive, Neighbours(archive.Directory!));
+                Add(CoverKind, files.Cover);
+                Add(PictureStore.Banner, files.Banner);
+                Add(PictureStore.Logo, files.Logo);
+                foreach (var shot in files.Screenshots)
+                    Add(ScreenshotKind, shot);
+            }
+            else
+            {
+                var root = new DirectoryInfo(path);
+                foreach (var file in root.EnumerateFiles("*", OwnFiles).Where(IsPicture))
+                    Add(NameOf(file).ToLowerInvariant() switch
+                    {
+                        "cover" or "folder" => CoverKind,
+                        "banner" => PictureStore.Banner,
+                        "logo" => PictureStore.Logo,
+                        _ => null,
+                    }, file);
+                foreach (var directory in root.EnumerateDirectories("*", OwnFiles)
+                    .Where(d => d.Name.Equals(Screenshots, StringComparison.OrdinalIgnoreCase)))
+                    foreach (var file in directory.EnumerateFiles("*", OwnFiles).Where(f => f.Name[0] != '.' && IsPicture(f)))
+                        Add(ScreenshotKind, file, $"{directory.Name}/{file.Name}");
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "The folder of {Game} cannot be read.", game.Title);
+        }
+        return found;
+
+        void Add(string? kind, FileInfo? file, string? name = null)
+        {
+            if (kind is not null && file is not null)
+                found.Add((kind, name ?? file.Name, file));
+        }
+    }
+
+    // Null: Archieve did not write it, as far as it knows. False: it did, but somebody changed the file since.
+    private static bool? IsUnchanged(Game game, string name, FileInfo file)
+    {
+        var records = game.WrittenPictures?.Select(w => w.Split('|')).Where(w => w.Length == 3 && w[0] == name).ToList();
+        if (records is not { Count: > 0 })
+            return null;
+        try
+        {
+            return records.Any(r => r[1] == $"{file.Length}" && r[2] == HashOf(File.ReadAllBytes(file.FullName)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static string HashOf(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content))[..12];
+
+    /// <summary>How many pictures of which nobody knows whether the user put them there.</summary>
+    public int UnknownPictures(Game game) => PicturesOf(game).Count(p => IsUnchanged(game, p.Name, p.File) is null);
+
+    /// <summary>
+    /// From now on the pictures of unknown origin that are there count as written by Archieve, because an admin said
+    /// that they may be replaced. What comes or changes later is the user's.
+    /// </summary>
+    public void AdoptPictures(Game game)
+    {
+        foreach (var (_, name, file) in PicturesOf(game).Where(p => IsUnchanged(game, p.Name, p.File) is null))
+        {
+            try
+            {
+                var content = File.ReadAllBytes(file.FullName);
+                game.WrittenPictures = [.. game.WrittenPictures ?? [], $"{name}|{content.Length}|{HashOf(content)}"];
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "{File} cannot be read.", file.FullName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether a picture of this kind from a new entry may take the place of what is there: only if Archieve wrote
+    /// all of it and nobody changed it since.
+    /// </summary>
+    public bool MayReplace(Game game, string kind) =>
+        PicturesOf(game).Where(p => p.Kind == kind).All(p => IsUnchanged(game, p.Name, p.File) == true);
+
+    /// <summary>
+    /// Deletes pictures of a kind, or all, that Archieve wrote and nobody changed. Everything else stays.
+    /// </summary>
+    public void RemovePictures(Game game, string? kind)
+    {
+        foreach (var (_, name, file) in PicturesOf(game).Where(p => kind is null || p.Kind == kind))
+        {
+            if (IsUnchanged(game, name, file) != true)
+                continue;
+            try
+            {
+                file.Delete();
+                game.WrittenPictures = game.WrittenPictures?.Where(w => !w.StartsWith(name + "|", StringComparison.Ordinal)).ToList();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "{File} could not be removed.", file.FullName);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes over what changed in the folder, then applies `change`, writes the result back and saves. All of that
+    /// happens to the game as it is now: whoever waited here must not write back what it had loaded before. So
+    /// changes belong into `change`, others are lost.
     /// </summary>
     /// <returns>False if the folder cannot be written. Everything else has happened anyway.</returns>
-    public async Task<bool> UpdateAsync(Game game, Func<Task>? change = null, CancellationToken ct = default)
+    public async Task<bool> UpdateAsync(ArchieveDb db, Game game, Func<Task>? change = null, CancellationToken ct = default)
     {
         await _lock.WaitAsync(ct);
         try
         {
+            await db.Entry(game).ReloadAsync(ct);
             MediaFiles? files = null;
             try
             {
@@ -91,7 +215,9 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
             }
             if (change is not null)
                 await change();
-            return files is not null && await WriteAsync(game, files);
+            var written = files is not null && await WriteAsync(game, files);
+            await db.SaveChangesAsync(ct);
+            return written;
         }
         finally
         {
@@ -222,7 +348,16 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
             // The folder of the game itself is never created: it may just be gone for the moment.
             if (Directory.Exists(root) && Path.GetDirectoryName(target) is { } parent && parent != root)
                 Directory.CreateDirectory(parent);
-            await ReplaceAsync(target, content, overwrite: false);
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy);
+            copy.Position = 0;
+            await ReplaceAsync(target, copy, overwrite: false);
+            var relative = Path.GetRelativePath(root, target).Replace('\\', '/');
+            game.WrittenPictures =
+            [
+                .. (game.WrittenPictures ?? []).Where(w => !w.StartsWith(relative + "|", StringComparison.Ordinal)),
+                $"{relative}|{copy.Length}|{HashOf(copy.ToArray())}",
+            ];
             return new FileInfo(target);
         }
     }

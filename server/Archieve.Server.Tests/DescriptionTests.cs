@@ -32,7 +32,7 @@ public class DescriptionTests
             "Puzzles with portals.", "<p>You are in a lab and look for the exit.</p><p>Join our Discord.</p>"),
         ["shared.akamai.steamstatic.com/0.jpg"] = "bild",
 
-        ["catalog.gog.com/v1/catalog"] = """{"products":[{"id":"9","title":"Portal"}]}""",
+        ["catalog.gog.com/v1/catalog"] = """{"products":[{"id":"9","title":"Portal","slug":"portal"}]}""",
         ["api.gog.com/products/9?locale=de-DE"] = """{"title":"Portal","slug":"portal","description":{"lead":"Kurz","full":"<p>Der Text von GOG.</p>"}}""",
         ["api.gog.com/products/9?locale=en-US"] = """{"title":"Portal","slug":"portal","description":{"lead":"Short","full":"<p>The text of GOG.</p>"}}""",
 
@@ -295,7 +295,7 @@ public class DescriptionTests
         // Banner and logo are still looked for, but no texts.
         await Fetcher(second).FetchNextAsync(Ct);
         Assert.False(await Fetcher(second).WriteNextAsync(Ct));
-        Assert.DoesNotContain(silent.Log, r => r.Address.Host.Contains("wiki") || r.Address.AbsolutePath.Contains("appdetails"));
+        Assert.DoesNotContain(silent.Log, r => r.Address.Host.Contains("wiki") || r.Address.Query.Contains("l=english"));
         Assert.Empty(unused.Calls);
 
         await EditAsync(admin2, id, null, "en");
@@ -390,7 +390,7 @@ public class DescriptionTests
         Assert.Empty(writer.Calls);
 
         web.Failures.Clear();
-        server.Clock.Advance(DetailsFetcher.Pause);
+        server.Clock.Advance(SourcePauses.Length);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
         Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         Assert.Contains("gog:9 wikipedia:de:", (await PageAsync(admin, id)).DescriptionSources);

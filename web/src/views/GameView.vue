@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
 import FoldedText from "../FoldedText.vue";
 import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
+import MediaIcon from "../MediaIcon.vue";
 import MediaViewer from "../MediaViewer.vue";
 import PictureStrip from "../PictureStrip.vue";
 import RemoteInstall from "../RemoteInstall.vue";
@@ -14,7 +16,7 @@ import { inClient } from "../lib/client";
 import { originOf } from "../lib/description";
 import { formatSize } from "../lib/games";
 import { shopName } from "../lib/matching";
-import { manages } from "../lib/session";
+import { manages, session } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
 
@@ -70,6 +72,9 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
 
 const origin = computed(() => originOf(game.value));
 
+const router = useRouter();
+const webEdit = computed(() => session.server + router.resolve({ name: "admin-game", params: { id: props.id } }).href);
+
 onMounted(() =>
   run(async () => {
     game.value = await api.game(props.id);
@@ -95,6 +100,7 @@ onMounted(() =>
         <GamePicture v-else :game="game" wide />
         <img v-if="game.logo" class="logo" :src="game.logo" alt="" />
         <RouterLink to="/">Alle Spiele</RouterLink>
+        <a v-if="inClient && session.user?.isAdmin && session.server" class="edit" :href="webEdit" target="_blank" rel="noopener noreferrer"><MediaIcon name="edit" />Im Web bearbeiten</a>
         <div class="planes">
           <div>
             <div>

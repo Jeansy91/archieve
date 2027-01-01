@@ -5,6 +5,7 @@ defineProps<{ name: keyof typeof paths }>();
 <script lang="ts">
 const paths = {
   play: "M7 4v16l13-8z",
+  edit: "M16 3l5 5L9 20l-6 1 1-6z",
   pause: "M6 4h4v16H6zM14 4h4v16h-4z",
   next: "M5 4v16l10-8zM16 4h3v16h-3z",
   previous: "M19 4v16L9 12zM5 4h3v16H5z",

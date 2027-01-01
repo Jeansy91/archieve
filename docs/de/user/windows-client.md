@@ -25,6 +25,8 @@ Spiele werden nacheinander installiert.
 
 Du kannst das auch [im Browser oder am Handy](install-from-web.md) starten.
 
+Admins sehen auf der Seite eines Spiels oben rechts außerdem **Im Web bearbeiten**. Das öffnet das Spiel in der **Verwaltung** im Browser. Beim ersten Mal meldest du dich dort an, danach kommst du direkt zum Spiel.
+
 **Platz:** 7z- und ZIP-Archive werden schon beim Laden entpackt, du brauchst also nur den Platz für das fertige Spiel. Der Client prüft vorher, ob er da ist.
 
 **Arbeitsspeicher:** Große 7z-Archive können zum Entpacken bis zu 4 GB freien Arbeitsspeicher brauchen.

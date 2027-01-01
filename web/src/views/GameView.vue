@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import GamePicture from "../GamePicture.vue";
+import SystemIcon from "../SystemIcon.vue";
+import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, type GamePage } from "../lib/api";
+import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
 import { formatSize } from "../lib/games";
 import { session } from "../lib/session";
 
@@ -11,18 +13,34 @@ const props = defineProps<{ id: string }>();
 const { busy, error, run } = useAction();
 const game = ref<GamePage | null>(null);
 const searching = ref(false);
+const content = ref<GameVersions | null>(null);
+const versions = computed(() => content.value?.versions);
+// Systems share the names, so each one is sorted once.
+const versionNames = computed(() => [...new Set(versions.value?.flatMap((v) => v.version ?? []))]);
+const sorting = ref(false);
 
-const facts = computed(() => {
+const listOf = (isNewest: boolean) => {
+  // A game without a version for Windows only has nothing to tell.
+  const shown = versions.value?.filter((v) => v.version || v.system !== "windows" || versions.value!.length > 1);
+  const list = shown?.filter((v) => v.isNewest === isNewest);
+  return list?.length ? list : null;
+};
+
+const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
   const { edition, genre, year, developer, addedAt, size } = game.value;
-  return [
+  const all: [string, string | number | GameVersion[] | null][] = [
     ["Edition", edition],
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
+    ["Version", listOf(true)],
+    ["Ältere Versionen", listOf(false)],
+    ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
-  ].filter(([, value]) => value);
+  ];
+  return all.filter((fact): fact is [string, string | number | GameVersion[]] => !!fact[1]);
 });
 
 const editing = ref(false);
@@ -40,6 +58,8 @@ const save = () =>
 onMounted(() =>
   run(async () => {
     game.value = await api.game(props.id);
+    // The page is complete without them, for example while the drive is not connected.
+    api.versions(props.id).then((found) => (content.value = found), () => {});
     if (!game.value.detailsPending) return;
     // What is known already shows at once, the rest follows.
     searching.value = true;
@@ -84,9 +104,14 @@ onMounted(() =>
         <aside>
           <img v-if="game.cover" :src="game.cover" alt="" />
           <dl class="facts">
-            <div v-for="[name, value] in facts" :key="name!">
+            <div v-for="[name, value] in facts" :key="name">
               <dt>{{ name }}</dt>
-              <dd>{{ value }}</dd>
+              <dd v-if="Array.isArray(value)">
+                <ul>
+                  <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
+                </ul>
+              </dd>
+              <dd v-else>{{ value }}</dd>
             </div>
           </dl>
           <form v-if="editing" @submit.prevent="save">
@@ -101,9 +126,20 @@ onMounted(() =>
               <button type="button" class="quiet" @click="editing = false">Abbrechen</button>
             </div>
           </form>
-          <button v-else-if="session.user?.isAdmin" class="quiet" @click="edit">
-            {{ game.edition ? "Edition ändern" : "Edition angeben" }}
-          </button>
+          <VersionOrder
+            v-else-if="sorting"
+            :id="id"
+            :versions="versionNames"
+            :sorted-by-hand="content!.isSortedByHand"
+            @saved="(saved) => ((content = saved), (sorting = false))"
+            @cancel="sorting = false"
+          />
+          <div v-else-if="session.user?.isAdmin" class="actions">
+            <button class="quiet" @click="edit">
+              {{ game.edition ? "Edition ändern" : "Edition angeben" }}
+            </button>
+            <button v-if="versionNames.length > 1" class="quiet" @click="sorting = true">Versionen sortieren</button>
+          </div>
         </aside>
       </div>
     </template>

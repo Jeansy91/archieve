@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Archieve.Server.Api;
+using Archieve.Server.Library;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -27,7 +28,8 @@ public class DownloadTests
         return (member, $"/api/games/{game.Id}");
     }
 
-    private static string FileUrl(string game, string path) => $"{game}/file?path={Uri.EscapeDataString(path)}";
+    private static string FileUrl(string game, string path, string package = "") =>
+        $"{game}/file?package={Uri.EscapeDataString(package)}&path={Uri.EscapeDataString(path)}";
 
     [Fact]
     public async Task Every_listed_file_can_be_downloaded()
@@ -39,7 +41,6 @@ public class DownloadTests
         var (member, game) = await ScanAsync(server);
 
         var list = (await member.GetFromJsonAsync<GameFileList>($"{game}/files", Ct))!;
-        Assert.False(list.IsArchive);
         Assert.Equal(14, list.Size);
         Assert.Equal(
             [("daten/Größe #1 100%.pak", 6L), ("leer.txt", 0L), ("portal.exe", 8L)], list.Files.Select(f => (f.Path, f.Size)));
@@ -82,11 +83,12 @@ public class DownloadTests
         Write(server, "Portal.txt", "gehört nicht dazu");
         var (member, game) = await ScanAsync(server);
 
-        var list = (await member.GetFromJsonAsync<GameFileList>($"{game}/files", Ct))!;
-        Assert.True(list.IsArchive);
+        var package = Assert.Single((await member.GetFromJsonAsync<GameContent>($"{game}/versions", Ct))!.Packages);
+        Assert.Equal(("Portal.7z", true), (package.Name, package.IsArchive));
+        var list = (await member.GetFromJsonAsync<GameFileList>($"{game}/files?package=Portal.7z", Ct))!;
         Assert.Equal("Portal.7z", Assert.Single(list.Files).Path);
-        Assert.Equal("gepackt", await member.GetStringAsync(FileUrl(game, "Portal.7z"), Ct));
-        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(FileUrl(game, "Portal.txt"), Ct)).StatusCode);
+        Assert.Equal("gepackt", await member.GetStringAsync(FileUrl(game, "Portal.7z", "Portal.7z"), Ct));
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(FileUrl(game, "Portal.txt", "Portal.7z"), Ct)).StatusCode);
     }
 
     [Fact]
@@ -108,6 +110,13 @@ public class DownloadTests
         foreach (var path in paths)
             Assert.True((await member.GetAsync(FileUrl(game, path), Ct)).StatusCode == HttpStatusCode.NotFound, path);
         Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync($"{game}/file", Ct)).StatusCode);
+
+        foreach (var package in new[] { "..", "hoch", "daten/..", "/etc", "fehlt", "." })
+        {
+            Assert.True((await member.GetAsync(FileUrl(game, "geheim.txt", package), Ct)).StatusCode == HttpStatusCode.NotFound, package);
+            var list = await member.GetAsync($"{game}/files?package={Uri.EscapeDataString(package)}", Ct);
+            Assert.True(list.StatusCode == HttpStatusCode.NotFound, package);
+        }
     }
 
     [Fact]

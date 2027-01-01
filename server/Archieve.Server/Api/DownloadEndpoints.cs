@@ -1,3 +1,4 @@
+using Archieve.Server.Auth;
 using Archieve.Server.Data;
 using Archieve.Server.Library;
 using Microsoft.EntityFrameworkCore;
@@ -5,27 +6,58 @@ using Microsoft.Net.Http.Headers;
 
 namespace Archieve.Server.Api;
 
-/// <param name="IsArchive">The only file is a ZIP or 7z that the client has to unpack.</param>
-public record GameFileList(bool IsArchive, long Size, List<GameFile> Files);
+/// <param name="Versions">All versions, newest first. Null lets Archieve sort again.</param>
+public record VersionOrderChange(List<string>? Versions);
+
+public record GameFileList(long Size, List<GameFile> Files);
 
 /// <summary>What the desktop client needs to install a game. Everyone signed in may download.</summary>
 public static class DownloadEndpoints
 {
     public static void Map(RouteGroupBuilder api)
     {
+        api.MapGet("/games/{id:guid}/versions", GetVersions).RequireAuthorization();
         api.MapGet("/games/{id:guid}/files", GetFiles).RequireAuthorization();
-        // The path is a parameter, because "#", "%" and ".." do not survive in an address unharmed.
+        api.MapPut("/games/{id:guid}/versions/order", ChangeOrder).RequireAuthorization(SessionAuth.AdminPolicy);
+        // Package and path are parameters, because "#", "%" and ".." do not survive in an address unharmed.
         api.MapGet("/games/{id:guid}/file", GetFile).RequireAuthorization();
     }
 
-    private static async Task<IResult> GetFiles(Guid id, ArchieveDb db, GameFiles files)
+    private static async Task<IResult> GetVersions(Guid id, ArchieveDb db, GamePackages packages)
+    {
+        if (await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return UnknownGame();
+        try
+        {
+            return Results.Ok(packages.Read(game.Folder, game.VersionOrder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Unreadable();
+        }
+    }
+
+    private static async Task<IResult> ChangeOrder(Guid id, VersionOrderChange body, ArchieveDb db, GamePackages packages)
+    {
+        if (body.Versions is { } order && (order.Count is 0 or > 1000 || order.Any(v => string.IsNullOrEmpty(v) || v.Length > 255)))
+            return Problems.Invalid("Diese Reihenfolge ist ungültig.");
+        if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return UnknownGame();
+        game.VersionOrder = body.Versions;
+        await db.SaveChangesAsync();
+        return await GetVersions(id, db, packages);
+    }
+
+    /// <param name="package">See <see cref="GamePackage.Name"/>.</param>
+    private static async Task<IResult> GetFiles(Guid id, ArchieveDb db, GameFiles files, string package = "")
     {
         if (await FolderOfAsync(db, id) is not { } folder)
             return UnknownGame();
         try
         {
-            var list = files.List(folder);
-            return Results.Ok(new GameFileList(files.IsArchive(folder), list.Sum(f => f.Size), list));
+            return files.List(folder, package) is { } list
+                ? Results.Ok(new GameFileList(list.Sum(f => f.Size), list))
+                : Problems.NotFound("Diese Version gibt es nicht.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -34,13 +66,13 @@ public static class DownloadEndpoints
     }
 
     /// <summary>Answers range requests, so an interrupted download can go on where it stopped.</summary>
-    private static async Task<IResult> GetFile(Guid id, ArchieveDb db, GameFiles files, string path = "")
+    private static async Task<IResult> GetFile(Guid id, ArchieveDb db, GameFiles files, string package = "", string path = "")
     {
         if (await FolderOfAsync(db, id) is not { } folder)
             return UnknownGame();
         try
         {
-            if (files.Find(folder, path) is not { } file)
+            if (files.Find(folder, package, path) is not { } file)
                 return Problems.NotFound("Diese Datei gibt es nicht.");
             // With "If-Range" a file that has changed in the meantime is sent from the start.
             return Results.File(

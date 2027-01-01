@@ -7,6 +7,14 @@ fn main() {
         "request",
         "part",
         "download",
+        "games",
+        "choose_games_folder",
+        "install",
+        "cancel_install",
+        "uninstall",
+        "programs_of",
+        "choose_program",
+        "start",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the build of Tauri failed");

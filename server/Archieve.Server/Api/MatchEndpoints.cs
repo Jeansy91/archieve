@@ -11,13 +11,15 @@ namespace Archieve.Server.Api;
 public record MatchList(List<MatchItem> Open, int Pending, string? Problem);
 
 /// <param name="Suggestion">Name of the guessed entry, null if nothing was found.</param>
-public record MatchItem(Guid Id, string Title, string? Edition, int? Year, string? Cover, string? Source, string? Suggestion);
+/// <param name="Folder">See <see cref="Game.Folder"/>: with the name of the games folder in front, unless it is the main one.</param>
+public record MatchItem(
+    Guid Id, string Title, string Folder, string? Edition, int? Year, string? Cover, string? Source, string? Suggestion);
 
 /// <param name="UnknownPictures">Pictures in the folder of which nobody knows whether the user put them there.</param>
 /// <param name="Texts">All entries of the texts, the leading one first.</param>
 /// <param name="Pictures">The entries chosen for the pictures, empty if they follow the texts.</param>
 public record MatchDetails(
-    string? Source, string? State, CandidateInfo? Current, List<CandidateInfo> Candidates, string SearchTerm,
+    string Folder, string? Source, string? State, CandidateInfo? Current, List<CandidateInfo> Candidates, string SearchTerm,
     int UnknownPictures, string? Problem, List<CandidateInfo> Texts, List<CandidateInfo> Pictures);
 
 public record CandidateSearch(List<CandidateInfo> Candidates, string? Problem);
@@ -55,7 +57,7 @@ public static class MatchEndpoints
         var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
         return new MatchList(
             [.. games.Where(g => g.MatchState == "unsure").OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(g => new MatchItem(g.Id, g.Title, g.Edition, g.Year, LibraryEndpoints.CoverAddress(g), g.DetailsSource,
+                .Select(g => new MatchItem(g.Id, g.Title, g.Folder, g.Edition, g.Year, LibraryEndpoints.CoverAddress(g), g.DetailsSource,
                     g.DetailsSource is null ? null : g.MatchName ?? g.DetailsSource))],
             games.Count(g => g.MatchState is null),
             matcher.Problem);
@@ -93,7 +95,7 @@ public static class MatchEndpoints
             candidates.Insert(0, best);
         var infos = GameMatcher.WithWikipedia(game, candidates).Select(c => Info(c, matcher)).ToList();
         return Results.Ok(new MatchDetails(
-            game.DetailsSource, game.MatchState, infos.Find(c => c.Source == game.DetailsSource), infos,
+            game.Folder, game.DetailsSource, game.MatchState, infos.Find(c => c.Source == game.DetailsSource), infos,
             TitleMatch.SearchTerm(game.Title), media.UnknownPictures(game), ProblemOf(failed),
             [.. game.TextLinks().Select(l => assigned[l.Source])], [.. game.PictureEntries.Select(l => assigned[l.Source])]));
     }

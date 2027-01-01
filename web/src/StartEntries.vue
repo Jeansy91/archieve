@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, reactive, ref, useId, useTemplateRef, watch } from "vue";
+import SelectBox from "./SelectBox.vue";
 import SystemIcon, { systemNames } from "./SystemIcon.vue";
 import { useAction } from "./lib/action";
 import { api, type GamePage, type GameVersion, type StartCandidates, type System } from "./lib/api";
@@ -14,12 +15,9 @@ interface Draft {
   name: string;
   path: string;
   arguments: string;
-  /** The path is typed, not picked. */
-  typed: boolean;
 }
 
-/** The option that swaps to typing. No relative path looks like this. */
-const typeIt = "//";
+const uid = useId();
 
 const systems = computed(() => {
   const used = [...props.versions, ...props.game.startEntries].map((x) => x.system);
@@ -42,7 +40,10 @@ const found = computed(() => candidates[system.value]);
 const files = computed(() => found.value?.files ?? []);
 const programs = computed(() => files.value.filter((f) => !f.isHelper));
 const helpers = computed(() => files.value.filter((f) => f.isHelper));
-const known = (path: string) => files.value.some((f) => f.path === path);
+const options = computed(() => [
+  ...programs.value.map((f) => ({ value: f.path, label: f.path })),
+  ...helpers.value.map((f) => ({ value: f.path, label: f.path, hint: "Installer oder Helfer" })),
+]);
 
 watch(
   system,
@@ -52,7 +53,6 @@ watch(
       name: e.name ?? "",
       path: e.path,
       arguments: e.arguments ?? "",
-      typed: false,
     }));
     if (candidates[now]) return;
     const search = useAction();
@@ -73,14 +73,14 @@ const root = useTemplateRef("root");
 const heading = useTemplateRef("heading");
 onMounted(() => heading.value?.focus());
 
-const row = (i: number) => root.value?.querySelectorAll("li")[i];
+const row = (i: number) => root.value?.querySelectorAll("ol > li")[i];
 const labelOf = (entry: Draft, i: number) =>
   entry.name.trim() || (entry.path.trim() ? startLabel({ name: null, path: entry.path.trim() }) : `Eintrag ${i + 1}`);
 
 async function add() {
   const list = drafts[system.value]!;
   const unused = programs.value.find((f) => !list.some((e) => e.path === f.path));
-  list.push({ key: ++keys, name: "", path: unused?.path ?? "", arguments: "", typed: false });
+  list.push({ key: ++keys, name: "", path: unused?.path ?? "", arguments: "" });
   await nextTick();
   row(list.length - 1)?.querySelector("input")?.focus();
 }
@@ -102,15 +102,6 @@ async function remove(i: number) {
   await nextTick();
   const next = row(Math.min(i, list.length - 1))?.querySelector<HTMLElement>("[data-remove]");
   (next ?? root.value?.querySelector<HTMLElement>("[data-add]"))?.focus();
-}
-
-async function pick(entry: Draft, event: Event) {
-  const select = event.target as HTMLSelectElement;
-  if (select.value !== typeIt) return void (entry.path = select.value);
-  entry.typed = true;
-  const item = select.closest("li");
-  await nextTick();
-  item?.querySelector<HTMLInputElement>("[data-path]")?.focus();
 }
 
 const valuesOf = (list: { name: string | null; path: string; arguments: string | null }[]) =>
@@ -142,7 +133,7 @@ async function save() {
 </script>
 
 <template>
-  <form ref="root" class="starts" :aria-label="`Startdateien von ${game.title}`" @submit.prevent="save" @keydown.esc="busy || emit('close')">
+  <form ref="root" class="starts" :aria-label="`Startdateien von ${game.title}`" @submit.prevent="save" @keydown.esc="$event.defaultPrevented || busy || emit('close')">
     <h2 ref="heading" tabindex="-1">Startdateien</h2>
 
     <div v-if="systems.length > 1" class="actions choice" role="group" aria-label="System">
@@ -157,6 +148,9 @@ async function save() {
     <p v-if="found && !found.isComplete" class="problem">
       Archieve kann in ein Archiv dieses Spiels nicht hineinsehen. Gib den Pfad selbst ein.
     </p>
+    <p v-if="found?.isComplete && !files.length && !problems[system]" class="problem">
+      Archieve findet in den Dateien dieses Spiels nichts zum Starten, zum Beispiel weil es erst installiert werden muss. Gib den Pfad selbst ein.
+    </p>
 
     <template v-if="entries.length">
       <small>Der oberste Eintrag ist der Standard: Ihn startet „Spielen“. Die anderen stehen im Menü daneben.</small>
@@ -166,27 +160,10 @@ async function save() {
             Name
             <input v-model="entry.name" maxlength="60" placeholder="z. B. Karteneditor" />
           </label>
-          <label>
-            Datei
-            <input
-              v-if="entry.typed || (found && !files.length)"
-              v-model="entry.path"
-              data-path
-              placeholder="Bin/Game.exe"
-              autocapitalize="off"
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <select v-else :value="entry.path" @change="pick(entry, $event)">
-              <option v-if="!entry.path" value="" disabled>Bitte wählen</option>
-              <option v-for="f in programs" :key="f.path" :value="f.path">{{ f.path }}</option>
-              <optgroup v-if="helpers.length" label="Installer und Helfer">
-                <option v-for="f in helpers" :key="f.path" :value="f.path">{{ f.path }}</option>
-              </optgroup>
-              <option v-if="entry.path && !known(entry.path)" :value="entry.path">{{ entry.path }}</option>
-              <option :value="typeIt">Pfad selbst eingeben …</option>
-            </select>
-          </label>
+          <div class="field">
+            <label :for="`${uid}-${entry.key}`">Datei</label>
+            <SelectBox :id="`${uid}-${entry.key}`" v-model="entry.path" :options="options" editable placeholder="Bin/Game.exe" />
+          </div>
           <label class="wide">
             Startparameter
             <input v-model="entry.arguments" maxlength="1000" placeholder="Optional" autocapitalize="off" autocomplete="off" spellcheck="false" />

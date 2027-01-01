@@ -127,6 +127,8 @@ export type MatchState = "sure" | "unsure" | "manual" | "none" | null;
 export interface MatchItem {
   id: string;
   title: string;
+  /** With the name of the games folder in front, unless it is the main one. */
+  folder: string;
   edition: string | null;
   year: number | null;
   cover: string | null;
@@ -160,6 +162,8 @@ export interface Candidates {
 }
 
 export interface GameMatch extends Candidates {
+  /** See MatchItem. */
+  folder: string;
   source: string | null;
   state: MatchState;
   current: Candidate | null;
@@ -179,6 +183,14 @@ export type MatchChange = { replacePictures: boolean } & (
 );
 
 export type AiProvider = "claude" | "openai" | "gemini" | "other";
+
+/** How far a requested new text is. */
+export interface WritingStatus {
+  state: "idle" | "writing" | "paused" | "failed";
+  /** German, shown as it is. */
+  problem: string | null;
+  pausedUntil: string | null;
+}
 
 export interface AiSettings {
   /** Null if no AI writes. */
@@ -472,6 +484,7 @@ export const api = {
     page("PUT", `/games/${id}/description`, { description, language }),
   /** The new text is written in the background. */
   rewriteDescription: (id: string) => request<void>("POST", `/games/${id}/description/rewrite`),
+  rewriteStatus: (id: string) => request<WritingStatus>("GET", `/games/${id}/description/rewrite`),
   setDescriptionLanguage: (language: Language) =>
     request<void>("PUT", "/account/description-language", { language }),
   ai: () => request<AiSettings>("GET", "/ai"),

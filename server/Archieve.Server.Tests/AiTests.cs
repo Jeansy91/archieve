@@ -396,9 +396,83 @@ public class AiTests
             Assert.Equal(status, (await PutAsync(client, "claude")).StatusCode);
             Assert.Equal(status, (await client.PostAsJsonAsync("/api/ai/models", new AiChange("claude", null, null, Key), Ct)).StatusCode);
             Assert.Equal(status, (await client.PostAsync($"/api/games/{Guid.NewGuid()}/description/rewrite", null, Ct)).StatusCode);
+            Assert.Equal(status, (await client.GetAsync($"/api/games/{Guid.NewGuid()}/description/rewrite", Ct)).StatusCode);
         }
+        var unknown = await admin.GetAsync($"/api/games/{Guid.NewGuid()}/description/rewrite", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         var nothing = await admin.PostAsync($"/api/games/{Guid.NewGuid()}/description/rewrite", null, Ct);
         Assert.Equal(HttpStatusCode.Conflict, nothing.StatusCode);
+    }
+
+    private static async Task<WritingStatus> StatusAsync(HttpClient admin, Guid id) =>
+        (await admin.GetFromJsonAsync<WritingStatus>($"/api/games/{id}/description/rewrite", Ct))!;
+
+    private static async Task RewriteAsync(HttpClient admin, Guid id) =>
+        (await admin.PostAsync($"/api/games/{id}/description/rewrite", null, Ct)).EnsureSuccessStatusCode();
+
+    [Fact]
+    public async Task A_requested_text_is_followed_until_it_is_there()
+    {
+        var web = Web();
+        new Provider(web, OpenAiHost);
+        var (server, admin, id) = await StartAsync(web);
+        await using var _ = server;
+        await UseAsync(admin, "openai", model: "first");
+        Assert.Equal(new WritingStatus("idle"), await StatusAsync(admin, id));
+        Assert.True(await WriteAsync(server));
+
+        await UseAsync(admin, "openai", model: "second", key: null);
+        await RewriteAsync(admin, id);
+        Assert.Equal(new WritingStatus("writing"), await StatusAsync(admin, id));
+        Assert.True(await WriteAsync(server));
+        Assert.Equal(new WritingStatus("idle"), await StatusAsync(admin, id));
+        Assert.Equal("second", (await PageAsync(admin, id)).DescriptionBy);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, 1)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, 10)]
+    public async Task A_requested_text_waits_through_a_pause(HttpStatusCode status, int minutes)
+    {
+        var web = Web();
+        var openAi = new Provider(web, OpenAiHost, _ => Json("{}", status));
+        var (server, admin, id) = await StartAsync(web);
+        await using var _ = server;
+        await UseAsync(admin, "openai", model: "m");
+        await RewriteAsync(admin, id);
+        Assert.True(await WriteAsync(server));
+
+        var paused = await StatusAsync(admin, id);
+        Assert.Equal(("paused", server.Clock.GetUtcNow() + TimeSpan.FromMinutes(minutes)), (paused.State, paused.PausedUntil));
+        Assert.Equal((await InfoAsync(admin)).Problem, paused.Problem);
+        Assert.NotNull(paused.Problem);
+
+        openAi.Respond = openAi.Good;
+        server.Clock.Advance(TimeSpan.FromMinutes(minutes));
+        Assert.Equal(new WritingStatus("writing"), await StatusAsync(admin, id));
+        Assert.True(await WriteAsync(server));
+        Assert.Equal(new WritingStatus("idle"), await StatusAsync(admin, id));
+    }
+
+    [Fact]
+    public async Task A_requested_text_fails_after_three_unusable_answers()
+    {
+        var web = Web();
+        var openAi = new Provider(web, OpenAiHost);
+        openAi.Respond = _ => openAi.Reply("kein JSON");
+        var (server, admin, id) = await StartAsync(web);
+        await using var _ = server;
+        await UseAsync(admin, "openai", model: "m");
+        await RewriteAsync(admin, id);
+
+        Assert.True(await WriteAsync(server));
+        Assert.Equal(new WritingStatus("writing"), await StatusAsync(admin, id));
+        for (var i = 0; i < 5; i++)
+            await Fetcher(server).WriteNextAsync(Ct);
+        Assert.Equal(new WritingStatus("failed", "Die KI hat keinen brauchbaren Text geliefert."), await StatusAsync(admin, id));
+
+        await RewriteAsync(admin, id);
+        Assert.Equal(new WritingStatus("writing"), await StatusAsync(admin, id));
     }
 
     [Fact]

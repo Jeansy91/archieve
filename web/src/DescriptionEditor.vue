@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
 import MarkdownText from "./MarkdownText.vue";
 import { useAction } from "./lib/action";
 import { api, languageNames, type GamePage, type Language } from "./lib/api";
@@ -15,6 +15,13 @@ const language = ref<Language>(props.game.descriptionLanguage ?? session.user!.d
 // Both keep what was typed while the other one is shown.
 const drafts = reactive({ de: props.game.descriptions.de.text ?? "", en: props.game.descriptions.en.text ?? "" });
 const isChanged = (l: Language) => drafts[l].trim() !== (props.game.descriptions[l].text ?? "").trim();
+// A new text may arrive while the form is open. Drafts nobody typed in follow it.
+watch(
+  () => props.game.descriptions,
+  (now, before) => {
+    for (const l of languages) if (drafts[l].trim() === (before[l].text ?? "").trim()) drafts[l] = now[l].text ?? "";
+  },
+);
 const field = ref<HTMLTextAreaElement | null>(null);
 onMounted(() => field.value?.focus());
 

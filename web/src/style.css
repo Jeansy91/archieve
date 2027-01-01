@@ -778,8 +778,14 @@ form.toolbar {
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
-.install label {
+.install .field {
   max-width: 20rem;
+}
+/* Paths can be long. */
+.install .field.program {
+  width: fit-content;
+  min-width: min(20rem, 100%);
+  max-width: 100%;
 }
 .install .actions {
   align-items: center;
@@ -829,8 +835,8 @@ form.toolbar {
 .install .row .split .more > button.symbol {
   width: clamp(1.6rem, 7cqi, 2.5rem);
 }
-/* The menu lies over whatever follows. */
-.install:has(.menu) {
+/* The menu and the lists lie over whatever follows. */
+.install:has(.menu, [role="listbox"]) {
   position: relative;
   z-index: 2;
 }
@@ -959,6 +965,38 @@ form.toolbar {
   display: grid;
   gap: 0.75rem;
 }
+.folded-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  scroll-margin-top: 2rem;
+}
+.folded-text > div:empty {
+  display: none;
+}
+.fold-toggle {
+  display: none;
+  justify-self: start;
+}
+/* Long texts are folded on narrow pages only. */
+@media (max-width: 48rem) {
+  .fold-toggle {
+    display: block;
+  }
+  /* Line clamping cannot count through a grid, so margins stand in for the gap. */
+  .folded .markdown {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 8;
+    overflow: hidden;
+  }
+  .folded .markdown > * + * {
+    margin-top: 1rem;
+  }
+  .folded .markdown > * + :is(h2, h3, h4, h5, h6) {
+    margin-top: 1.5rem;
+  }
+}
 .origin {
   max-width: 42rem;
   font-size: 0.9rem;
@@ -967,6 +1005,34 @@ form.toolbar {
 }
 .describe {
   max-width: 42rem;
+}
+/* The buttons of the description and what is to tell about a requested text. */
+.describing {
+  display: grid;
+  gap: 0.75rem;
+}
+.describing:empty {
+  display: none;
+}
+.writing-note {
+  position: relative;
+  z-index: 0;
+  justify-self: start;
+  max-width: 42rem;
+  padding: 0.7rem 1.75rem;
+  overflow-wrap: anywhere;
+}
+.writing-note::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.3rem;
+  z-index: -1;
+  background: var(--surface);
+  border-left: 5px solid var(--fold);
+  transform: skewX(var(--lean));
+}
+.writing-note.failed::before {
+  border-color: var(--danger);
 }
 .describe section {
   display: grid;
@@ -1676,7 +1742,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 0;
   list-style: none;
 }
-.starts li {
+.starts ol > li {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: 0.75rem 1rem;
@@ -1684,7 +1750,7 @@ input[type="range"]::-moz-range-thumb {
   padding: 1rem 0;
   border-top: 1px solid var(--line);
 }
-.starts li > .wide {
+.starts ol > li > .wide {
   grid-column: 1 / -1;
 }
 .starts .bar {
@@ -1817,7 +1883,6 @@ label small,
   font-weight: 400;
 }
 input,
-select,
 textarea,
 .select-box button.trigger {
   width: 100%;
@@ -1837,7 +1902,6 @@ textarea {
   resize: vertical;
 }
 .card input,
-.card select,
 .card .select-box button.trigger {
   background: var(--bg);
 }
@@ -1883,7 +1947,9 @@ textarea {
 }
 .select-box li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  column-gap: 0.75rem;
   min-height: 2.75rem;
   padding: 0.35rem 1rem;
   overflow-wrap: anywhere;
@@ -1898,6 +1964,9 @@ textarea {
 .select-box li.active {
   color: var(--on-fold);
   background: var(--fold);
+}
+.select-box li.active small {
+  color: inherit;
 }
 
 /* The plane leans, the label stays upright. */
@@ -1942,6 +2011,54 @@ a.button {
 button:disabled {
   opacity: 0.6;
   cursor: default;
+}
+/* Disabled, but it has something to tell. */
+button.working:disabled {
+  opacity: 1;
+}
+.labels {
+  display: inline-grid;
+}
+.labels > span {
+  grid-area: 1 / 1;
+}
+.labels > .off {
+  visibility: hidden;
+}
+.busy-bars {
+  display: inline-flex;
+  gap: 0.2rem;
+  margin-right: 0.5rem;
+  vertical-align: -0.1em;
+}
+.busy-bars i {
+  width: 0.3rem;
+  height: 0.9rem;
+  background: var(--fold);
+  transform: skewX(var(--lean));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .busy-bars i {
+    animation: busy-bar 0.9s ease-in-out infinite;
+  }
+  .busy-bars i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .busy-bars i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes busy-bar {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: skewX(var(--lean)) scaleY(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: skewX(var(--lean)) scaleY(1);
+  }
 }
 form > button {
   justify-self: start;

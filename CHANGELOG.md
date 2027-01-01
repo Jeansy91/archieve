@@ -13,7 +13,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
 - Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.
 - Users can [wish for games](docs/user/wishes.md) that are missing and join the wishes of others. Admins [accept or decline](docs/admin/wishes.md) them, with price and link to Steam or GOG. Archieve ticks a wish off once the game is in a games folder.
-- Admins can [choose texts and pictures separately](docs/admin/metadata.md#texts-and-pictures-separately) when matching a game, each from several entries, for example texts from Steam and GOG and pictures from GOG
+- Admins can [choose texts and pictures separately](docs/admin/metadata.md#texts-and-pictures-separately) when matching a game, each from several entries, for example texts from Steam and GOG and pictures from GOG. The list of uncertain games names the folder of each.
+- Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts from Wikipedia keep a small link to the article.
+- The button for a [new text by the AI](docs/admin/ai-texts.md) shows that it is being written. The finished text appears by itself, and a failure is shown with its reason.
 
 ### Windows client
 
@@ -24,6 +26,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- The field for a start file suggests the programs of the game while typing, and all drop-downs are Archieve's own
 - Logo no longer shows a small notch above the tip of the star.
 - The list of AI models also opens when a model is already entered, for example on Android phones
 - Matching no longer gets stuck because Wikidata refuses too many requests. Archieve asks more slowly and waits as long as Wikidata says.

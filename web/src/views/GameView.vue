@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
+import FoldedText from "../FoldedText.vue";
 import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
-import MarkdownText from "../MarkdownText.vue";
 import MatchPicker from "../MatchPicker.vue";
 import MediaViewer from "../MediaViewer.vue";
 import PictureStrip from "../PictureStrip.vue";
@@ -12,7 +12,9 @@ import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, languageNames, type GamePage, type GameVersion, type GameVersions, type MatchLink } from "../lib/api";
+import {
+  api, ApiError, languageNames, type GamePage, type GameVersion, type GameVersions, type MatchLink, type WritingStatus,
+} from "../lib/api";
 import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
 import { manages, session } from "../lib/session";
@@ -96,8 +98,11 @@ async function closeMatch() {
 }
 function matched(page: GamePage) {
   game.value = page;
-  // Another entry has other texts, so the AI may be asked again.
-  queued.value = false;
+  // Another entry cancels a requested text, so ask anew.
+  stopAsking();
+  writing.value = null;
+  written.value = false;
+  if (hasAi.value) askWriting();
   closeMatch();
 }
 
@@ -108,39 +113,96 @@ async function closeStarts() {
   document.getElementById("change-starts")?.focus();
 }
 
-const sourceNames: Record<string, string> = { steam: "Steam", gog: "GOG", wikipedia: "Wikipedia" };
 const sources = computed(() => game.value?.descriptionSources?.split(" ").filter(Boolean) ?? []);
 
-/** Where the shown description comes from. */
+/** What is to tell about the shown description. */
 const origin = computed(() => {
   if (!game.value?.description) return null;
-  const { descriptionLanguage: language, descriptionBy: model, hasOwnDescription } = game.value;
+  const { descriptionLanguage: language, hasOwnDescription } = game.value;
   const other = language && language !== session.user?.descriptionLanguage ? `Nur auf ${languageNames[language]} vorhanden.` : "";
-  if (hasOwnDescription) return other ? { other } : null;
 
-  const names = [...new Set(sources.value.flatMap((s) => sourceNames[s.split(":")[0]!] ?? []))];
-  const list = new Intl.ListFormat("de-DE").format(names);
-  const text = model
-    ? `Geschrieben von einer KI (${model})${list && ` aus Texten von ${list}`}.`
-    : list && `${names.length === 1 ? "Quelle" : "Quellen"}: ${list}`;
-
-  // The article in the language of the text, if there is one.
-  const articles = sources.value.flatMap((s) => {
+  // The Wikipedia article in the language of the text, if there is one.
+  const articles = (hasOwnDescription ? [] : sources.value).flatMap((s) => {
     const found = /^wikipedia:(de|en):(.+)$/.exec(s);
     return found ? [{ language: found[1], address: `https://${found[1]}.wikipedia.org/wiki/${encodeURIComponent(found[2]!)}` }] : [];
   });
   const article = (articles.find((a) => a.language === language) ?? articles[0])?.address;
-  return { other, text, wikipedia: names.includes("Wikipedia"), article };
+  return { other, article };
 });
 
 const hasAi = ref(false);
-const queued = ref(false);
 const rewriting = useAction();
 const rewrite = () =>
   rewriting.run(async () => {
     await api.rewriteDescription(props.id);
-    queued.value = true;
+    writing.value = { state: "writing", problem: null, pausedUntil: null };
+    written.value = false;
+    askWriting();
   });
+
+/** The last known state of a requested text. */
+const writing = ref<WritingStatus | null>(null);
+/** A requested text arrived while the page was open. */
+const written = ref(false);
+const isWaiting = (status: WritingStatus | null) => status?.state === "writing" || status?.state === "paused";
+
+let timer: number | undefined;
+// Answers to older questions are dropped.
+let question = 0;
+let isGone = false;
+function stopAsking() {
+  question++;
+  clearTimeout(timer);
+}
+const askLater = () => (timer = window.setTimeout(askWriting, writing.value?.state === "paused" ? 30_000 : 3_000));
+async function askWriting() {
+  stopAsking();
+  if (isGone) return;
+  const asked = question;
+  try {
+    const answer = await api.rewriteStatus(props.id);
+    if (asked !== question) return;
+    if (answer.state === "idle" && isWaiting(writing.value)) {
+      const page = await api.game(props.id);
+      if (asked !== question) return;
+      // It may also end without a new text, for example if the AI was switched off.
+      written.value = page.hasOwnDescription || page.description !== game.value?.description;
+      game.value = page;
+    }
+    writing.value = answer;
+    if (isWaiting(answer)) askLater();
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e;
+    if (e.status === 401) session.user = null;
+    else if (asked === question) askLater();
+  }
+}
+// Also on opening the page, a text may have been asked for before.
+watch(
+  () => hasAi.value && sources.value.length > 0,
+  (can) => can && askWriting(),
+);
+onUnmounted(() => {
+  isGone = true;
+  stopAsking();
+});
+
+const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
+function continuesAt(iso: string) {
+  const until = new Date(iso);
+  const day = until.toDateString() === new Date().toDateString() ? "" : `am ${formatDate(iso)} `;
+  return `Weiter geht es ${day}um ${timeFormat.format(until)}.`;
+}
+
+/** What is to tell about a requested text. */
+const writingNote = computed(() => {
+  const { state, problem, pausedUntil } = writing.value ?? {};
+  if (state === "writing") return "Der neue Text erscheint hier von selbst. Das kann ein paar Minuten dauern.";
+  if (state === "paused") return [problem, pausedUntil && continuesAt(pausedUntil)].filter(Boolean).join(" ");
+  if (state === "failed") return ["Die KI konnte keinen neuen Text schreiben.", problem].filter(Boolean).join(" ");
+  if (!written.value) return "";
+  return game.value?.hasOwnDescription ? "Der neue Text ist fertig. Angezeigt wird weiter dein eigener." : "Der neue Text ist da.";
+});
 onMounted(() => {
   // Without an answer the button just stays away.
   if (manages.value) api.ai().then((ai) => (hasAi.value = !!ai.provider), () => {});
@@ -197,7 +259,7 @@ onMounted(() =>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
-          <MatchPicker v-if="matching" :id="id" :title="game.title" @saved="matched" @cancel="closeMatch" />
+          <MatchPicker v-if="matching" :id="id" :title="game.title" show-folder @saved="matched" @cancel="closeMatch" />
           <StartEntries v-if="starting" :id="id" :game="game" :versions="versions ?? []" @saved="(page) => (game = page)" @close="closeStarts" />
           <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching && !starting" class="doubt">
             <p class="problem">Archieve ist nicht sicher, ob das das richtige Spiel ist.</p>
@@ -212,29 +274,49 @@ onMounted(() =>
             @close="describing = false"
           />
           <div v-else-if="game.description && !matching && !starting" class="description">
-            <MarkdownText :text="game.description" :lang="game.descriptionLanguage ?? undefined" />
-            <div v-if="origin" class="origin">
-              <p v-if="origin.other">{{ origin.other }}</p>
-              <p v-if="origin.text">{{ origin.text }}</p>
-              <p v-if="origin.wikipedia">
-                <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener noreferrer">Wikipedia-Text unter CC BY-SA 4.0</a>
-                <template v-if="origin.article">, <a :href="origin.article" target="_blank" rel="noopener noreferrer">zum Artikel</a></template>
+            <FoldedText :text="game.description" :lang="game.descriptionLanguage ?? undefined">
+              <p v-if="origin?.article" class="origin">
+                <a :href="origin.article" title="Wikipedia, CC BY-SA 4.0" target="_blank" rel="noopener noreferrer">Quelle</a>
               </p>
-            </div>
+            </FoldedText>
+            <p v-if="origin?.other" class="origin">{{ origin.other }}</p>
           </div>
           <p v-else-if="searching && !starting" role="status">Beschreibung wird gesucht …</p>
           <p v-else-if="game.detailsPending && !matching && !starting">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else-if="!matching && !starting">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
-          <div v-if="manages && !describing && !searching && !matching && !starting" class="actions">
-            <button class="quiet" @click="describing = true">
-              {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
-            </button>
-            <button v-if="hasAi && sources.length" class="quiet" :disabled="queued || rewriting.busy.value" @click="rewrite">
-              Von der KI neu schreiben
-            </button>
+          <div class="describing">
+            <div v-if="manages && !describing && !searching && !matching && !starting" class="actions">
+              <button class="quiet" @click="describing = true">
+                {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
+              </button>
+              <button
+                v-if="hasAi && sources.length"
+                class="quiet"
+                :class="{ working: writing?.state === 'writing' }"
+                :disabled="isWaiting(writing) || rewriting.busy.value"
+                @click="rewrite"
+              >
+                <!-- Both labels share one place, so that the button keeps its width. -->
+                <span class="labels">
+                  <span :class="{ off: writing?.state === 'writing' }">Von der KI neu schreiben</span>
+                  <span :class="{ off: writing?.state !== 'writing' }">
+                    <span class="busy-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+                    KI schreibt …
+                  </span>
+                </span>
+              </button>
+            </div>
+            <p
+              v-if="writingNote"
+              :key="writing?.state"
+              class="writing-note"
+              :class="{ failed: writing?.state === 'failed' }"
+              :role="writing?.state === 'failed' ? 'alert' : 'status'"
+            >
+              {{ writingNote }}
+            </p>
+            <p v-if="rewriting.error.value" class="error" role="alert">{{ rewriting.error.value }}</p>
           </div>
-          <p v-if="queued" role="status">Der neue Text wird im Hintergrund geschrieben.</p>
-          <p v-if="rewriting.error.value" class="error" role="alert">{{ rewriting.error.value }}</p>
           <PictureStrip v-if="shots.length" :pictures="shots" @view="view" />
           <MediaViewer v-if="viewing !== null && shots[viewing]" v-model:index="viewing" :names="shots.map((s) => s.name)" @close="viewing = null">
             <p v-if="broken === shots[viewing]!.address" role="alert">Dieses Bild lässt sich nicht anzeigen. Versuche es später noch einmal.</p>

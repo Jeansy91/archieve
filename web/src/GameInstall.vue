@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import MediaIcon from "./MediaIcon.vue";
+import SelectBox from "./SelectBox.vue";
 import StartMenu from "./StartMenu.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
@@ -28,6 +29,14 @@ const version = computed({
   get: () => (choices.value.find((v) => v.version === picked.value) ?? choices.value[0])?.version ?? null,
   set: (value) => (picked.value = value),
 });
+// SelectBox takes strings, so no number is "".
+const versionText = computed({
+  get: () => version.value ?? "",
+  set: (value) => (version.value = value || null),
+});
+const versionOptions = computed(() =>
+  choices.value.map((v) => ({ value: v.version ?? "", label: `${v.version ?? "Ohne Nummer"}${v.isNewest ? " (neueste)" : ""}` })),
+);
 
 const ready = computed(() => !!game.value && isInstalled(game.value));
 const update = computed(() => game.value?.update ?? null);
@@ -159,14 +168,10 @@ const takeProgram = () =>
   <section v-if="installed.loaded && (game || versions)" ref="section" tabindex="-1" class="install" aria-label="Installation">
     <template v-if="!game">
       <template v-if="choices.length">
-        <label v-if="choices.length > 1">
-          Version
-          <select v-model="version">
-            <option v-for="v in choices" :key="v.version ?? ''" :value="v.version">
-              {{ v.version ?? "Ohne Nummer" }}{{ v.isNewest ? " (neueste)" : "" }}
-            </option>
-          </select>
-        </label>
+        <div v-if="choices.length > 1" class="field">
+          <label for="install-version">Version</label>
+          <SelectBox id="install-version" v-model="versionText" :options="versionOptions" />
+        </div>
         <div class="actions">
           <button :disabled="busy" @click="install(version)">Installieren</button>
         </div>
@@ -215,12 +220,10 @@ const takeProgram = () =>
     <template v-if="ready">
       <p v-if="confirming">Der ganze Ordner des Spiels wird gelöscht, auch Spielstände, die darin liegen.</p>
       <template v-else-if="choosing">
-        <label v-if="programs?.length">
-          Welche Datei startet das Spiel?
-          <select v-model="program">
-            <option v-for="file in programs" :key="file" :value="file">{{ fileLabel(file) }}</option>
-          </select>
-        </label>
+        <div v-if="programs?.length" class="field program">
+          <label for="install-program">Welche Datei startet das Spiel?</label>
+          <SelectBox id="install-program" v-model="program" :options="programs.map((file) => ({ value: file, label: fileLabel(file) }))" />
+        </div>
         <p v-else-if="programs">Archieve findet in diesem Spiel keine Datei zum Starten.</p>
         <p v-if="search.error.value" class="error" role="alert">{{ search.error.value }}</p>
       </template>

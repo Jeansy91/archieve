@@ -5,7 +5,7 @@ import { useAction } from "./lib/action";
 import { api, ApiError, type Candidate, type Candidates, type GameMatch, type GamePage, type MatchChange } from "./lib/api";
 import { session } from "./lib/session";
 
-const props = defineProps<{ id: string; title: string }>();
+const props = defineProps<{ id: string; title: string; showFolder?: boolean }>();
 const emit = defineEmits<{ saved: [GamePage]; cancel: [] }>();
 
 const loading = useAction();
@@ -213,6 +213,7 @@ function escape() {
     </template>
 
     <fieldset v-else :disabled="saving.busy.value">
+      <small v-if="showFolder">Ordner: {{ match.folder }}</small>
       <small>Eigene Texte und eigene Bilder bleiben.</small>
       <p v-if="separate">Wähle, woher Texte und Bilder kommen. Mehrere ergänzen sich, der zuerst gewählte Eintrag geht vor.</p>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>

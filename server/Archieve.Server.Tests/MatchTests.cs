@@ -267,6 +267,7 @@ public class MatchTests
 
         var item = Assert.Single((await MatchesAsync(admin)).Open);
         Assert.Equal((id, "steam:1", "Alpha"), (item.Id, item.Source, item.Suggestion));
+        Assert.Equal("Alpha", item.Folder);
         Assert.NotNull(item.Cover);
         Assert.Equal("Text 1 german.", (await PageAsync(admin, id)).Description);
         Assert.False(await Fetcher(server).WriteNextAsync(Ct));
@@ -274,6 +275,7 @@ public class MatchTests
         var details = (await admin.GetFromJsonAsync<MatchDetails>($"/api/games/{id}/match", Ct))!;
         Assert.Equal(["steam:1", "steam:2"], details.Candidates.Select(c => c.Source));
         Assert.Equal(("steam:1", "Alpha", 0), (details.Current?.Source, details.SearchTerm, details.UnknownPictures));
+        Assert.Equal("Alpha", details.Folder);
 
         // Choosing what is there only confirms it.
         Assert.Equal("manual", (await ChooseAsync(admin, id, "steam:1")).Match.State);

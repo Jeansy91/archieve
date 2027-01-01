@@ -24,10 +24,23 @@ Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `
 
 ```
 ARCHIEVE_GAMES_PATH=/mnt/user/spiele
-ARCHIEVE_GAMES_GOG_PATH=/mnt/user/spiele-gog
 ```
 
-Der zweite Ordner ist für Installer von GOG, ohne Angabe heißt er `games-gog`. Auch dort bekommt jedes Spiel einen eigenen Unterordner. Brauchst du ihn nicht, lass ihn leer. Archieve zeigt diese Spiele schon an, installieren kann es sie noch nicht.
+### Weitere Spieleordner
+
+Du kannst beliebig viele Ordner einlesen. Lege dafür neben der `compose.yaml` eine Datei `compose.override.yaml` an, mit einer Zeile pro Ordner:
+
+```yaml
+services:
+  archieve:
+    volumes:
+      - /mnt/user/Games - GoG:/more-games/gog:ro
+      - /mnt/user/Alte Spiele:/more-games/alt:ro
+```
+
+Vor dem Doppelpunkt steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wahl. Ändere diesen Namen später nicht, sonst hält Archieve die Spiele darin für neue. Starte mit `docker compose up -d` neu und lies die Ordner ein. Entfernst du eine Zeile, verschwinden ihre Spiele beim nächsten Einlesen aus der Bibliothek.
+
+Ob ein Spiel von GOG stammt, erkennt Archieve selbst, egal in welchem Ordner es liegt: an den Installern von GOG und an der Datei `goggame-….info` in installierten Spielen. In eine 7z-Datei schaut es dafür nicht hinein. Installer von GOG zeigt Archieve schon an, installieren kann es sie noch nicht.
 
 Unterordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve, etwa `_Redistributables`.
 

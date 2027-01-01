@@ -20,7 +20,7 @@ public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null
     public string Games { get; } = Directory.CreateTempSubdirectory("archieve-games-").FullName;
 
     /// <summary>Does not exist until a test creates it.</summary>
-    public string GogGames => Games + "-gog";
+    public string MoreGames => Games + "-more";
 
     public TestClock Clock { get; } = new();
 
@@ -28,7 +28,7 @@ public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null
     {
         builder.UseSetting("ARCHIEVE_DATA", _data);
         builder.UseSetting("ARCHIEVE_GAMES", Games);
-        builder.UseSetting("ARCHIEVE_GAMES_GOG", GogGames);
+        builder.UseSetting("ARCHIEVE_MORE_GAMES", MoreGames);
         builder.UseSetting("ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE", attemptsPerMinute.ToString());
         builder.UseSetting("ARCHIEVE_STEAMGRIDDB_KEY", FakeWeb.Key);
         builder.ConfigureTestServices(s =>
@@ -66,7 +66,7 @@ public sealed class TestServer(int attemptsPerMinute = 1000, FakeWeb? web = null
         await base.DisposeAsync();
         SqliteConnection.ClearAllPools();
         Directory.Delete(_data, recursive: true);
-        foreach (var folder in new[] { Games, GogGames }.Where(Directory.Exists))
+        foreach (var folder in new[] { Games, MoreGames }.Where(Directory.Exists))
             Directory.Delete(folder, recursive: true);
     }
 }

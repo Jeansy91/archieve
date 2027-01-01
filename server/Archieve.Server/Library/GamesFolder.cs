@@ -1,20 +1,27 @@
 namespace Archieve.Server.Library;
 
 /// <summary>
-/// Where the games lie. Each one has a key: the name of its folder or archive, and "gog/" in front of it
-/// if it lies in the folder for GOG. Names cannot contain "/", so the keys of both never clash.
+/// Where the games lie: in one main folder and in any number of others. Each game has a key: the name of
+/// its folder or archive, with the name of the other folder and "/" in front of it if it lies there.
+/// Names cannot contain "/", so two games never share a key.
 /// </summary>
-/// <param name="Gog">A second folder with games from GOG, if there is one.</param>
-public record GamesFolder(string Path, string? Gog)
+/// <param name="Path">The main folder.</param>
+/// <param name="More">Each folder in here holds games too. Null if there are none.</param>
+public record GamesFolder(string Path, string? More)
 {
-    private const string GogPrefix = "gog/";
+    /// <summary>All folders with what the keys of their games start with.</summary>
+    /// <exception cref="IOException">The list of the other folders cannot be read.</exception>
+    public IEnumerable<(string Prefix, string Path)> All()
+    {
+        yield return ("", Path);
+        if (!Directory.Exists(More))
+            yield break;
+        foreach (var folder in new DirectoryInfo(More).EnumerateDirectories().Where(d => d.Name[0] != '.').OrderBy(d => d.Name))
+            yield return (folder.Name + "/", folder.FullName);
+    }
 
-    public static string GogKey(string name) => GogPrefix + name;
-
-    public static bool IsGog(string key) => key.StartsWith(GogPrefix, StringComparison.Ordinal);
-
-    /// <exception cref="DirectoryNotFoundException">The game is from GOG, but there is no folder for that any more.</exception>
-    public string PathOf(string key) => IsGog(key)
-        ? System.IO.Path.Combine(Gog ?? throw new DirectoryNotFoundException(key), key[GogPrefix.Length..])
+    /// <exception cref="DirectoryNotFoundException">There are no other folders any more.</exception>
+    public string PathOf(string key) => key.Contains('/')
+        ? System.IO.Path.Combine([More ?? throw new DirectoryNotFoundException(key), .. key.Split('/')])
         : System.IO.Path.Combine(Path, key);
 }

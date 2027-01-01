@@ -54,6 +54,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("Genre")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsGog")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IsMissing")
                         .HasColumnType("INTEGER");
 

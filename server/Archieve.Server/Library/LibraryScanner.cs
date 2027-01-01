@@ -6,7 +6,8 @@ namespace Archieve.Server.Library;
 
 /// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
 /// <param name="Cover">A picture the admin put into the game's folder or next to its archive.</param>
-public record FoundGame(string Name, long Size, FileInfo? Cover);
+/// <param name="IsGog">See <see cref="GogCheck"/>.</param>
+public record FoundGame(string Name, long Size, FileInfo? Cover, bool IsGog);
 
 public record ScanResult(int Added, int Missing, int Total);
 
@@ -60,11 +61,9 @@ public partial class LibraryScanner(
     /// <summary>The games by their key, see <see cref="GamesFolder"/>.</summary>
     private Dictionary<string, FoundGame> ReadFolders()
     {
-        var found = ReadFolder(folder.Path);
-        if (Directory.Exists(folder.Gog))
-            foreach (var (name, game) in ReadFolder(folder.Gog))
-                found.Add(GamesFolder.GogKey(name), game);
-        return found;
+        return folder.All()
+            .SelectMany(root => ReadFolder(root.Path).Select(game => (Key: root.Prefix + game.Key, game.Value)))
+            .ToDictionary(game => game.Key, game => game.Value);
     }
 
     private static Dictionary<string, FoundGame> ReadFolder(string path)
@@ -72,10 +71,15 @@ public partial class LibraryScanner(
         var root = new DirectoryInfo(path);
         var found = root.EnumerateDirectories()
             .Where(d => !IsHidden(d.Name) && !SystemFolders.Contains(d.Name))
-            .ToDictionary(d => d.Name, d => new FoundGame(
-                d.Name,
-                d.EnumerateFiles("*", GameFiles.Everything).Sum(f => f.Length),
-                d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
+            .ToDictionary(d => d.Name, d =>
+            {
+                var content = d.EnumerateFiles("*", GameFiles.Everything).ToList();
+                return new FoundGame(
+                    d.Name,
+                    content.Sum(f => f.Length),
+                    d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name),
+                    GogCheck.IsGog(content));
+            });
 
         var files = root.EnumerateFiles("*", OwnFiles).Where(f => !IsHidden(f.Name)).ToList();
         var pictures = files.Where(f => HasExtension(f, PictureExtensions))
@@ -83,7 +87,7 @@ public partial class LibraryScanner(
         foreach (var archive in files.Where(f => HasExtension(f, ArchiveExtensions)))
         {
             var name = NameWithoutExtension(archive);
-            found.Add(archive.Name, new FoundGame(name, archive.Length, pictures[name].FirstOrDefault()));
+            found.Add(archive.Name, new FoundGame(name, archive.Length, pictures[name].FirstOrDefault(), GogCheck.IsGog([archive])));
         }
         return found;
     }
@@ -101,9 +105,6 @@ public partial class LibraryScanner(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
         var known = await db.Games.ToDictionaryAsync(g => g.Folder);
-        // Without this, a drive that is not connected would hide all its games. Nobody has to have such a folder.
-        if (folder.Gog is not null && !Directory.Exists(folder.Gog) && known.Values.Any(g => !g.IsMissing && GamesFolder.IsGog(g.Folder)))
-            throw new DirectoryNotFoundException(folder.Gog);
         var now = time.GetUtcNow().UtcDateTime;
         int added = 0, missing = 0;
 
@@ -127,6 +128,7 @@ public partial class LibraryScanner(
                 added++;
             game.IsMissing = false;
             game.Size = entry.Size;
+            game.IsGog = entry.IsGog;
             if (game.DetailsSource is null)
                 game.DetailsCheckedAt = null;
             await UpdateCoverAsync(game, entry.Cover);

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using Archieve.Server.Api;
@@ -217,35 +218,87 @@ public class LibraryTests
     }
 
     [Fact]
-    public async Task Games_from_gog_have_their_own_folder()
+    public async Task Any_number_of_folders_can_hold_games()
     {
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
         AddGame(server, "Anno 1404");
-        // The same name in both folders is two games.
-        Directory.CreateDirectory(Path.Combine(server.GogGames, "Anno 1404"));
-        File.WriteAllBytes(Path.Combine(server.GogGames, "Anno 1404", "v2.0.7z"), new byte[30]);
-        File.WriteAllBytes(Path.Combine(server.GogGames, "Gothic (2001).zip"), new byte[40]);
+        // The same name in two folders is two games.
+        var first = Directory.CreateDirectory(Path.Combine(server.MoreGames, "gog", "Anno 1404")).FullName;
+        File.WriteAllBytes(Path.Combine(first, "v2.0.7z"), new byte[30]);
+        var second = Directory.CreateDirectory(Path.Combine(server.MoreGames, "Alte Spiele")).FullName;
+        File.WriteAllBytes(Path.Combine(second, "Gothic (2001).zip"), new byte[40]);
         Assert.Equal(new ScanResult(3, 0, 3), await ScanAsync(admin));
         Assert.Equal(new ScanResult(0, 0, 3), await ScanAsync(admin));
 
-        foreach (var (size, isGog, package) in new[] { (10L, false, null), (30L, true, "v2.0.7z"), (40L, true, "Gothic (2001).zip") })
+        foreach (var (size, package) in new[] { (30L, "v2.0.7z"), (40L, "Gothic (2001).zip") })
         {
             var id = (await GamesAsync(admin)).Single(g => g.Size == size).Id;
-            Assert.Equal(isGog, (await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!.IsGog);
-            if (package is null)
-                continue;
             var versions = await admin.GetFromJsonAsync<GameContent>($"/api/games/{id}/versions", Ct);
             Assert.Equal(package, Assert.Single(versions!.Packages).Name);
             var name = Uri.EscapeDataString(package);
             Assert.Equal(size, (await admin.GetByteArrayAsync($"/api/games/{id}/file?package={name}&path={name}", Ct)).Length);
         }
 
-        // A drive that is not connected must not hide anything.
-        Directory.Move(server.GogGames, server.GogGames + "-weg");
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync("/api/library/scan", null, Ct)).StatusCode);
-        Assert.Equal(3, (await GamesAsync(admin)).Count);
-        Directory.Move(server.GogGames + "-weg", server.GogGames);
+        Directory.Delete(second, recursive: true);
+        Assert.Equal(new ScanResult(0, 1, 2), await ScanAsync(admin));
+    }
+
+    [Theory]
+    [InlineData("setup_gothic_2_gold_2.7_(14553).exe", true)]
+    [InlineData("Gothic II - Setup - v2.7_(64bit)_(14553).exe", true)]
+    [InlineData("setup_gothic_2.0.0.12.exe", true)]
+    [InlineData("daten/goggame-1207658718.info", true)]
+    [InlineData("setup.exe", false)]
+    [InlineData("v1.0.7z", false)]
+    [InlineData("gog.txt", false)]
+    public async Task Games_from_gog_are_recognised_by_their_files(string file, bool expected)
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        var path = Path.Combine(server.Games, "Gothic", file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, new byte[10], Ct);
+        Assert.Equal(expected, await IsGogAsync(admin));
+    }
+
+    [Theory]
+    [InlineData("GOG Sp. z o.o.", false, true)]
+    [InlineData("GOG Limited", true, true)]
+    [InlineData("Andere GmbH", false, false)]
+    public async Task A_setup_signed_by_gog_is_recognised(string signer, bool is64Bit, bool expected)
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        var program = new byte[2000];
+        "MZ"u8.CopyTo(program);
+        program[60] = 128;
+        "PE"u8.CopyTo(program.AsSpan(128));
+        BitConverter.TryWriteBytes(program.AsSpan(128 + 24), (ushort)(is64Bit ? 0x20b : 0x10b));
+        var entry = 128 + 24 + (is64Bit ? 112 : 96) + 32;
+        BitConverter.TryWriteBytes(program.AsSpan(entry), 1000);
+        BitConverter.TryWriteBytes(program.AsSpan(entry + 4), 500);
+        System.Text.Encoding.ASCII.GetBytes(signer).CopyTo(program, 1100);
+        Directory.CreateDirectory(Path.Combine(server.Games, "Gothic"));
+        await File.WriteAllBytesAsync(Path.Combine(server.Games, "Gothic", "Gothic Setup.exe"), program, Ct);
+        Assert.Equal(expected, await IsGogAsync(admin));
+    }
+
+    [Fact]
+    public async Task A_zip_of_an_installed_gog_game_is_recognised()
+    {
+        await using var server = new TestServer();
+        var admin = await server.CreateAdminAsync();
+        await using (var zip = await ZipFile.OpenAsync(Path.Combine(server.Games, "Gothic.zip"), ZipArchiveMode.Create, Ct))
+            zip.CreateEntry("Gothic/goggame-1207658718.info");
+        Assert.True(await IsGogAsync(admin));
+    }
+
+    private static async Task<bool> IsGogAsync(HttpClient admin)
+    {
+        await ScanAsync(admin);
+        var id = Assert.Single(await GamesAsync(admin)).Id;
+        return (await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct))!.IsGog;
     }
 
     [Fact]

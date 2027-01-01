@@ -20,7 +20,7 @@ public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? Cove
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
 /// <param name="Description">Markdown.</param>
 /// <param name="HasOwnDescription">An admin wrote the description.</param>
-/// <param name="IsGog">It lies in the folder for games from GOG.</param>
+/// <param name="IsGog">Its files come from GOG.</param>
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
 public record GamePage(
     Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
@@ -104,7 +104,7 @@ public static class LibraryEndpoints
         g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.OwnDescription ?? g.Description,
         g.OwnDescription is not null, g.Genre, g.Developer, g.Year,
         [.. PictureAddresses(g)],
-        GamesFolder.IsGog(g.Folder),
+        g.IsGog,
         g.DetailsCheckedAt is null);
 
     private static IEnumerable<string> PictureAddresses(Game g) =>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import AccountMenu from "./AccountMenu.vue";
 import AppLogo from "./AppLogo.vue";
 import MediaIcon from "./MediaIcon.vue";
 import { inClient } from "./lib/client";
@@ -129,8 +130,11 @@ onUnmounted(() => {
             <RouterLink v-if="inClient" to="/einstellungen" :aria-label="settingsLabel">
               Einstellungen<span v-if="renewalReady" class="tag" aria-hidden="true">{{ renewalReady }}</span>
             </RouterLink>
-            <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
-            <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
+            <AccountMenu v-if="inClient" :busy="busy" @sign-out="emit('signOut')" />
+            <template v-else>
+              <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
+              <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
+            </template>
             <RouterLink v-if="manages" to="/verwaltung" class="button quiet admin-link" :aria-label="adminLabel">
               Verwaltung<span v-if="waiting" class="tag" aria-hidden="true">{{ waiting }}</span>
             </RouterLink>

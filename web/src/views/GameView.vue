@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
 import FoldedText from "../FoldedText.vue";
@@ -75,20 +75,36 @@ const origin = computed(() => originOf(game.value));
 const router = useRouter();
 const webEdit = computed(() => session.server + router.resolve({ name: "admin-game", params: { id: props.id } }).href);
 
-onMounted(() =>
-  run(async () => {
-    game.value = await api.game(props.id);
+async function load() {
+  game.value = await api.game(props.id);
+  if (!game.value.detailsPending) return;
+  // What is known already shows at once, the rest follows.
+  searching.value = true;
+  try {
+    game.value = await api.loadDetails(props.id);
+  } finally {
+    searching.value = false;
+  }
+}
+
+// Loads run one after another, so that an older answer never replaces a newer one.
+let loading = Promise.resolve();
+
+onMounted(() => {
+  loading = run(async () => {
     // The page is complete without them, for example while the drive is not connected.
     api.versions(props.id).then((found) => (content.value = found), () => {});
-    if (!game.value.detailsPending) return;
-    // What is known already shows at once, the rest follows.
-    searching.value = true;
-    try {
-      game.value = await api.loadDetails(props.id);
-    } finally {
-      searching.value = false;
-    }
-  }),
+    await load();
+  });
+});
+
+// In the client the language can change in the browser while the page is open.
+watch(
+  () => session.user?.descriptionLanguage,
+  (language) => {
+    // If it fails, the page stays as it is.
+    if (language) loading = loading.then(load).catch(() => {});
+  },
 );
 </script>
 

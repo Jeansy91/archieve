@@ -36,6 +36,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and a window for installing a game lets you choose version and folder
 - Takes [installations from the web](docs/user/install-from-web.md) if you allow it in the settings. It then starts with Windows and waits next to the clock.
 - Admins get from a game's page to its administration in the browser with [**Im Web bearbeiten**](docs/user/windows-client.md#install-a-game)
+- Your account settings open in the browser. Click your name for them and for signing out. ([Your account](docs/user/account.md))
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating

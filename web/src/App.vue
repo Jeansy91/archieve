@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import InstalledBar from "./InstalledBar.vue";
 import MusicPlayer from "./MusicPlayer.vue";
@@ -9,7 +9,7 @@ import { inClient } from "./lib/client";
 import { loadInstalls } from "./lib/installs";
 import { installed } from "./lib/installed";
 import { stop } from "./lib/player";
-import { leaveServer, session, signOut } from "./lib/session";
+import { leaveServer, refreshUser, session, signOut } from "./lib/session";
 import { loadWishNews } from "./lib/wishes";
 
 const router = useRouter();
@@ -33,6 +33,12 @@ watch([() => session.user?.id, () => router.currentRoute.value.fullPath], () => 
   void loadWishNews();
   void loadInstalls();
 });
+
+// Coming back from the browser, where the account may have changed.
+if (inClient) {
+  onMounted(() => window.addEventListener("focus", refreshUser));
+  onUnmounted(() => window.removeEventListener("focus", refreshUser));
+}
 
 const reload = () => location.reload();
 

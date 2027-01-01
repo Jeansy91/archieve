@@ -141,6 +141,71 @@ nav a:hover,
 nav a.router-link-exact-active {
   color: var(--text);
 }
+/* Client: the account, its items in a panel below the name. */
+.account {
+  position: relative;
+}
+.account > button {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 0.5rem 0;
+  font-weight: 600;
+  font-stretch: 100%;
+  color: var(--muted);
+}
+.account > button::before,
+.account li > button::before {
+  content: none;
+}
+.account > button:hover,
+.account > button[aria-expanded="true"] {
+  color: var(--text);
+}
+.account > button > span {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account > p {
+  display: none;
+}
+.account ul {
+  right: 0;
+  z-index: 1;
+  display: none;
+  width: max-content;
+  min-width: 100%;
+}
+.account ul.open {
+  display: block;
+}
+.account li > :is(a, button) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem;
+  font-weight: 600;
+  font-stretch: 100%;
+  text-align: left;
+  text-decoration: none;
+  color: var(--text);
+}
+.account li > :is(a, button):not(:disabled):is(:hover, :focus-visible) {
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.account li > a:is(:hover, :focus-visible) small {
+  color: inherit;
+}
+.account li > :focus-visible {
+  outline-offset: -3px;
+}
 .menu-button {
   display: none;
 }
@@ -241,6 +306,39 @@ nav a.router-link-exact-active {
     width: 5px;
     background: var(--fold);
     transform: skewX(var(--lean));
+  }
+  /* No second menu inside the menu: the name as a label, its items below. */
+  .account {
+    position: static;
+  }
+  .topbar nav .account > button {
+    display: none;
+  }
+  .account > p {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.35rem var(--gutter);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .topbar nav .account ul {
+    position: static;
+    display: block;
+    width: auto;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    border: 0;
+  }
+  .topbar nav .account li > :is(a, button) {
+    align-items: flex-start;
+    padding-inline: calc(var(--gutter) + 1rem) var(--gutter);
+    color: var(--muted);
+    background: none;
+  }
+  .topbar nav .account li > a:hover {
+    color: var(--text);
   }
 }
 
@@ -935,7 +1033,8 @@ form.toolbar {
   z-index: 2;
 }
 .install .menu,
-.select-box ul {
+.select-box ul,
+.account ul {
   position: absolute;
   top: calc(100% + 0.35rem);
   margin: 0;

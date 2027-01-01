@@ -7,9 +7,10 @@ import { useAction } from "./lib/action";
 import { told } from "./lib/api";
 import { client, fileAddress, type InstalledGame } from "./lib/client";
 import { collator, hasWords } from "./lib/games";
-import { installed, percentOf, progressOf, refresh } from "./lib/installed";
+import { blocked, installed, percentOf, progressOf, refresh, working } from "./lib/installed";
+import { updateOf } from "./lib/updates";
 
-defineProps<{ /** The server cannot be reached, so there is no page to go to. */ offline: boolean }>();
+const props = defineProps<{ /** The server cannot be reached, so there is no page to go to. */ offline: boolean }>();
 
 const { busy, error, run } = useAction();
 const route = useRoute();
@@ -28,17 +29,33 @@ const pictureOf = ({ id, title, picture }: InstalledGame) => ({
   cover: picture === null ? null : fileAddress(`/installed/${id}?v=${picture}`),
 });
 
-const working = (game: InstalledGame) => game.status === "loading" || game.status === "unpacking";
 const notes: Partial<Record<InstalledGame["status"], string>> = {
   running: "Läuft gerade",
   waiting: "Wartet",
   failed: "Unterbrochen",
 };
-const noteOf = (game: InstalledGame) => (working(game) ? progressOf(game) : notes[game.status]);
 
-const start = (id: string) =>
+/** What a row shows. An update counts before the game itself. */
+function rowOf(game: InstalledGame) {
+  const job = game.update ?? game;
+  // Without the server there is nothing to update from.
+  const available = props.offline ? null : updateOf(game);
+  const busyNote = working(job) || job.status === "applying" ? progressOf(job) : null;
+  const updateNote = game.update?.status === "failed" ? "Update unterbrochen" : game.update?.status === "waiting" ? "Wartet" : null;
+  const hint = available && game.status === "ready" ? "Update verfügbar" : null;
+  return {
+    game,
+    job,
+    available,
+    note: busyNote ?? updateNote ?? hint ?? notes[game.status],
+    mark: game.update?.status === "failed" ? "failed" : hint ? "update" : "",
+  };
+}
+const rows = computed(() => games.value.map(rowOf));
+
+const act = (work: () => Promise<unknown>) =>
   run(async () => {
-    await told(client.start(id));
+    await told(work());
     await refresh();
   });
 </script>
@@ -48,7 +65,7 @@ const start = (id: string) =>
     <h2><span>Installiert</span> <small>{{ installed.games.length }}</small></h2>
     <input v-model="query" type="search" aria-label="Installierte Spiele durchsuchen" placeholder="Suchen" />
     <ul>
-      <li v-for="game in games" :key="game.id" :class="game.status">
+      <li v-for="{ game, job, available, note, mark } in rows" :key="game.id" :class="[game.status, mark]">
         <component
           :is="offline ? 'div' : RouterLink"
           v-bind="offline ? {} : { to: { name: 'game', params: { id: game.id } } }"
@@ -58,15 +75,20 @@ const start = (id: string) =>
           <span class="cover"><GamePicture :game="pictureOf(game)" /></span>
           <span class="text">
             <b>{{ game.title }}</b>
-            <small v-if="noteOf(game)">{{ noteOf(game) }}</small>
-            <span v-if="working(game)" class="done" role="progressbar" :aria-label="game.status === 'loading' ? 'Download' : 'Entpacken'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percentOf(game)">
-              <span :style="{ width: `${percentOf(game) ?? 0}%` }" />
+            <small v-if="note">{{ note }}</small>
+            <span v-if="working(job)" class="done" role="progressbar" :aria-label="job.status === 'loading' ? 'Download' : 'Entpacken'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percentOf(job)">
+              <span :style="{ width: `${percentOf(job) ?? 0}%` }" />
             </span>
           </span>
         </component>
-        <button v-if="game.status === 'ready' && game.program" class="icon" :disabled="busy" :aria-label="`${game.title} starten`" @click="start(game.id)">
-          <MediaIcon name="play" />
-        </button>
+        <span class="buttons">
+          <button v-if="available" class="icon" :disabled="busy" :aria-label="`${game.title} aktualisieren`" title="Aktualisieren" @click="act(() => client.update(game.id, available.version))">
+            <MediaIcon name="update" />
+          </button>
+          <button v-if="game.status === 'ready' && game.program && !blocked(game.update)" class="icon" :disabled="busy" :aria-label="`${game.title} starten`" @click="act(() => client.start(game.id))">
+            <MediaIcon name="play" />
+          </button>
+        </span>
       </li>
     </ul>
     <p v-if="!games.length" class="none" role="status">Kein Treffer.</p>

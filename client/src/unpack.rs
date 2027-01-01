@@ -42,6 +42,12 @@ pub struct Entry {
     pub path: String,
     pub size: u64,
     pub crc: Option<u32>,
+    /// The server's version of a file that is not in an archive.
+    #[serde(default)]
+    pub tag: Option<String>,
+    /// The installed file that has the same content already, so this one is not written.
+    #[serde(skip)]
+    pub kept: Option<Kept>,
     #[serde(skip)]
     kind: EntryKind,
     #[serde(skip)]
@@ -51,13 +57,23 @@ pub struct Entry {
     index: usize,
 }
 
+/// An installed file, as it was when it was compared.
+#[derive(Clone)]
+pub struct Kept {
+    pub path: PathBuf,
+    pub size: u64,
+    pub modified: u64,
+}
+
 impl Entry {
     /// A file that is not in an archive.
-    pub fn plain(path: String, size: u64) -> Self {
+    pub fn plain(path: String, size: u64, tag: Option<String>) -> Self {
         Self {
             path,
             size,
             crc: None,
+            tag,
+            kept: None,
             kind: EntryKind::File,
             block: None,
             index: 0,
@@ -133,6 +149,8 @@ fn open_zip(source: &mut impl ReadSeek) -> io::Result<Content> {
             path: relative(&entry.name()?)?,
             size,
             crc,
+            tag: None,
+            kept: None,
             kind,
             block: Some(entries.len()),
             index,
@@ -165,6 +183,8 @@ fn open_7z(source: &mut impl ReadSeek) -> io::Result<Content> {
             path: relative(&file.name)?,
             size: file.size,
             crc: file.has_crc.then_some(file.crc as u32),
+            tag: None,
+            kept: None,
             kind: match (left_out, file.is_directory) {
                 (true, _) => EntryKind::LeftOut,
                 (_, true) => EntryKind::Folder,
@@ -198,7 +218,21 @@ fn open_7z(source: &mut impl ReadSeek) -> io::Result<Content> {
 impl Content {
     /// The files that get written.
     pub fn files(&self) -> impl Iterator<Item = &Entry> {
+        self.all_files().filter(|e| e.kept.is_none())
+    }
+
+    /// Every file of the archive, including the ones that are kept.
+    pub fn all_files(&self) -> impl Iterator<Item = &Entry> {
         self.entries.iter().filter(|e| e.kind == EntryKind::File)
+    }
+
+    /// Leaves out the files for which `installed` finds one with the same content.
+    pub fn keep(&mut self, mut installed: impl FnMut(&Entry) -> Option<Kept>) {
+        for entry in &mut self.entries {
+            if entry.kind == EntryKind::File {
+                entry.kept = installed(entry);
+            }
+        }
     }
 
     /// The files that are complete at `checkpoint`, and the one that is partly written with its
@@ -217,14 +251,14 @@ impl Content {
                 Some(block) if block == checkpoint.block && checkpoint.part.is_some() => {
                     let start = offset;
                     offset = offset.saturating_add(entry.size);
-                    if start < position && position < offset {
+                    if start < position && position < offset && entry.kept.is_none() {
                         current = Some((entry.path.as_str(), position - start));
                     }
                     offset <= position
                 }
                 Some(block) => block < checkpoint.block,
             };
-            if complete && entry.kind == EntryKind::File {
+            if complete && entry.kind == EntryKind::File && entry.kept.is_none() {
                 files.insert(entry.path.to_lowercase(), entry);
             }
         }
@@ -347,6 +381,9 @@ impl Run<'_> {
         let mut archive = ZipArchive::new(BufReader::new(source))?;
         for (number, entry) in content.entries.iter().enumerate().skip(from.block) {
             self.begin(number)?;
+            if entry.kept.is_some() {
+                continue;
+            }
             let path = self.path(entry)?;
             if entry.kind == EntryKind::Folder {
                 fs::create_dir_all(path)?;
@@ -370,7 +407,8 @@ impl Run<'_> {
         from: Checkpoint,
     ) -> io::Result<()> {
         let content = self.content;
-        for entry in content.entries.iter().filter(|e| e.block.is_none()) {
+        let unpacked = content.entries.iter().filter(|e| e.block.is_none());
+        for entry in unpacked.filter(|e| e.kept.is_none()) {
             match entry.kind {
                 EntryKind::Folder => fs::create_dir_all(self.path(entry)?)?,
                 EntryKind::File => write(&mut io::empty(), &self.path(entry)?, 0, &mut |_| Ok(()))?,
@@ -379,6 +417,16 @@ impl Run<'_> {
         }
         let mut part = from.part;
         for (block, span) in content.blocks.iter().enumerate().skip(from.block) {
+            let mut held = content.entries[span.clone()]
+                .iter()
+                .filter(|e| e.block == Some(block))
+                .peekable();
+            // Nothing of this block has to be written, so it is not even read.
+            if held.peek().is_some() && held.all(|e| e.kept.is_some()) {
+                part = None;
+                self.begin(block)?;
+                continue;
+            }
             match part.take() {
                 Some(part) => self.lzma2(source, archive, block, Some(part))?,
                 None => {
@@ -425,6 +473,10 @@ impl Run<'_> {
                     return Ok(true);
                 }
                 let result = match entries.next() {
+                    // The next file only follows if this one is read.
+                    Some(entry) if entry.kept.is_some() => {
+                        io::copy(data, &mut io::sink()).map(|_| ())
+                    }
                     Some(entry) if entry.kind == EntryKind::File => {
                         self.path(entry).and_then(|path| {
                             write(data, &path, entry.size, &mut |written| {
@@ -549,7 +601,11 @@ impl Run<'_> {
             if end > from {
                 let skip = from.saturating_sub(start);
                 let take = position.min(end) - start - skip;
-                history.files.push_back((self.path(entry)?, skip, take));
+                let path = match &entry.kept {
+                    Some(kept) => kept.path.clone(),
+                    None => self.path(entry)?,
+                };
+                history.files.push_back((path, skip, take));
             }
             if end <= position {
                 output.current = number + 1;
@@ -560,16 +616,18 @@ impl Run<'_> {
         let length = position - output.start;
         if length > 0 {
             let entry = entries.get(output.current).ok_or_else(bad_checkpoint)?;
-            let mut file = File::options()
-                .write(true)
-                .open(self.path(entry)?)
-                .map_err(|_| bad_checkpoint())?;
-            if file.metadata()?.len() < length {
-                return Err(bad_checkpoint());
+            if entry.kept.is_none() {
+                let mut file = File::options()
+                    .write(true)
+                    .open(self.path(entry)?)
+                    .map_err(|_| bad_checkpoint())?;
+                if file.metadata()?.len() < length {
+                    return Err(bad_checkpoint());
+                }
+                file.set_len(length)?;
+                file.seek(SeekFrom::End(0))?;
+                output.file = Some(file);
             }
-            file.set_len(length)?;
-            file.seek(SeekFrom::End(0))?;
-            output.file = Some(file);
             output.hasher = Hasher::new_with_initial_len(part.crc, length);
         }
         Lzma2::resume(dictionary, size, position, &part.lzma, &mut history).map_err(|e| {
@@ -602,7 +660,7 @@ impl Output {
             }
             let (now, rest) = data.split_at(left.min(data.len() as u64) as usize);
             data = rest;
-            if entry.kind == EntryKind::File {
+            if entry.kind == EntryKind::File && entry.kept.is_none() {
                 if self.file.is_none() {
                     self.file = Some(create(&run.path(entry)?)?);
                 }
@@ -793,7 +851,7 @@ fn unsafe_name() -> io::Error {
 }
 
 /// The name as it is written below the target folder.
-fn relative(name: &str) -> io::Result<String> {
+pub fn relative(name: &str) -> io::Result<String> {
     let path = inside(Path::new(""), name).ok_or_else(unsafe_name)?;
     let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
     Ok(parts.join("/"))

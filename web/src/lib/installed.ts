@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { reactive } from "vue";
-import { client, inClient, type InstalledGame, type Overview } from "./client";
+import { client, inClient, type GameUpdate, type InstalledGame, type Overview } from "./client";
 
 /** The games on this computer, the same for the whole app. Stays empty in a browser. */
 export const installed = reactive({ loaded: false, folder: null, games: [] } as Overview & { loaded: boolean });
@@ -8,14 +8,26 @@ export const installed = reactive({ loaded: false, folder: null, games: [] } as 
 /** The system of this computer, as the versions of a game name it. */
 export const system = /Windows/.test(navigator.userAgent) ? "windows" : /Mac/.test(navigator.userAgent) ? "mac" : "linux";
 
+/** An installation, or the update of a game. */
+export type Job = InstalledGame | GameUpdate;
+
+/** Installed games can be played, even while their update loads. */
+export const isInstalled = ({ status }: InstalledGame) => status === "ready" || status === "running";
+
+export const working = ({ status }: Job) => status === "loading" || status === "unpacking";
+
+/** While its files are exchanged, a game cannot be started. */
+export const blocked = (update: GameUpdate | null) => !!update && (update.begun || update.status === "applying");
+
 /** Undefined as long as the size is unknown. */
-export const percentOf = ({ done, total }: InstalledGame) =>
+export const percentOf = ({ done, total }: Job) =>
   total ? Math.min(100, Math.floor((done / total) * 100)) : undefined;
 
-/** How far a game that is loading or unpacking has come, in words. */
-export function progressOf(game: InstalledGame) {
-  const name = game.status === "loading" ? "Lädt" : "Wird entpackt";
-  const percent = percentOf(game);
+/** How far a job that is loading, unpacking or applying has come, in words. */
+export function progressOf(job: Job) {
+  if (job.status === "applying") return "Wird eingerichtet …";
+  const name = job.status === "loading" ? "Lädt" : "Wird entpackt";
+  const percent = percentOf(job);
   return percent === undefined ? `${name} …` : `${name}, ${percent} %`;
 }
 

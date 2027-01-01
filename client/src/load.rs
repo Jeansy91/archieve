@@ -2,7 +2,7 @@
 //! server, so they are never stored, unless the server cannot send parts of a file.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
     fs::{self, File},
     io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
@@ -22,11 +22,14 @@ use zstd::{
     zstd_safe::DParameter,
 };
 
-use super::{Games, SYSTEM, Status, Wanted, blocking, clash, not_written, remove};
+use super::{
+    Games, SYSTEM, Status, Wanted, blocking, clash, not_written, remove,
+    update::{self, Old},
+};
 use crate::{
     connection::{Connection, UNREACHABLE, write_json},
     remote::{CHANGED, Remote},
-    unpack::{self, Checkpoint, Content, Entry, STOPPED, Steps, inside},
+    unpack::{self, Checkpoint, Content, Entry, STOPPED, Steps, inside, relative},
 };
 
 /// In the workshop, says how far the game is written.
@@ -59,6 +62,15 @@ struct Version {
 struct PackageInfo {
     name: String,
     is_archive: bool,
+    #[serde(default)]
+    version: Option<String>,
+    /// The version an incremental update needs. None for a complete one.
+    #[serde(default)]
+    from: Option<String>,
+    #[serde(default)]
+    system: String,
+    #[serde(default)]
+    size: u64,
 }
 
 #[derive(Deserialize)]
@@ -99,8 +111,26 @@ struct Step {
     remote: Option<Box<Remote>>,
     /// The directory of an archive, once it could be read.
     content: Option<Arc<Content>>,
-    /// The files it puts into the game, as far as they are known.
+    /// Every file of it, as far as they are known. For an unpacked package in the order of
+    /// `package.files`.
+    all: Vec<Entry>,
+    /// The files it puts into the game: those of `all` that are not kept.
     written: Vec<Entry>,
+    /// It only holds what changed since another version.
+    incremental: bool,
+}
+
+/// What was loaded.
+pub(super) struct Loaded {
+    pub(super) version: Option<String>,
+    /// What starts the game according to the server.
+    pub(super) start_file: Option<String>,
+    /// Every file of the packages together, written or kept. Later packages win.
+    pub(super) files: Vec<Entry>,
+    /// What deletion lists name, in lower case.
+    pub(super) removed: BTreeSet<String>,
+    /// The first package is a whole version.
+    pub(super) complete: bool,
 }
 
 impl Step {
@@ -108,19 +138,35 @@ impl Step {
         self.remote.is_none()
     }
 
+    /// The files that have to be loaded, with their place while they are stored.
+    fn wanted(&self) -> impl Iterator<Item = (&RemoteFile, &(String, PathBuf))> {
+        let files = self.package.files.iter().zip(&self.sources);
+        files
+            .enumerate()
+            .filter(|(index, _)| {
+                self.package.is_archive || self.all.get(*index).is_none_or(|e| e.kept.is_none())
+            })
+            .map(|(_, file)| file)
+    }
+
     fn size(&self) -> u64 {
-        self.package.files.iter().map(|f| f.size).sum()
+        self.wanted().map(|(f, _)| f.size).sum()
     }
 
     /// How much of the stored files is there.
     fn stored(&self) -> u64 {
-        let files = self.package.files.iter().zip(&self.sources);
-        files
+        self.wanted()
             .map(|(file, (_, target))| size_of(target).min(file.size))
             .sum()
     }
 
+    fn note_written(&mut self) {
+        let written = self.all.iter().filter(|e| e.kept.is_none());
+        self.written = written.cloned().collect();
+    }
+
     fn know(&mut self, content: Content) {
+        self.all = content.all_files().cloned().collect();
         self.written = content.files().cloned().collect();
         self.content = Some(Arc::new(content));
     }
@@ -178,8 +224,8 @@ impl Steps for Saver {
 }
 
 impl Games {
-    /// Writes the whole game into `game`, and returns the version and the file that starts it
-    /// according to the server.
+    /// Writes the game into `game`. For an update of `old`, only what it does not have yet.
+    /// Returns None if `old` is up to date.
     pub(super) async fn load_game(
         &self,
         connection: &Connection,
@@ -187,12 +233,15 @@ impl Games {
         workshop: &Path,
         game: &Path,
         mut stop: watch::Receiver<bool>,
-    ) -> Result<(Option<String>, Option<String>), String> {
+        old: Option<Arc<Old>>,
+    ) -> Result<Option<Loaded>, String> {
         let planned = tokio::select! {
-            planned = self.plan(connection, wanted, workshop) => planned,
+            planned = self.plan(connection, wanted, workshop, old.as_deref()) => planned,
             _ = stop.wait_for(|stop| *stop) => Err(STOPPED.into()),
         };
-        let (version, start_file, mut steps) = planned?;
+        let Some((version, start_file, mut steps)) = planned? else {
+            return Ok(None);
+        };
         for (index, step) in steps.iter_mut().enumerate() {
             if !step.package.is_archive {
                 continue;
@@ -209,6 +258,18 @@ impl Games {
             }
         }
 
+        if let Some(old) = old {
+            let comparing = blocking(move || {
+                keep(&mut steps, &old);
+                Ok(steps)
+            });
+            // Checksums of large files take a while. Comparing only reads, so it may just go on.
+            steps = tokio::select! {
+                steps = comparing => steps.map_err(|e| damaged(&e))?,
+                _ = stop.wait_for(|stop| *stop) => return Err(STOPPED.into()),
+            };
+        }
+
         let (mut steps, mut progress) = resume(steps, workshop, game).await?;
         self.check_space(workshop, &steps, progress.package)?;
         let mut again = false;
@@ -217,7 +278,7 @@ impl Games {
                 connection, &wanted.id, workshop, game, &mut steps, &progress, &stop,
             );
             match filled.await {
-                Ok(()) => return Ok((version, start_file)),
+                Ok(()) => return Ok(Some(loaded(version, start_file, &steps, workshop))),
                 Err(Trouble::Text(text)) => return Err(text),
                 Err(Trouble::Checkpoint) => {
                     start_anew(workshop, game)?;
@@ -237,9 +298,14 @@ impl Games {
         connection: &Connection,
         wanted: &Wanted,
         workshop: &Path,
-    ) -> Result<(Option<String>, Option<String>, Vec<Step>), String> {
+        old: Option<&Old>,
+    ) -> Result<Option<(Option<String>, Option<String>, Vec<Step>)>, String> {
         let address = format!("/api/games/{}", wanted.id);
-        let start_file = self.load_page(connection, &wanted.id, &address).await;
+        // An update leaves the picture of the game as it is.
+        let cover = old.is_none();
+        let start_file = self
+            .load_page(connection, &wanted.id, &address, cover)
+            .await;
         let offered: Offered = connection.read(&format!("{address}/versions")).await?;
         let version = offered
             .versions
@@ -247,22 +313,35 @@ impl Games {
             .find(|v| {
                 v.system == SYSTEM
                     && match &wanted.version {
-                        Some(_) => v.version == wanted.version,
-                        None => v.is_newest,
+                        Some(_) if old.is_none() => v.version == wanted.version,
+                        _ => v.is_newest,
                     }
             })
-            .ok_or("Dieses Spiel lässt sich auf diesem Computer noch nicht installieren.")?;
+            .ok_or(match old {
+                None => "Dieses Spiel lässt sich auf diesem Computer noch nicht installieren.",
+                Some(_) => "Für dieses Spiel gibt es auf diesem Computer kein Update.",
+            })?;
+        let names = match old {
+            None => version.packages,
+            Some(old) if update::same_version(&old.version, &version.version) => return Ok(None),
+            Some(old) => route(
+                old.version.as_deref(),
+                version.version.as_deref(),
+                version.packages,
+                &offered.packages,
+            ),
+        };
         let mut packages = Vec::new();
-        for name in version.packages {
+        let mut incremental = Vec::new();
+        for name in names {
             let package = query(&[("package", &name)]);
             let list: FileList = connection
                 .read(&format!("{address}/files?{package}"))
                 .await?;
+            let info = offered.packages.iter().find(|p| p.name == name);
+            incremental.push(info.is_some_and(|p| p.from.is_some()));
             packages.push(Package {
-                is_archive: offered
-                    .packages
-                    .iter()
-                    .any(|p| p.name == name && p.is_archive),
+                is_archive: info.is_some_and(|p| p.is_archive),
                 files: list.files,
                 name,
             });
@@ -300,23 +379,28 @@ impl Games {
                 format!("{address}/file?{path}")
             });
             let sources = addresses.zip(targets).collect();
-            let written = if package.is_archive {
+            let all: Vec<Entry> = if package.is_archive {
                 Vec::new()
             } else {
                 let files = package.files.iter();
                 files
-                    .map(|f| Entry::plain(f.path.replace('\\', "/"), f.size))
-                    .collect()
+                    .map(|f| {
+                        let path = relative(&f.path).map_err(|_| WRONG_NAMES)?;
+                        Ok(Entry::plain(path, f.size, Some(f.version.clone())))
+                    })
+                    .collect::<Result<_, String>>()?
             };
             steps.push(Step {
                 package,
                 sources,
                 remote: None,
                 content: None,
-                written,
+                written: all.clone(),
+                all,
+                incremental: incremental[index],
             });
         }
-        Ok((version.version, start_file, steps))
+        Ok(Some((version.version, start_file, steps)))
     }
 
     /// Fails if the drive has not enough room for what is still to be written.
@@ -326,7 +410,7 @@ impl Games {
             .enumerate()
             .map(|(index, step)| Stage {
                 waiting: if index >= start && step.is_stored() {
-                    step.package.files.iter().map(|f| on_disk(f.size)).sum()
+                    step.wanted().map(|(f, _)| on_disk(f.size)).sum()
                 } else {
                     0
                 },
@@ -342,8 +426,14 @@ impl Games {
         let needed = peak(&stages).saturating_sub(there);
         match (self.free_space)(workshop) {
             Ok(free) if free < needed => Err(format!(
-                "Auf dem Laufwerk fehlen noch {}. Das Spiel braucht {}, frei sind {}.",
+                "Auf dem Laufwerk fehlen noch {}. {} braucht {}, frei sind {}.",
                 format_size(needed - free, true),
+                // Only an update has this ending.
+                if workshop.to_string_lossy().ends_with("-update") {
+                    "Das Update"
+                } else {
+                    "Das Spiel"
+                },
                 format_size(needed, true),
                 format_size(free, false)
             )),
@@ -383,7 +473,7 @@ impl Games {
         for step in steps.iter().skip(start).filter(|step| step.is_stored()) {
             // Archives are compressed already.
             let compress = !step.package.is_archive;
-            for (file, (path, target)) in step.package.files.iter().zip(&step.sources) {
+            for (file, (path, target)) in step.wanted() {
                 tokio::select! {
                     loaded = self.load_file(connection, file, target, path, compress, &done) => loaded?,
                     _ = stopped.wait_for(|stop| *stop) => return Err(STOPPED.to_owned().into()),
@@ -451,6 +541,7 @@ impl Games {
                 });
                 stored = Some(archive);
             }
+            delete_listed(&steps[index], index, workshop, game).await?;
             let next = Progress {
                 package: index + 1,
                 ..Progress::default()
@@ -486,10 +577,7 @@ impl Games {
     /// Moves the files of an unpacked package from where they were loaded into the game.
     async fn move_files(&self, step: &Step, game: &Path) -> Result<(), String> {
         let moves: Option<Vec<(PathBuf, PathBuf)>> = step
-            .package
-            .files
-            .iter()
-            .zip(&step.sources)
+            .wanted()
             .map(|(file, (_, source))| Some((source.clone(), inside(game, &file.path)?)))
             .collect();
         let moves = moves.ok_or(WRONG_NAMES)?;
@@ -795,10 +883,168 @@ fn trouble(
     }
 }
 
+/// The cheapest way to the target version: the updates from the installed one, or the whole
+/// version if that is less to load or there is no such way.
+fn route(
+    installed: Option<&str>,
+    target: Option<&str>,
+    complete: Vec<String>,
+    packages: &[PackageInfo],
+) -> Vec<String> {
+    let (Some(installed), Some(target)) = (installed, target) else {
+        return complete;
+    };
+    let (installed, target) = (installed.to_lowercase(), target.to_lowercase());
+    // The cost of the cheapest way to each version, and its packages.
+    let mut open = HashMap::from([(installed, (0u64, Vec::new()))]);
+    let mut visited = HashSet::new();
+    while let Some(next) = open
+        .iter()
+        .filter(|(version, _)| !visited.contains(*version))
+        .min_by_key(|(version, (cost, way))| (*cost, way.len(), (*version).clone()))
+        .map(|(version, _)| version.clone())
+    {
+        if next == target {
+            let (cost, way) = open.remove(&next).unwrap_or_default();
+            let whole = packages.iter().filter(|p| complete.contains(&p.name));
+            let whole = whole.fold(0u64, |sum, p| sum.saturating_add(p.size));
+            return if cost <= whole { way } else { complete };
+        }
+        visited.insert(next.clone());
+        let (cost, way) = open[&next].clone();
+        let updates = packages.iter().filter(|p| {
+            p.system == SYSTEM && p.from.as_ref().is_some_and(|f| f.to_lowercase() == next)
+        });
+        for package in updates {
+            let Some(version) = package.version.as_ref().map(|v| v.to_lowercase()) else {
+                continue;
+            };
+            let cost = cost.saturating_add(package.size);
+            if open.get(&version).is_none_or(|(known, _)| cost < *known) {
+                let mut way = way.clone();
+                way.push(package.name.clone());
+                open.insert(version, (cost, way));
+            }
+        }
+    }
+    complete
+}
+
+/// Marks the files that the installed game has already, so that they are neither loaded nor
+/// written. Only those that one package brings, as a later one would have to replace them.
+fn keep(steps: &mut [Step], old: &Old) {
+    // A stored archive is unpacked as a whole, and it is not known yet what it holds.
+    if steps.iter().any(|s| s.package.is_archive && s.is_stored()) {
+        return;
+    }
+    let mut count = HashMap::new();
+    for entry in steps.iter().flat_map(|s| &s.all) {
+        *count.entry(entry.path.to_lowercase()).or_insert(0) += 1;
+    }
+    let installed = old.installed();
+    let mut find = |entry: &Entry| {
+        let path = entry.path.to_lowercase();
+        (count.get(&path) == Some(&1) && !update::is_reserved(&path))
+            .then(|| installed.same(entry))
+            .flatten()
+    };
+    for step in steps {
+        if let Some(content) = step.content.as_mut().and_then(Arc::get_mut) {
+            content.keep(&mut find);
+            step.all = content.all_files().cloned().collect();
+        } else {
+            for entry in &mut step.all {
+                entry.kept = find(entry);
+            }
+        }
+        step.note_written();
+    }
+}
+
+/// If the package brought a deletion list, notes what it names and removes that and the list
+/// from the game. In a complete package, only the list itself.
+async fn delete_listed(
+    step: &Step,
+    index: usize,
+    workshop: &Path,
+    game: &Path,
+) -> Result<(), String> {
+    let Some(list) = step.all.iter().find(|e| update::is_deletion_list(&e.path)) else {
+        return Ok(());
+    };
+    let note = deletions(workshop, index);
+    let removed = match read_note(&note) {
+        Some(removed) => removed,
+        None => {
+            let own: HashSet<String> = step.all.iter().map(|e| e.path.to_lowercase()).collect();
+            let mut removed = Vec::new();
+            if step.incremental {
+                let bytes = inside(game, &list.path).and_then(|path| fs::read(path).ok());
+                let listed = bytes.and_then(|bytes| update::parse_deletions(&bytes));
+                let listed = listed.ok_or_else(|| {
+                    format!(
+                        "Die Löschliste im Paket „{}“ ist ungültig. Es wurde nichts geändert.",
+                        step.package.name
+                    )
+                })?;
+                removed.extend(listed.into_iter().filter(|path| !own.contains(path)));
+            }
+            removed.push(list.path.to_lowercase());
+            write_json(&note, &removed).map_err(|e| not_written(&e))?;
+            removed
+        }
+    };
+    let game = game.to_path_buf();
+    blocking(move || update::remove_files(&game, &removed.into_iter().collect()))
+        .await
+        .map_err(|e| not_written(&e))
+}
+
+fn read_note(path: &Path) -> Option<Vec<String>> {
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+fn loaded(
+    version: Option<String>,
+    start_file: Option<String>,
+    steps: &[Step],
+    workshop: &Path,
+) -> Loaded {
+    let mut files = BTreeMap::new();
+    let mut removed = BTreeSet::new();
+    for (index, step) in steps.iter().enumerate() {
+        for entry in &step.all {
+            let path = entry.path.to_lowercase();
+            if !update::is_reserved(&path) {
+                removed.remove(&path);
+                files.insert(path, entry.clone());
+            }
+        }
+        for path in read_note(&deletions(workshop, index)).unwrap_or_default() {
+            if !update::is_reserved(&path) {
+                files.remove(&path);
+                removed.insert(path);
+            }
+        }
+    }
+    Loaded {
+        version,
+        start_file,
+        files: files.into_values().collect(),
+        removed,
+        complete: steps.first().is_some_and(|s| !s.incremental),
+    }
+}
+
 /// Removes what is written of the game, so that it begins anew.
 fn start_anew(workshop: &Path, game: &Path) -> Result<(), String> {
     if game.exists() {
         remove(game).map_err(|e| not_written(&e))?;
+    }
+    for entry in fs::read_dir(workshop).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with("deleted-") {
+            fs::remove_file(entry.path()).map_err(|e| not_written(&e))?;
+        }
     }
     match fs::remove_file(workshop.join(PROGRESS)) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(not_written(&e)),
@@ -819,15 +1065,19 @@ async fn resume(
         // Archives that are gone by now have left a list of their files.
         for (index, step) in steps.iter_mut().enumerate().take(progress.package) {
             if step.package.is_archive && step.content.is_none() {
-                step.written = fs::read(listing(workshop, index))
+                step.all = fs::read(listing(workshop, index))
                     .ok()
                     .and_then(|bytes| serde_json::from_slice(&bytes).ok())
                     .unwrap_or_default();
+                step.note_written();
             }
         }
         let folder = game.to_path_buf();
+        let removed: Vec<Vec<String>> = (0..=progress.package.min(steps.len()))
+            .map(|index| read_note(&deletions(workshop, index)).unwrap_or_default())
+            .collect();
         let (returned, progress, intact) = blocking(move || {
-            let intact = is_complete(&folder, &steps, &progress);
+            let intact = is_complete(&folder, &steps, &progress, &removed);
             Ok((steps, progress, intact))
         })
         .await
@@ -842,18 +1092,21 @@ async fn resume(
 }
 
 /// Whether everything that `progress` counts as written is still there.
-fn is_complete(game: &Path, steps: &[Step], progress: &Progress) -> bool {
+fn is_complete(game: &Path, steps: &[Step], progress: &Progress, removed: &[Vec<String>]) -> bool {
     if progress.package > steps.len() {
         return false;
     }
     // Later ones win.
     let mut files = HashMap::new();
-    for step in &steps[..progress.package] {
-        if step.package.is_archive && step.content.is_none() && step.written.is_empty() {
+    for (index, step) in steps[..progress.package].iter().enumerate() {
+        if step.package.is_archive && step.content.is_none() && step.all.is_empty() {
             return false;
         }
         for entry in &step.written {
             files.insert(entry.path.to_lowercase(), entry);
+        }
+        for path in removed.get(index).into_iter().flatten() {
+            files.remove(path);
         }
     }
     if let Some(step) = steps.get(progress.package) {
@@ -880,6 +1133,10 @@ fn is_complete(game: &Path, steps: &[Step], progress: &Progress) -> bool {
                 files.remove(&path);
             }
         }
+    }
+    // A list may have been applied already.
+    for path in removed.get(progress.package).into_iter().flatten() {
+        files.remove(path);
     }
     unpack::is_intact(game, files.into_values())
 }
@@ -982,6 +1239,11 @@ fn package_folder(workshop: &Path, index: usize) -> PathBuf {
     workshop.join("load").join(index.to_string())
 }
 
+/// Says what the deletion list of a package removed.
+fn deletions(workshop: &Path, index: usize) -> PathBuf {
+    workshop.join(format!("deleted-{index}.json"))
+}
+
 /// Says which files a stored archive has written.
 fn listing(workshop: &Path, index: usize) -> PathBuf {
     workshop.join(format!("files-{index}.json"))
@@ -1004,7 +1266,7 @@ mod tests {
         games::tests::{ID, Setup},
         unpack::tests::zip,
     };
-    use std::{collections::BTreeMap, sync::atomic::AtomicU32};
+    use std::sync::atomic::AtomicU32;
 
     const SOLID: &[u8] = include_bytes!("../tests/solid.7z");
     const MIXED: &[u8] = include_bytes!("../tests/mixed.7z");
@@ -1086,7 +1348,7 @@ mod tests {
                 let path = entry.path();
                 if path.is_dir() {
                     folders.push(path);
-                } else if entry.file_name() != ".archieve.json" {
+                } else if !entry.file_name().to_string_lossy().starts_with(".archieve") {
                     let relative = path.strip_prefix(folder).unwrap().to_owned();
                     found.insert(relative, fs::read(&path).unwrap());
                 }

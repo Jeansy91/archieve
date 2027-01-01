@@ -22,6 +22,8 @@ use crate::{
 
 #[path = "load.rs"]
 mod load;
+#[path = "update.rs"]
+mod update;
 
 /// Where downloads wait inside the games folder until a game is complete.
 const WORKSHOP: &str = ".archieve";
@@ -30,6 +32,7 @@ const MARKER: &str = ".archieve.json";
 /// In the workshop, says that everything is unpacked and only has to move to its place.
 const READY: &str = "ready";
 const INTERRUPTED: &str = "Die Installation wurde unterbrochen.";
+const UPDATE_INTERRUPTED: &str = "Das Update wurde unterbrochen.";
 const SYSTEM: &str = if cfg!(windows) {
     "windows"
 } else if cfg!(target_os = "macos") {
@@ -56,6 +59,12 @@ struct Installed {
     folder: PathBuf,
     /// What starts the game, relative to its folder. None if the user has to choose.
     program: Option<String>,
+    /// An update is exchanging files of the game, so it cannot be started.
+    #[serde(default)]
+    unfinished: bool,
+    /// Where the last update put files of the user aside.
+    #[serde(default)]
+    aside: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -67,6 +76,19 @@ struct Wanted {
     /// The games folder it was started in. It stays there, even if the user chooses another one.
     #[serde(default)]
     folder: PathBuf,
+    /// An update of an installed game.
+    #[serde(default)]
+    update: bool,
+}
+
+impl Wanted {
+    fn workshop(&self) -> PathBuf {
+        let workshop = self.folder.join(WORKSHOP);
+        match self.update {
+            true => workshop.join(format!("{}-update", self.id)),
+            false => workshop.join(&self.id),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -92,6 +114,7 @@ pub enum Status {
     Waiting,
     Loading,
     Unpacking,
+    Applying,
     Failed,
 }
 
@@ -118,6 +141,28 @@ pub struct Shown {
     program: Option<String>,
     /// Changes with the picture. None if there is none.
     picture: Option<u64>,
+    update: Option<Updating>,
+    aside: Option<String>,
+}
+
+/// An update on its way.
+#[derive(Serialize)]
+pub struct Updating {
+    version: Option<String>,
+    status: Status,
+    done: u64,
+    total: u64,
+    error: Option<String>,
+    /// Files of the game are half exchanged.
+    begun: bool,
+}
+
+/// What must not happen at the same time.
+#[derive(Default)]
+struct Busy {
+    running: Vec<String>,
+    /// Games whose files are being changed or removed.
+    changing: HashSet<String>,
 }
 
 #[derive(Serialize)]
@@ -131,7 +176,7 @@ pub struct Games {
     pictures: PathBuf,
     saved: Mutex<Saved>,
     jobs: Mutex<HashMap<String, Job>>,
-    running: Mutex<Vec<String>>,
+    busy: Mutex<Busy>,
     /// Games are installed one after the other.
     turn: tokio::sync::Mutex<()>,
     /// Tells the window to look again.
@@ -140,6 +185,9 @@ pub struct Games {
     free_space: fn(&Path) -> io::Result<u64>,
     /// The first wait before loading a file is tried again, halved.
     pause: Duration,
+    /// Applying an update stops after so many steps, as if the client had died.
+    #[cfg(test)]
+    crash_after: Option<usize>,
 }
 
 impl Games {
@@ -165,10 +213,14 @@ impl Games {
         saved
             .pending
             .retain(|wanted| valid_id(&wanted.id) && wanted.folder.is_absolute());
+        update::restore(&mut saved);
         let jobs = saved.pending.iter().map(|wanted| {
             let mut job = Job::new();
             job.status = Status::Failed;
-            job.error = Some(INTERRUPTED.into());
+            job.error = Some(match wanted.update {
+                true => UPDATE_INTERRUPTED.into(),
+                false => INTERRUPTED.into(),
+            });
             (wanted.id.clone(), job)
         });
         Self {
@@ -176,23 +228,25 @@ impl Games {
             file,
             pictures: folder.join("pictures"),
             saved: Mutex::new(saved),
-            running: Mutex::default(),
+            busy: Mutex::default(),
             turn: tokio::sync::Mutex::default(),
             changed: Box::new(changed),
             free_space: |folder| fs4::available_space(folder),
             pause: Duration::from_secs(1),
+            #[cfg(test)]
+            crash_after: None,
         }
     }
 
     pub fn overview(&self) -> Overview {
         let saved = self.current();
         let jobs = self.jobs.lock().unwrap();
-        let running = self.running.lock().unwrap();
+        let busy = self.busy.lock().unwrap();
         let installed = saved.games.iter().map(|game| Shown {
             id: game.id.clone(),
             title: game.title.clone(),
             version: game.version.clone(),
-            status: if running.contains(&game.id) {
+            status: if busy.running.contains(&game.id) {
                 Status::Running
             } else {
                 Status::Ready
@@ -202,8 +256,23 @@ impl Games {
             error: None,
             program: game.program.clone(),
             picture: self.picture_version(&game.id),
+            update: (saved.pending.iter())
+                .find(|w| w.update && w.id == game.id)
+                .and_then(|wanted| {
+                    let job = jobs.get(&wanted.id)?;
+                    Some(Updating {
+                        version: wanted.version.clone(),
+                        status: job.status,
+                        done: job.done.load(Ordering::Relaxed),
+                        total: job.total,
+                        error: job.error.clone(),
+                        begun: game.unfinished,
+                    })
+                }),
+            aside: game.aside.clone().filter(|a| Path::new(a).is_dir()),
         });
-        let pending = saved.pending.iter().filter_map(|wanted| {
+        let installing = saved.pending.iter().filter(|w| !w.update);
+        let pending = installing.filter_map(|wanted| {
             let job = jobs.get(&wanted.id)?;
             Some(Shown {
                 id: wanted.id.clone(),
@@ -215,6 +284,8 @@ impl Games {
                 error: job.error.clone(),
                 program: None,
                 picture: self.picture_version(&wanted.id),
+                update: None,
+                aside: None,
             })
         });
         let mut games: Vec<Shown> = installed.chain(pending).collect();
@@ -268,6 +339,7 @@ impl Games {
                 title: title.into(),
                 version,
                 folder,
+                update: false,
             });
         });
         if noted.is_err() {
@@ -320,6 +392,10 @@ impl Games {
         let failed = {
             let mut jobs = self.jobs.lock().unwrap();
             let Some(job) = jobs.get_mut(id) else { return };
+            // Files that are half exchanged can only be finished.
+            if job.status == Status::Applying || self.is_unfinished(id) {
+                return;
+            }
             job.stop.send_replace(true);
             let failed = job.status == Status::Failed;
             // No retry may begin while its files are being removed.
@@ -342,8 +418,16 @@ impl Games {
     }
 
     fn forget(&self, id: &str) {
+        let update = self
+            .current()
+            .pending
+            .iter()
+            .any(|w| w.id == id && w.update);
         let _ = self.change(|saved| saved.pending.retain(|w| w.id != id));
-        let _ = fs::remove_file(self.pictures.join(id));
+        // The game that was to be updated keeps its picture.
+        if !update {
+            let _ = fs::remove_file(self.pictures.join(id));
+        }
         self.jobs.lock().unwrap().remove(id);
     }
 
@@ -361,9 +445,11 @@ impl Games {
         let id = id.to_owned();
         move || {
             let Some(wanted) = wanted else { return Ok(()) };
-            delete_settled(&wanted.folder, &protected, &id)?;
+            if !wanted.update {
+                delete_settled(&wanted.folder, &protected, &id)?;
+            }
             // If the drive is gone, there is nothing that could be done.
-            let _ = remove(&wanted.folder.join(WORKSHOP).join(&id));
+            let _ = remove(&wanted.workshop());
             Ok(())
         }
     }
@@ -386,8 +472,11 @@ impl Games {
     ) -> Result<(), String> {
         let wanted = self.current().pending.into_iter().find(|w| w.id == id);
         let wanted = wanted.ok_or(INTERRUPTED)?;
+        if wanted.update {
+            return self.update_game(connection, &wanted, stop).await;
+        }
         let games = wanted.folder.clone();
-        let workshop = games.join(WORKSHOP).join(id);
+        let workshop = wanted.workshop();
         let game = workshop.join("game");
 
         // An earlier attempt may have got as far as moving the game to its place.
@@ -410,9 +499,15 @@ impl Games {
                     Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(not_written(&e)),
                     _ => {}
                 }
-                let (version, start_file) = self
-                    .load_game(connection, &wanted, &workshop, &game, stop.clone())
-                    .await?;
+                let loaded = self
+                    .load_game(connection, &wanted, &workshop, &game, stop.clone(), None)
+                    .await?
+                    .ok_or(INTERRUPTED)?;
+                let (version, start_file) = (loaded.version, loaded.start_file);
+                let (folder, files) = (game.clone(), loaded.files);
+                blocking(move || update::note_installed(&folder, &files))
+                    .await
+                    .map_err(|e| not_written(&e))?;
                 let ready = Ready {
                     wanted: wanted.version.clone(),
                     version,
@@ -452,6 +547,8 @@ impl Games {
                 version,
                 folder: folder.clone(),
                 program: program.clone(),
+                unfinished: false,
+                aside: None,
             });
         })?;
         // Only now, so that nothing is loaded again if saving failed.
@@ -462,14 +559,21 @@ impl Games {
 
     pub async fn uninstall(&self, id: &str) -> Result<(), String> {
         let game = self.game(id)?;
-        if self.running.lock().unwrap().iter().any(|r| r == id) {
-            return Err("Das Spiel läuft noch. Beende es zuerst.".into());
-        }
+        let _changing = self.begin_removal(id)?;
+        let leftover = update::workshop_of(&game.folder, id);
         let (folder, protected, owner) = (game.folder, self.protected(id), id.to_owned());
         tokio::task::spawn_blocking(move || delete(&folder, &protected, &owner))
             .await
             .map_err(|e| format!("Das Spiel lässt sich nicht löschen: {e}"))??;
-        self.change(|saved| saved.games.retain(|g| g.id != id))?;
+        self.change(|saved| {
+            saved.games.retain(|g| g.id != id);
+            saved.pending.retain(|w| w.id != id);
+        })?;
+        // A failed update goes with the game.
+        self.jobs.lock().unwrap().remove(id);
+        if let Some(workshop) = leftover {
+            let _ = tokio::task::spawn_blocking(move || remove(&workshop)).await;
+        }
         let _ = fs::remove_file(self.pictures.join(id));
         (self.changed)();
         Ok(())
@@ -506,6 +610,9 @@ impl Games {
 
     pub fn start(self: &Arc<Self>, id: &str) -> Result<(), String> {
         let game = self.game(id)?;
+        if game.unfinished {
+            return Err("Das letzte Update ist noch nicht fertig. Setze es zuerst fort.".into());
+        }
         let chosen = game
             .program
             .ok_or("Wähle zuerst, welche Datei das Spiel startet.")?;
@@ -517,16 +624,25 @@ impl Games {
             )
         })?;
         {
-            let mut running = self.running.lock().unwrap();
-            if running.iter().any(|r| r == id) {
+            let mut busy = self.busy.lock().unwrap();
+            // Looked at under the lock, so that no update begins in between.
+            if self.is_unfinished(id) {
+                return Err(
+                    "Das letzte Update ist noch nicht fertig. Setze es zuerst fort.".into(),
+                );
+            }
+            if busy.changing.contains(id) {
+                return Err("Das Spiel wird gerade aktualisiert oder gelöscht.".into());
+            }
+            if busy.running.iter().any(|r| r == id) {
                 return Err("Das Spiel läuft schon.".into());
             }
-            running.push(id.into());
+            busy.running.push(id.into());
         }
         let started = programs::start(&program);
         let (games, id) = (self.clone(), id.to_owned());
         let ended = move || {
-            games.running.lock().unwrap().retain(|r| *r != id);
+            games.busy.lock().unwrap().running.retain(|r| *r != id);
             (games.changed)();
         };
         match started {
@@ -565,10 +681,18 @@ impl Games {
         Some(age.as_millis() as u64)
     }
 
-    /// Keeps the cover, and returns the file that starts the game, if the server knows it.
-    async fn load_page(&self, connection: &Connection, id: &str, address: &str) -> Option<String> {
+    /// Keeps the cover if asked to, and returns the file that starts the game, if the server
+    /// knows it.
+    async fn load_page(
+        &self,
+        connection: &Connection,
+        id: &str,
+        address: &str,
+        keep_cover: bool,
+    ) -> Option<String> {
         let page = connection.read::<serde_json::Value>(address).await.ok()?;
-        if let Some(cover) = page["cover"].as_str()
+        if keep_cover
+            && let Some(cover) = page["cover"].as_str()
             && let Some(media) = connection.media(cover, None).await
         {
             self.keep_picture(id, &media.bytes);
@@ -905,6 +1029,11 @@ mod tests {
         pub(super) compressed: Vec<(String, u64)>,
         /// How many bytes of files were sent.
         pub(super) sent: usize,
+        /// The versions as the server lists them, with their packages and whether it is the
+        /// newest. Without any, all packages make up version 1.0.
+        pub(super) releases: Vec<(String, Vec<String>, bool)>,
+        /// The "from" and "version" of the packages that are updates.
+        pub(super) updates: HashMap<String, (String, String)>,
     }
 
     fn version(bytes: &[u8]) -> String {
@@ -956,10 +1085,28 @@ mod tests {
             let packages: Vec<_> = remote
                 .packages
                 .iter()
-                .map(|p| serde_json::json!({ "name": p.0, "isArchive": p.1 }))
+                .map(|p| {
+                    let update = remote.updates.get(&p.0);
+                    serde_json::json!({
+                        "name": p.0,
+                        "isArchive": p.1,
+                        "system": SYSTEM,
+                        "size": p.2.iter().map(|f| f.1.len()).sum::<usize>(),
+                        "from": update.map(|u| &u.0),
+                        "version": update.map(|u| &u.1),
+                    })
+                })
                 .collect();
+            let mut versions: Vec<_> = remote
+                .releases
+                .iter()
+                .map(|(version, packages, newest)| serde_json::json!({ "version": version, "system": SYSTEM, "isNewest": newest, "packages": packages }))
+                .collect();
+            if versions.is_empty() {
+                versions.push(serde_json::json!({ "version": "1.0", "system": SYSTEM, "isNewest": true, "packages": names }));
+            }
             return json(serde_json::json!({
-                "versions": [{ "version": "1.0", "system": SYSTEM, "isNewest": true, "packages": names }],
+                "versions": versions,
                 "packages": packages,
             }));
         }
@@ -1505,6 +1652,8 @@ mod tests {
             version: None,
             folder: inner.join("Innen"),
             program: None,
+            unfinished: false,
+            aside: None,
         };
         fs::create_dir(&other.folder).unwrap();
         setup.games.change(|saved| saved.games.push(other)).unwrap();
@@ -1519,6 +1668,7 @@ mod tests {
                     title: "Unterwegs".into(),
                     version: None,
                     folder: inner.clone(),
+                    update: false,
                 });
             })
             .unwrap();

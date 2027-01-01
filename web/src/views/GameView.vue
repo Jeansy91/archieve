@@ -28,6 +28,9 @@ const listOf = (isNewest: boolean) => {
   return list?.length ? list : null;
 };
 
+const olderVersions = "Ältere Versionen";
+const showOlder = ref(false);
+
 const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
   const { edition, genre, year, developer, addedAt, size } = game.value;
@@ -37,7 +40,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     ["Erschienen", year],
     ["Entwickler", developer],
     ["Version", listOf(true)],
-    ["Ältere Versionen", listOf(false)],
+    [olderVersions, listOf(false)],
     ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
@@ -119,8 +122,15 @@ onMounted(() =>
           <img v-if="game.cover" :src="game.cover" alt="" />
           <dl class="facts">
             <div v-for="[name, value] in facts" :key="name">
-              <dt>{{ name }}</dt>
-              <dd v-if="Array.isArray(value)">
+              <dt v-if="name === olderVersions && Array.isArray(value)">
+                <button :aria-expanded="showOlder" @click="showOlder = !showOlder">
+                  {{ name }}
+                  <span>{{ value.length }}</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
+                </button>
+              </dt>
+              <dt v-else>{{ name }}</dt>
+              <dd v-if="Array.isArray(value)" v-show="name !== olderVersions || showOlder">
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>
                 </ul>

@@ -56,6 +56,7 @@ public record MatchChange(
 /// <param name="De">Markdown, null if the entry has no German text.</param>
 public record EntryPreview(string? De, string? En, List<PreviewPicture> Pictures, string? Problem);
 
+/// <summary>A picture that an entry offers.</summary>
 /// <param name="Id">The same for the same picture, whichever entry shows it.</param>
 /// <param name="Shop">"Steam", "GOG" or "SteamGridDB".</param>
 /// <param name="Title">What the entry is called.</param>

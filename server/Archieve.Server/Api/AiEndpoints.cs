@@ -23,11 +23,18 @@ public record AiChange(string? Provider, string? Address, string? Model, string?
     public override string ToString() => $"{Provider} {Model}";
 }
 
+/// <summary>How far a requested new text of one game is.</summary>
+/// <param name="State">"idle", "writing", "paused" or "failed".</param>
+/// <param name="Problem">Why the writer pauses, or why it gave up on this game.</param>
+/// <param name="PausedUntil">Only for "paused": it goes on then by itself.</param>
+public record WritingStatus(string State, string? Problem = null, DateTimeOffset? PausedUntil = null);
+
 /// <summary>Which AI writes the descriptions, for admins only.</summary>
 public static class AiEndpoints
 {
     private const int MaxModel = 200;
     private const int MaxKey = 500;
+    private const string NoGame = "Dieses Spiel gibt es nicht mehr.";
 
     public static void Map(RouteGroupBuilder api)
     {
@@ -35,6 +42,7 @@ public static class AiEndpoints
         admin.MapGet("/ai", Get);
         admin.MapPut("/ai", Put);
         admin.MapPost("/ai/models", Models);
+        admin.MapGet("/games/{id:guid}/description/rewrite", Rewriting);
         admin.MapPost("/games/{id:guid}/description/rewrite", Rewrite);
     }
 
@@ -139,6 +147,17 @@ public static class AiEndpoints
         return null;
     }
 
+    private static async Task<IResult> Rewriting(Guid id, ArchieveDb db, IDescriptionWriter writer, WriterSchedule schedule)
+    {
+        if (await db.Games.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return Problems.NotFound(NoGame);
+        var status = !game.WritingRequested || !writer.IsConfigured ? new WritingStatus("idle")
+            : !schedule.CanTry(id) ? new WritingStatus("failed", schedule.FailureOf(id))
+            : schedule.PausedUntil is { } until ? new WritingStatus("paused", schedule.Problem, until)
+            : new WritingStatus("writing");
+        return Results.Ok(status);
+    }
+
     private static async Task<IResult> Rewrite(Guid id, DetailsFetcher fetcher, IDescriptionWriter writer)
     {
         if (!writer.IsConfigured)
@@ -150,7 +169,7 @@ public static class AiEndpoints
                 "Zu diesem Spiel gibt es laut Zuordnung keinen Eintrag. Ordne zuerst einen zu."),
             WritingRequest.NotMatched => Problems.Conflict(
                 "Das Spiel ist noch nicht zugeordnet, weil eine Webseite nicht antwortet. Versuche es später noch einmal."),
-            _ => Problems.NotFound("Dieses Spiel gibt es nicht mehr."),
+            _ => Problems.NotFound(NoGame),
         };
     }
 }

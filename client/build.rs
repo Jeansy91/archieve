@@ -22,6 +22,9 @@ fn main() {
         "start",
         "remote",
         "set_remote",
+        "renewal",
+        "renew",
+        "set_playing",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
         .expect("the build of Tauri failed");

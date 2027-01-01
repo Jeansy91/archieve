@@ -13,7 +13,11 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
-use crate::orders::{Host, Orders};
+use crate::{
+    games::Games,
+    orders::{Host, Orders},
+    renewal,
+};
 
 /// The argument of the start together with the computer.
 pub const HIDDEN: &str = "--hidden";
@@ -44,6 +48,26 @@ impl Host for App {
 
     fn games_changed(&self) {
         let _ = self.0.emit("games", ());
+    }
+}
+
+impl renewal::Host for App {
+    fn hidden(&self) -> bool {
+        let window = self.0.get_webview_window("main");
+        window.is_some_and(|w| matches!(w.is_visible(), Ok(false)))
+            && self.0.tray_by_id(TRAY).is_some()
+    }
+
+    fn occupied(&self) -> Option<&'static str> {
+        self.0.state::<Arc<Games>>().occupied()
+    }
+
+    fn changed(&self) {
+        let _ = self.0.emit("renewal", ());
+    }
+
+    fn quit(&self) {
+        self.0.exit(0);
     }
 }
 

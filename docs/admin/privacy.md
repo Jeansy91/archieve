@@ -1,6 +1,6 @@
 # Privacy and security
 
-There is no telemetry, no account with us and no cloud. Your browser and the client talk only to your server.
+There is no telemetry, no account with us and no cloud. Your browser and the client talk only to your server, also for updates of the client.
 
 ## What leaves your server
 

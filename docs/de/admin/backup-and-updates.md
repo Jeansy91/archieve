@@ -73,4 +73,4 @@ Das ist richtig so. Die Bibliothek zeigt jetzt nur [Spiele, die sich installiere
 
 Baust du das Image selbst, nimm `docker compose up -d --build` statt `pull` und `up`.
 
-Den Client aktualisierst du, indem du ihn von deinem Server [neu herunterlädst](../user/windows-client.md#installieren) und über den alten installierst. Installierte Spiele bleiben.
+Die Windows-Clients [aktualisieren sich danach selbst](../user/windows-client.md#neue-versionen-des-clients) von deinem Server. Nur Version 0.1.0 des Clients musst du einmal [neu herunterladen](../user/windows-client.md#installieren) und über den alten installieren. Selbst gebaute Images enthalten keinen Client, dort bleibt es beim Herunterladen von Hand.

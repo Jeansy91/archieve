@@ -15,6 +15,20 @@ The client shows the same library as the browser and can also install, update, s
 
 You get the client that belongs to the version of your server. If the server has none, for example because its image was built by hand, the button leads to the [latest release](https://github.com/Jeansy91/archieve/releases/latest) on GitHub: take the file ending in `-setup.exe`. The release also has its SHA-256 checksum.
 
+## New versions of the client
+
+The client keeps itself up to date. It regularly asks your server whether it has a newer client, downloads it in the background and installs it when that disturbs nobody:
+
+- when you close Archieve,
+- at the next start, if it was not possible before,
+- while Archieve [waits next to the clock](install-from-web.md#connect-a-pc) and no game or music is playing and nothing is being installed.
+
+While the window is open, nothing restarts by itself. **Einstellungen** (settings) at the top of the client shows the version, and **Jetzt neu starten** installs a new one right away. Your games and settings stay.
+
+The client always follows your server: when the server is updated, the clients come after it. It never goes back to an older version, not even if the server does. Every update is signed, and the client refuses files that are not from Archieve, even if they come from your server.
+
+Version 0.1.0 cannot do this yet. Download the client from your server once more and install it over the old one. A client that you have built yourself does not update itself.
+
 ## Install a game
 
 Open its page and click **Installieren**. A window opens that shows the version and the folder the game goes to, with its free space. If there are several versions or folders, you choose them there. **Installieren** in that window starts the download, **Abbrechen** closes it.

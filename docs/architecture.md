@@ -38,6 +38,8 @@ Archives are unpacked while they are downloaded and never stored. The client has
 
 `orders.rs` carries out the orders from the web, if the user has allowed it. It can only begin an installation and cancel what an order has begun. `shell.rs` keeps the client running next to the clock.
 
+`renewal.rs` keeps the client itself up to date, from the installer in the server's image. All builds of `main` have the same version, so what counts is the build number, the number of commits. It is part of the comment that is signed together with the installer, so a server can neither offer a changed file nor an old one as new. The client has the public key (`client/update.pub`), the private one is only in the environment `client-signing` on GitHub.
+
 ## Roadmap
 
 None of this exists yet:

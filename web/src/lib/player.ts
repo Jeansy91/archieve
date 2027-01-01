@@ -2,6 +2,7 @@ import { computed, reactive } from "vue";
 import { extraAddress, extraPart } from "./api";
 import { inClient } from "./client";
 import type { Track } from "./extras";
+import { playing } from "./renewal";
 
 export interface Playlist {
   gameId: string;
@@ -25,8 +26,14 @@ export const player = reactive({
 export const currentTrack = computed(() => player.list?.tracks[player.index]);
 
 const audio = new Audio();
-audio.onplay = () => (player.playing = true);
-audio.onpause = () => (player.playing = false);
+audio.onplay = () => {
+  player.playing = true;
+  playing("music", true);
+};
+audio.onpause = () => {
+  player.playing = false;
+  playing("music", false);
+};
 audio.ontimeupdate = () => (player.time = audio.currentTime);
 audio.ondurationchange = () => (player.duration = Number.isFinite(audio.duration) ? audio.duration : 0);
 audio.onended = () => step(1);

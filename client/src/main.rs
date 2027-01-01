@@ -9,6 +9,7 @@ mod lzma;
 mod orders;
 mod programs;
 mod remote;
+mod renewal;
 mod shell;
 mod unpack;
 
@@ -17,6 +18,7 @@ use std::{path::PathBuf, sync::Arc};
 use connection::{Answer, Connection};
 use games::{Choice, Games, Overview};
 use orders::Orders;
+use renewal::Renewal;
 use serde::Serialize;
 use tauri::{
     AppHandle, Emitter, Manager, State, UriSchemeContext, UriSchemeResponder, Wry,
@@ -77,7 +79,10 @@ async fn download(
     name: String,
     app: AppHandle,
     connection: State<'_, Arc<Connection>>,
+    renewal: State<'_, Arc<Renewal>>,
 ) -> Result<String, String> {
+    // No update of the client cuts it off.
+    let _downloading = renewal.downloading();
     let folder = app
         .path()
         .download_dir()
@@ -280,6 +285,27 @@ async fn set_remote(enabled: bool, orders: State<'_, Arc<Orders>>) -> Result<(),
     }
 }
 
+/// The version of the client, and how updating it is going.
+#[tauri::command]
+fn renewal(renewal: State<'_, Arc<Renewal>>) -> renewal::Status {
+    renewal.status()
+}
+
+/// Installs the new version of the client right away, if that cuts nothing off.
+#[tauri::command]
+async fn renew(renewal: State<'_, Arc<Renewal>>) -> Result<(), String> {
+    let renewal = renewal.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || renewal.apply_now())
+        .await
+        .map_err(|_| "Das hat nicht geklappt. Bitte versuche es noch einmal.")?
+}
+
+/// Whether the window plays music or a video.
+#[tauri::command]
+fn set_playing(playing: bool, renewal: State<'_, Arc<Renewal>>) {
+    renewal.set_playing(playing);
+}
+
 /// Pictures, music and videos: "archieve://localhost/api/games/…/cover" is fetched from the server, with the user's session.
 fn media(
     context: UriSchemeContext<'_, Wry>,
@@ -369,13 +395,27 @@ fn main() {
             refresh_starts,
             start,
             remote,
-            set_remote
+            set_remote,
+            renewal,
+            renew,
+            set_playing
         ])
         .on_window_event(shell::window_event)
         .setup(|app| {
             let folder = app.path().app_local_data_dir()?;
             let connection = Arc::new(Connection::load(folder.join("connection.json")));
             app.manage(connection.clone());
+            let renewal = Arc::new(Renewal::load(
+                folder.join("renewal"),
+                renewal::BUILD,
+                connection.clone(),
+                shell::App(app.handle().clone()),
+            ));
+            // A new version that is already here goes in before anything shows.
+            if renewal.apply_at_start(std::env::args().any(|a| a == shell::HIDDEN)) {
+                std::process::exit(0);
+            }
+            app.manage(renewal.clone());
             let wake = Arc::new(Notify::new());
             let (window, agent) = (app.handle().clone(), wake.clone());
             let games = Arc::new(Games::load(&folder, move || {
@@ -388,15 +428,22 @@ fn main() {
             app.manage(orders.clone());
             shell::open(app.handle());
             tauri::async_runtime::spawn(async move { orders.run().await });
+            tauri::async_runtime::spawn(renewal.run());
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("Archieve could not start");
-    app.run(|_app, _event| {
+    app.run(|app, event| {
+        // Closing Archieve is the moment to install a new version without anyone noticing.
+        if let tauri::RunEvent::Exit = event
+            && let Some(renewal) = app.try_state::<Arc<Renewal>>()
+        {
+            renewal.apply_on_exit();
+        }
         // A click on the icon in the dock brings a hidden window back.
         #[cfg(target_os = "macos")]
-        if let tauri::RunEvent::Reopen { .. } = _event {
-            shell::show(_app);
+        if let tauri::RunEvent::Reopen { .. } = event {
+            shell::show(app);
         }
     });
 }

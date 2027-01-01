@@ -15,6 +15,20 @@ Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem i
 
 Du bekommst den Client, der zur Version deines Servers gehört. Hat der Server keinen, etwa weil sein Image selbst gebaut ist, führt der Knopf zur [neuesten Version](https://github.com/Jeansy91/archieve/releases/latest) auf GitHub: Nimm dort die Datei mit der Endung `-setup.exe`. Dort steht auch ihre SHA-256-Prüfsumme.
 
+## Neue Versionen des Clients
+
+Der Client hält sich selbst aktuell. Er fragt deinen Server regelmäßig, ob der einen neueren Client hat, lädt ihn im Hintergrund und spielt ihn ein, wenn es niemanden stört:
+
+- wenn du Archieve schließt,
+- beim nächsten Start, falls es vorher nicht ging,
+- während Archieve [neben der Uhr wartet](install-from-web.md#einen-pc-verbinden) und weder ein Spiel noch Musik läuft und nichts installiert wird.
+
+Solange das Fenster offen ist, startet nichts von selbst neu. Unter **Einstellungen** oben im Client steht die Version, und **Jetzt neu starten** spielt eine neue sofort ein. Deine Spiele und Einstellungen bleiben.
+
+Der Client folgt immer deinem Server: Wird der Server aktualisiert, ziehen die Clients nach. Auf eine ältere Version geht er nie zurück, auch wenn der Server das tut. Jedes Update ist signiert, und der Client lehnt Dateien ab, die nicht von Archieve stammen, auch wenn sie von deinem Server kommen.
+
+Version 0.1.0 kann das noch nicht. Lade den Client dafür noch einmal von deinem Server herunter und installiere ihn über den alten. Ein selbst gebauter Client aktualisiert sich nicht.
+
 ## Ein Spiel installieren
 
 Öffne seine Seite und klicke auf **Installieren**. Es öffnet sich ein Fenster mit der Version und dem Ordner, in den das Spiel kommt, samt freiem Platz. Gibt es mehrere Versionen oder Ordner, wählst du sie dort aus. **Installieren** in diesem Fenster startet den Download, **Abbrechen** schließt es.

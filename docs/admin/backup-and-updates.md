@@ -73,4 +73,4 @@ This is expected. The library now shows only [games that are ready to install](g
 
 If you build the image yourself, use `docker compose up -d --build` instead of `pull` and `up`.
 
-Update the client by [downloading it again](../user/windows-client.md#install-it) from your server and installing it over the old one. Installed games stay.
+The Windows clients then [update themselves](../user/windows-client.md#new-versions-of-the-client) from your server. Only version 0.1.0 of the client has to be [downloaded again](../user/windows-client.md#install-it) once and installed over the old one. Images that you have built yourself contain no client, so there you keep downloading it by hand.

@@ -5,6 +5,7 @@ import AppLogo from "./AppLogo.vue";
 import MediaIcon from "./MediaIcon.vue";
 import { inClient } from "./lib/client";
 import { activeCount } from "./lib/installs";
+import { renewal } from "./lib/renewal";
 import { manages, session } from "./lib/session";
 import { wishNews } from "./lib/wishes";
 
@@ -19,10 +20,15 @@ const waitingText = (waiting: number) => (waiting === 1 ? "1 Wunsch wartet auf d
 const waiting = computed(() => (manages.value ? wishNews.waiting : 0));
 const wishLabel = computed(() => (wishNews.news ? `Wünsche, ${newsText(wishNews.news)}` : undefined));
 const adminLabel = computed(() => (waiting.value ? `Verwaltung, ${waitingText(waiting.value)}` : undefined));
+const renewalText = "neue Version bereit";
+const renewalReady = computed(() => (renewal.status?.state === "ready" ? 1 : 0));
+const settingsLabel = computed(() => (renewalReady.value ? `Einstellungen, ${renewalText}` : undefined));
 // What the menu button tells while the links are hidden.
-const menuCount = computed(() => (administering.value ? 0 : wishNews.news + waiting.value));
+const menuCount = computed(() => (administering.value ? 0 : wishNews.news + waiting.value + renewalReady.value));
 const menuLabel = computed(() => {
-  const parts = [wishNews.news && newsText(wishNews.news), waiting.value && waitingText(waiting.value)].filter(Boolean);
+  const parts = [wishNews.news && newsText(wishNews.news), waiting.value && waitingText(waiting.value), renewalReady.value && renewalText].filter(
+    Boolean,
+  );
   return menuCount.value ? ["Menü", ...parts].join(", ") : undefined;
 });
 
@@ -120,7 +126,9 @@ onUnmounted(() => {
           </div>
           <div class="menu-group">
             <RouterLink v-if="!inClient" to="/windows-client">Client</RouterLink>
-            <RouterLink v-if="inClient" to="/einstellungen">Einstellungen</RouterLink>
+            <RouterLink v-if="inClient" to="/einstellungen" :aria-label="settingsLabel">
+              Einstellungen<span v-if="renewalReady" class="tag" aria-hidden="true">{{ renewalReady }}</span>
+            </RouterLink>
             <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
             <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
             <RouterLink v-if="manages" to="/verwaltung" class="button quiet admin-link" :aria-label="adminLabel">

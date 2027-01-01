@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from "vue";
+import { computed, defineAsyncComponent, onUnmounted, ref, watch } from "vue";
 import MediaViewer from "./MediaViewer.vue";
 import { extraAddress, previewAddress, type ExtraFile } from "./lib/api";
+import { playing } from "./lib/renewal";
 
 // Large, and most visits do not need it.
 const PdfPages = defineAsyncComponent(() => import("./PdfPages.vue"));
@@ -12,6 +13,11 @@ const emit = defineEmits<{ close: []; download: [ExtraFile] }>();
 
 const file = computed(() => props.files[index.value]!);
 const broken = ref("");
+
+// A video that is taken off the page does not always say that it stopped.
+const stopped = () => playing("video", false);
+watch([file, broken], stopped);
+onUnmounted(stopped);
 </script>
 
 <template>
@@ -21,7 +27,15 @@ const broken = ref("");
     </template>
     <p v-if="broken === file.path" role="alert">Diese Datei lässt sich nicht anzeigen. Lade sie herunter, um sie zu öffnen.</p>
     <img v-else-if="file.view === 'image'" :src="previewAddress(id, file, true)" :alt="file.name" @error="broken = file.path" />
-    <video v-else-if="file.view === 'video'" :src="extraAddress(id, file)" controls autoplay @error="broken = file.path"></video>
+    <video
+      v-else-if="file.view === 'video'"
+      :src="extraAddress(id, file)"
+      controls
+      autoplay
+      @play="playing('video', true)"
+      @pause="stopped"
+      @error="broken = file.path"
+    ></video>
     <PdfPages v-else :id="id" :file="file" @failed="broken = file.path" />
   </MediaViewer>
 </template>

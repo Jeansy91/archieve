@@ -12,6 +12,8 @@ use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, header, redi
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use url::Url;
 
+use crate::unpack::is_device;
+
 const COOKIE: &str = "archieve_session";
 pub const UNREACHABLE: &str = "Der Server ist nicht erreichbar.";
 pub const NOT_SAVED: &str = "Die Einstellungen lassen sich nicht speichern.";
@@ -372,7 +374,11 @@ pub fn file_name(name: &str) -> String {
             }
         })
         .collect();
-    name.trim_matches(['.', ' ']).to_owned()
+    let mut name = name.trim_matches(['.', ' ']).to_owned();
+    if is_device(&name) {
+        name.insert(name.find('.').unwrap_or(name.len()), '_');
+    }
+    name
 }
 
 fn content_type(response: &Response) -> String {
@@ -415,7 +421,7 @@ fn api(server: &Url, path: &str) -> Option<Url> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::sync::{
         Arc,
@@ -437,7 +443,9 @@ mod tests {
     }
 
     /// A server that gives each request to `answer` and sends back what it returns.
-    async fn serve(answer: impl Fn(&str) -> String + Send + Sync + 'static) -> String {
+    pub async fn serve<T: Into<Vec<u8>>>(
+        answer: impl Fn(&str) -> T + Send + Sync + 'static,
+    ) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap().to_string();
         let answer = Arc::new(answer);
@@ -447,8 +455,8 @@ mod tests {
                 tokio::spawn(async move {
                     let mut buffer = vec![0; 4096];
                     let length = stream.read(&mut buffer).await.unwrap_or(0);
-                    let text = answer(&String::from_utf8_lossy(&buffer[..length]));
-                    let _ = stream.write_all(text.as_bytes()).await;
+                    let bytes = answer(&String::from_utf8_lossy(&buffer[..length])).into();
+                    let _ = stream.write_all(&bytes).await;
                 });
             }
         });
@@ -502,6 +510,21 @@ mod tests {
             "/konto",
         ] {
             assert_eq!(api(&server, wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
+    fn file_names_work_everywhere() {
+        for (name, expected) in [
+            ("CON", "CON_"),
+            ("nul.txt", "nul_.txt"),
+            (" com1. ", "com1_"),
+            ("Lpt3.tar.gz", "Lpt3_.tar.gz"),
+            ("Spiel. . ", "Spiel"),
+            ("...", ""),
+            ("Konsole", "Konsole"),
+        ] {
+            assert_eq!(file_name(name), expected, "{name:?}");
         }
     }
 

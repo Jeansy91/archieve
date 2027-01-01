@@ -3,10 +3,13 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
 };
 
 const DEEPEST: usize = 6;
+const HELPERS: [&str; 9] = [
+    "unins", "setup", "install", "crash", "redist", "dxweb", "vc_", "dotnet", "updater",
+];
 
 /// Files that start something, best guess first. Relative to the game's folder, with "/" between folders.
 pub fn candidates(folder: &Path, title: &str) -> Vec<String> {
@@ -18,7 +21,11 @@ pub fn candidates(folder: &Path, title: &str) -> Vec<String> {
 
 /// The program that is clearly the right one. None means that the user has to choose.
 pub fn obvious(candidates: &[String], title: &str) -> Option<String> {
-    match candidates {
+    let games: Vec<&String> = candidates
+        .iter()
+        .filter(|path| rank(path, title).0 < HELPER)
+        .collect();
+    match games[..] {
         [] => None,
         [only] => Some(only.clone()),
         [first, second, ..] => {
@@ -28,10 +35,15 @@ pub fn obvious(candidates: &[String], title: &str) -> Option<String> {
     }
 }
 
+/// The fit of installers, crash reporters and the like, which nobody wants to play.
+const HELPER: u8 = 3;
+
 /// How well the name fits, then how deep it lies.
 fn rank(path: &str, title: &str) -> (u8, usize) {
     let (_, name) = path.rsplit_once('/').unwrap_or(("", path));
-    let name = plain(name.rsplit_once('.').map_or(name, |(stem, _)| stem));
+    let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    let (lower, wanted) = (stem.to_lowercase(), title.to_lowercase());
+    let name = plain(stem);
     let title = plain(title);
     let fit = if name == title {
         0
@@ -40,6 +52,10 @@ fn rank(path: &str, title: &str) -> (u8, usize) {
     } else {
         2
     };
+    // "Crash Bandicoot.exe" is not a crash reporter, but "GothicSetup.exe" is an installer.
+    let mut helpers = HELPERS.iter().filter(|h| lower.contains(*h)).peekable();
+    let helper = helpers.peek().is_some() && (fit == 2 || helpers.any(|h| !wanted.contains(h)));
+    let fit = if helper && fit > 0 { HELPER } else { fit };
     (fit, path.matches('/').count())
 }
 
@@ -76,23 +92,21 @@ fn is_helper_folder(name: &str) -> bool {
 
 fn is_program(name: &str) -> bool {
     let name = name.to_lowercase();
-    let Some((stem, ending)) = name.rsplit_once('.') else {
+    let Some((_, ending)) = name.rsplit_once('.') else {
         return false;
     };
-    let starts = if cfg!(windows) {
+    if cfg!(windows) {
         ending == "exe"
     } else {
         ["x86_64", "x86", "sh", "appimage"].contains(&ending)
-    };
-    // Installers, crash reporters and the like, which nobody wants to play.
-    let helpers = [
-        "unins", "setup", "install", "crash", "redist", "dxweb", "vc_", "dotnet", "updater",
-    ];
-    starts && !helpers.iter().any(|h| stem.contains(h))
+    }
 }
 
+/// Returns once the started program has ended.
+pub type Wait = Box<dyn FnOnce() + Send>;
+
 /// Starts the program in its own folder, where most games expect to be.
-pub fn start(program: &Path) -> io::Result<Child> {
+pub fn start(program: &Path) -> io::Result<Wait> {
     let folder = program.parent().ok_or(io::ErrorKind::NotFound)?;
     #[cfg(unix)]
     {
@@ -106,22 +120,78 @@ pub fn start(program: &Path) -> io::Result<Child> {
         .spawn();
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
         const ELEVATION_REQUIRED: i32 = 740;
-        const NO_WINDOW: u32 = 0x0800_0000;
         if matches!(&result, Err(e) if e.raw_os_error() == Some(ELEVATION_REQUIRED)) {
-            // Only the shell can ask the user for administrator rights. The paths are
-            // handed over as variables, so that no name is taken for a command.
-            return quiet(&mut Command::new("powershell.exe"))
-                .args(["-NoProfile", "-NonInteractive", "-Command"])
-                .arg("Start-Process -FilePath $env:ARCHIEVE_PROGRAM -WorkingDirectory $env:ARCHIEVE_FOLDER -Wait")
-                .env("ARCHIEVE_PROGRAM", program)
-                .env("ARCHIEVE_FOLDER", folder)
-                .creation_flags(NO_WINDOW)
-                .spawn();
+            return elevated(program, folder);
         }
     }
-    result
+    let mut child = result?;
+    Ok(Box::new(move || {
+        let _ = child.wait();
+    }))
+}
+
+/// Only the shell can ask the user for administrator rights.
+#[cfg(windows)]
+fn elevated(program: &Path, folder: &Path) -> io::Result<Wait> {
+    use std::os::windows::{
+        ffi::OsStrExt,
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    };
+    use windows_sys::Win32::{
+        System::{
+            Com::{
+                COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
+            },
+            Threading::{INFINITE, WaitForSingleObject},
+        },
+        UI::{
+            Shell::{
+                SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+            },
+            WindowsAndMessaging::SW_SHOWNORMAL,
+        },
+    };
+
+    let wide = |text: &std::ffi::OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
+    let (file, folder) = (wide(program.as_os_str()), wide(folder.as_os_str()));
+    let verb = wide("runas".as_ref());
+    // SAFETY: all fields of this C structure may be zero.
+    let mut info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    info.cbSize = size_of::<SHELLEXECUTEINFOW>() as u32;
+    // NOASYNC, as this thread has no message loop.
+    info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    info.lpVerb = verb.as_ptr();
+    info.lpFile = file.as_ptr();
+    info.lpDirectory = folder.as_ptr();
+    info.nShow = SW_SHOWNORMAL;
+    // SAFETY: the strings end in zero and live until the call returns. The shell asks for COM,
+    // which is only closed again if it was opened here.
+    let (started, error) = unsafe {
+        let com = CoInitializeEx(
+            std::ptr::null(),
+            (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32,
+        );
+        let started = ShellExecuteExW(&mut info);
+        let error = io::Error::last_os_error();
+        if com >= 0 {
+            CoUninitialize();
+        }
+        (started, error)
+    };
+    if started == 0 {
+        return Err(error);
+    }
+    // SAFETY: with NOCLOSEPROCESS the handle is ours to close, which dropping it does.
+    let process =
+        (!info.hProcess.is_null()).then(|| unsafe { OwnedHandle::from_raw_handle(info.hProcess) });
+    Ok(Box::new(move || {
+        // Without a handle, there is nothing to wait for.
+        if let Some(process) = process {
+            // SAFETY: the handle is open until the end of this block.
+            unsafe { WaitForSingleObject(process.as_raw_handle(), INFINITE) };
+        }
+    }))
 }
 
 fn quiet(command: &mut Command) -> &mut Command {
@@ -166,6 +236,33 @@ mod tests {
         assert_eq!(clear(&["GothicII_x64.exe", "GothicII_x86.exe"]), None);
         assert_eq!(clear(&["a.exe", "b.exe"]), None);
         assert_eq!(clear(&[]), None);
+        assert_eq!(clear(&["unins000.exe", "a.exe"]).unwrap(), "a.exe");
+        assert_eq!(clear(&["setup.exe", "CrashReporter.exe"]), None);
+        assert_eq!(clear(&["unins000.exe"]), None);
+        assert_eq!(
+            clear(&["GothicIISetup.exe", "GothicII.exe"]).unwrap(),
+            "GothicII.exe"
+        );
+    }
+
+    #[test]
+    fn helpers_come_last_unless_they_are_the_game() {
+        let folder = std::env::temp_dir().join(format!("archieve-{}-helpers", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let ending = if cfg!(windows) { "exe" } else { "sh" };
+        let name = |stem: &str| format!("{stem}.{ending}");
+        for stem in ["Crash Bandicoot", "CrashReporter", "setup", "zzz"] {
+            fs::write(folder.join(name(stem)), b"").unwrap();
+        }
+        let found = candidates(&folder, "Crash Bandicoot");
+        assert_eq!(
+            found,
+            ["Crash Bandicoot", "zzz", "CrashReporter", "setup"].map(name)
+        );
+        assert_eq!(
+            obvious(&found, "Crash Bandicoot"),
+            Some(name("Crash Bandicoot"))
+        );
     }
 
     #[test]

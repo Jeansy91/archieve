@@ -2,12 +2,14 @@
 import { computed, onMounted, ref } from "vue";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import ExtrasTeaser from "../ExtrasTeaser.vue";
+import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MarkdownText from "../MarkdownText.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
+import { inClient } from "../lib/client";
 import { formatSize } from "../lib/games";
 import { session } from "../lib/session";
 
@@ -43,7 +45,8 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     ["Herkunft", isGog ? "GOG" : ""],
     ["Version", listOf(true)],
     [olderVersions, listOf(false)],
-    ["Installieren", versions.value?.length === 0 ? "Noch nicht möglich" : ""],
+    // The client says this next to its install button.
+    ["Installieren", !inClient && versions.value?.length === 0 ? "Noch nicht möglich" : ""],
     ["Größe", formatSize(size)],
     ["Hinzugefügt", formatDate(addedAt)],
   ];
@@ -102,6 +105,7 @@ onMounted(() =>
       </div>
       <div class="about">
         <div>
+          <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
           <DescriptionEditor
             v-if="describing"
             :game="game"

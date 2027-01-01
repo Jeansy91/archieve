@@ -131,6 +131,8 @@ pub fn inside(root: &Path, name: &str) -> Option<PathBuf> {
         match part {
             "." => continue,
             "" | ".." => return None,
+            // Windows drops them, so ".. " would lead out as well.
+            _ if part.ends_with(['.', ' ']) || is_device(part) => return None,
             // "C:" would be a drive, and "a.txt:b" a hidden stream.
             _ if part.contains(':') || part.contains(char::is_control) => return None,
             _ => path.push(part),
@@ -138,6 +140,22 @@ pub fn inside(root: &Path, name: &str) -> Option<PathBuf> {
         is_empty = false;
     }
     (!is_empty).then_some(path)
+}
+
+/// Names that Windows takes for a device, whatever the ending.
+pub fn is_device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name);
+    let stem = stem.trim_end_matches(' ').to_ascii_uppercase();
+    match stem.as_str() {
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$" => true,
+        _ => stem
+            .strip_prefix("COM")
+            .or_else(|| stem.strip_prefix("LPT"))
+            .is_some_and(|n| {
+                let mut n = n.chars();
+                matches!(n.next(), Some('0'..='9' | '¹' | '²' | '³')) && n.next().is_none()
+            }),
+    }
 }
 
 #[cfg(test)]
@@ -181,8 +199,26 @@ pub mod tests {
             "a:b",
             "a//b",
             "a\0",
+            "a/.. /b",
+            "...",
+            "a./b",
+            "b ",
+            "CON",
+            "a/nul.txt",
+            "Com1",
+            "com0",
+            "COM¹",
+            "lpt².txt",
+            "Lpt³",
+            "lpt9.tar.gz",
+            "aux .c",
+            "conin$",
+            "CONOUT$",
         ] {
             assert_eq!(inside(root, wrong), None, "{wrong:?}");
+        }
+        for fine in ["console", "com10", "com⁴", "nullable.txt", ".hidden"] {
+            assert_eq!(inside(root, fine), Some(root.join(fine)), "{fine}");
         }
     }
 

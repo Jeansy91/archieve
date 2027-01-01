@@ -69,6 +69,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tokio",
  "url",
+ "windows-sys 0.61.2",
  "zip",
 ]
 

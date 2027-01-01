@@ -78,6 +78,17 @@ fn games(games: State<'_, Arc<Games>>) -> Overview {
     games.overview()
 }
 
+/// Runs what touches many files away from the window's thread.
+async fn background<T: Send + 'static>(
+    games: &Arc<Games>,
+    work: impl FnOnce(Arc<Games>) -> T + Send + 'static,
+) -> Result<T, String> {
+    let games = games.clone();
+    tauri::async_runtime::spawn_blocking(move || work(games))
+        .await
+        .map_err(|_| "Das hat nicht geklappt. Bitte versuche es noch einmal.".into())
+}
+
 /// Lets the user choose where new games go. Returns false if they changed their mind.
 #[tauri::command]
 async fn choose_games_folder(app: AppHandle, games: State<'_, Arc<Games>>) -> Result<bool, String> {
@@ -98,7 +109,7 @@ async fn choose_games_folder(app: AppHandle, games: State<'_, Arc<Games>>) -> Re
     let folder = folder
         .into_path()
         .map_err(|_| "Dieser Ordner lässt sich nicht verwenden.")?;
-    games.set_folder(folder)?;
+    background(&games, move |games| games.set_folder(folder)).await??;
     let _ = app.emit("games", ());
     Ok(true)
 }
@@ -122,8 +133,8 @@ fn install(
 }
 
 #[tauri::command]
-fn cancel_install(id: String, games: State<'_, Arc<Games>>) {
-    games.cancel(&id);
+async fn cancel_install(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+    background(&games, move |games| games.cancel(&id)).await
 }
 
 #[tauri::command]
@@ -132,18 +143,22 @@ async fn uninstall(id: String, games: State<'_, Arc<Games>>) -> Result<(), Strin
 }
 
 #[tauri::command]
-fn programs_of(id: String, games: State<'_, Arc<Games>>) -> Result<Vec<String>, String> {
-    games.programs(&id)
+async fn programs_of(id: String, games: State<'_, Arc<Games>>) -> Result<Vec<String>, String> {
+    background(&games, move |games| games.programs(&id)).await?
 }
 
 #[tauri::command]
-fn choose_program(id: String, program: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
-    games.choose_program(&id, &program)
+async fn choose_program(
+    id: String,
+    program: String,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.choose_program(&id, &program)).await?
 }
 
 #[tauri::command]
-fn start(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
-    games.start(&id)
+async fn start(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
+    background(&games, move |games| games.start(&id)).await?
 }
 
 /// Pictures, music and videos: "archieve://localhost/api/games/…/cover" is fetched from the server, with the user's session.

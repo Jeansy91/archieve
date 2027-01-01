@@ -84,6 +84,15 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<long>("Size")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("StartFileLinux")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartFileMac")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartFileWindows")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT");

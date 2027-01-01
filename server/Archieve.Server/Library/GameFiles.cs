@@ -75,6 +75,24 @@ public class GameFiles(GamesFolder folder)
         return current;
     }
 
+    /// <summary>
+    /// Checks the path of a start file, as an admin or "game.nfo" names it. It must stay inside the game on every
+    /// system, but need not exist: it may lie inside an archive.
+    /// </summary>
+    /// <param name="path">With "/", or null if the input is empty.</param>
+    public static bool TryStartFile(string? input, out string? path)
+    {
+        var value = input?.Trim().Replace('\\', '/') ?? "";
+        path = null;
+        if (value == "")
+            return true;
+        if (value.Length > 1000 || value.Any(c => char.IsControl(c) || c == ':')
+            || value.Split('/').Any(part => part is "" || part[0] == ' ' || part[^1] is '.' or ' '))
+            return false;
+        path = value;
+        return true;
+    }
+
     public static string PathIn(DirectoryInfo root, FileInfo file) =>
         Path.GetRelativePath(root.FullName, file.FullName).Replace(Path.DirectorySeparatorChar, '/');
 

@@ -72,6 +72,8 @@ public class MediaTests
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/edition", new EditionChange("Kuchen <Edition>"), Ct);
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/description", new DescriptionChange("# Mein Text\n\nmit *Markdown*"), Ct);
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/versions/order", new VersionOrderChange(["b7", "v1.0"]), Ct);
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/windows", new StartFileChange(@"Bin\Portal.exe"), Ct);
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartFileChange("portal.sh"), Ct);
         page = await PageAsync(admin, page.Id);
 
         var folder = Path.Combine(server.Games, "Portal (2007)");
@@ -90,6 +92,7 @@ public class MediaTests
         Assert.Equal(
             (page.Title, "Kuchen <Edition>", "# Mein Text\n\nmit *Markdown*", true, "Action", "Valve", 2007, page.AddedAt, false),
             (again.Title, again.Edition, again.Description, again.HasOwnDescription, again.Genre, again.Developer, again.Year, again.AddedAt, again.DetailsPending));
+        Assert.Equal(new StartFiles("Bin/Portal.exe", "portal.sh", null), again.StartFiles);
         Assert.Equal(0, silent.Requests);
         foreach (var address in again.Pictures.Append(again.Cover!).Append(again.Logo!))
             Assert.Equal(FakeWeb.Picture, await admin2.GetByteArrayAsync(address, Ct));
@@ -129,6 +132,47 @@ public class MediaTests
         Assert.Equal(Png, await admin.GetByteArrayAsync(changed.Pictures[2], Ct));
         Assert.Equal("3 Stunden", XDocument.Load(nfo).Root!.Element("playtime")!.Value);
         Assert.False(File.Exists(Path.Combine(folder, "logo.jpg")));
+    }
+
+    [Fact]
+    public async Task Start_files_edited_in_the_folder_count_if_they_are_allowed()
+    {
+        await using var server = new TestServer(web: Web());
+        var (admin, page) = await AddPortalAsync(server);
+        var nfo = Path.Combine(server.Games, "Portal (2007)", "game.nfo");
+        foreach (var system in new[] { "windows", "linux", "mac" })
+            await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/{system}", new StartFileChange($"{system}.bin"), Ct);
+
+        async Task<StartFiles> EditAsync(Action<XElement> edit)
+        {
+            var document = XDocument.Load(nfo);
+            edit(document.Root!.Element("startfiles")!);
+            document.Save(nfo);
+            await ScanAsync(admin);
+            return (await PageAsync(admin, page.Id)).StartFiles;
+        }
+
+        var files = await EditAsync(start =>
+        {
+            start.Element("windows")!.Value = @" Bin\Other.exe ";
+            start.Element("linux")!.Value = "";
+            start.Element("mac")!.Value = "../x.exe";
+            start.Add(new XElement("android", "game.apk"));
+        });
+        Assert.Equal(new StartFiles("Bin/Other.exe", null, "mac.bin"), files);
+
+        files = await EditAsync(start => start.Element("windows")!.Remove());
+        Assert.Equal(new StartFiles("Bin/Other.exe", null, "mac.bin"), files);
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/edition", new EditionChange("Gold"), Ct);
+        var written = XDocument.Load(nfo).Root!.Element("startfiles")!;
+        Assert.Equal(("game.apk", "Bin/Other.exe"), (written.Element("android")!.Value, written.Element("windows")!.Value));
+
+        files = await EditAsync(start => start.Parent!.Element("startfiles")!.Remove());
+        Assert.Equal(new StartFiles("Bin/Other.exe", null, "mac.bin"), files);
+
+        // Writing again keeps what others added.
+        await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartFileChange("run.sh"), Ct);
+        Assert.Equal("run.sh", XDocument.Load(nfo).Root!.Element("startfiles")!.Element("linux")!.Value);
     }
 
     [Theory]

@@ -6,6 +6,8 @@ import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MarkdownText from "../MarkdownText.vue";
 import MatchPicker from "../MatchPicker.vue";
+import MediaViewer from "../MediaViewer.vue";
+import PictureStrip from "../PictureStrip.vue";
 import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
@@ -20,6 +22,14 @@ const props = defineProps<{ id: string }>();
 const { busy, error, run } = useAction();
 const game = ref<GamePage | null>(null);
 const searching = ref(false);
+// The first picture is the large one at the top of the page.
+const shots = computed(() => (game.value?.pictures.slice(1) ?? []).map((address, i) => ({ key: address, name: `Bild ${i + 1}`, address })));
+const viewing = ref<number | null>(null);
+const broken = ref("");
+function view(index: number) {
+  broken.value = "";
+  viewing.value = index;
+}
 const content = ref<GameVersions | null>(null);
 const versions = computed(() => content.value?.versions);
 // Systems share the names, so each one is sorted once.
@@ -226,9 +236,11 @@ onMounted(() =>
           </div>
           <p v-if="queued" role="status">Der neue Text wird im Hintergrund geschrieben.</p>
           <p v-if="rewriting.error.value" class="error" role="alert">{{ rewriting.error.value }}</p>
-          <div v-if="game.pictures.length > 1" class="shots">
-            <div v-for="picture in game.pictures.slice(1)" :key="picture"><img :src="picture" alt="" loading="lazy" /></div>
-          </div>
+          <PictureStrip v-if="shots.length" :pictures="shots" @view="view" />
+          <MediaViewer v-if="viewing !== null && shots[viewing]" v-model:index="viewing" :names="shots.map((s) => s.name)" @close="viewing = null">
+            <p v-if="broken === shots[viewing]!.address" role="alert">Dieses Bild lässt sich nicht anzeigen. Versuche es später noch einmal.</p>
+            <img v-else :src="shots[viewing]!.address" :alt="shots[viewing]!.name" @error="broken = shots[viewing]!.address" />
+          </MediaViewer>
           <ExtrasTeaser :id="id" />
         </div>
         <aside>

@@ -315,7 +315,8 @@ async function matches(): Promise<Matches> {
 
 export const api = {
   status: () => request<Status>("GET", "/status"),
-  setup: (name: string, password: string) => request<User>("POST", "/setup", { name, password }),
+  setup: (token: string, name: string, password: string) =>
+    request<User>("POST", "/setup", { token, name, password }),
   login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),
   register: (token: string, name: string, password: string) =>
     request<User>("POST", "/register", { token, name, password }),

@@ -16,10 +16,13 @@ docker compose pull
 docker compose up -d
 ```
 
-Öffne `http://<dein-server>:8080` und lege dein Konto an.
+Öffne `http://<dein-server>:8080` und lege dein Admin-Konto an. Die Seite fragt nach einem Token, damit niemand sonst deinen neuen Server übernehmen kann. Es steht im Protokoll:
 
-> [!IMPORTANT]
-> Mach das gleich nach dem Start. Wer die Seite zuerst öffnet, wird Admin.
+```sh
+docker compose logs archieve
+```
+
+Das Token gilt nur, bis es das erste Konto gibt. Startest du Archieve vorher neu, gibt es ein neues. Nimm also das letzte im Protokoll.
 
 ## Spiele hinzufügen
 

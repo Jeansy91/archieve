@@ -20,7 +20,7 @@ Only the latest release and the current `main` branch receive security fixes.
 
 ## Recommendations for operators
 
-- Create the admin account right after the first start: whoever opens the page first becomes the admin.
+- The first account needs a token from the server's log. Do not pass that log on before you have created the account.
 - Do not expose Archieve to the internet without HTTPS. Use a [reverse proxy](docs/admin/reverse-proxy.md) or, better, a VPN.
 - Enter your proxy in `ARCHIEVE_TRUSTED_PROXIES`, and only that.
 - Keep the backups of the database private. They contain the hashes of the passwords.

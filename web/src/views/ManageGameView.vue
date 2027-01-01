@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import ReleaseBar from "../ReleaseBar.vue";
+import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api, ApiError, type GamePage } from "../lib/api";
 import { loadManage, manage, stateTexts, useRelease } from "../lib/manage";
@@ -109,9 +110,14 @@ onMounted(() =>
     </template>
     <template v-else>
       <h1>Spiel</h1>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <p v-else role="status">Wird geladen …</p>
-      <RouterLink :to="{ name: 'admin-games' }">Alle Spiele verwalten</RouterLink>
+      <StatusNote v-if="error" kind="error" large>
+        {{ error }}
+        <template #actions><RouterLink :to="{ name: 'admin-games' }">Alle Spiele verwalten</RouterLink></template>
+      </StatusNote>
+      <template v-else>
+        <StatusNote kind="loading" large>Wird geladen …</StatusNote>
+        <RouterLink :to="{ name: 'admin-games' }">Alle Spiele verwalten</RouterLink>
+      </template>
     </template>
   </main>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { listen } from "@tauri-apps/api/event";
 import { onMounted, onUnmounted, ref } from "vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told } from "./lib/api";
 import { client, type Remote } from "./lib/client";
@@ -54,7 +55,7 @@ onUnmounted(() => void unlisten?.then((stop) => stop()));
         </p>
       </div>
     </div>
-    <p v-if="state?.problem" class="problem" role="status">{{ state.problem }}</p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <StatusNote v-if="state?.problem" role="status" kind="problem">{{ state.problem }}</StatusNote>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
   </section>
 </template>

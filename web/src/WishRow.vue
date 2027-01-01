@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import GamePicture from "./GamePicture.vue";
+import StatusNote from "./StatusNote.vue";
 import { formatDate, useAction } from "./lib/action";
 import { api, type Wish, type WishPrice, type WishState } from "./lib/api";
 
@@ -177,6 +178,6 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
       </button>
       <button type="button" class="quiet" :disabled="busy" @click="cancel">Abbrechen</button>
     </div>
-    <p v-if="error" class="more error" role="alert">{{ error }}</p>
+    <StatusNote v-if="error" class="more" kind="error">{{ error }}</StatusNote>
   </li>
 </template>

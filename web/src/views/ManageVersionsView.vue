@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useTemplateRef } from "vue";
 import StartEntries from "../StartEntries.vue";
+import StatusNote from "../StatusNote.vue";
 import SystemIcon, { systemNames } from "../SystemIcon.vue";
 import { api, ApiError, type GamePage, type GameVersion, type GameVersions, type ManagedGame, type System } from "../lib/api";
 import { formatSize } from "../lib/games";
@@ -137,8 +138,8 @@ const releases = computed(() => !props.game.isReady && assigned.value);
 </script>
 
 <template>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
-  <p v-if="!content && !error" role="status">Versionen werden gesucht …</p>
+  <StatusNote v-if="error" kind="error" :large="!content">{{ error }}</StatusNote>
+  <StatusNote v-if="!content && !error" kind="loading" large>Versionen werden gesucht …</StatusNote>
   <template v-else-if="content">
     <p v-if="entry?.state === 'gog'">Archieve hat den GOG-Installer erkannt. Hier ist nichts einzustellen.</p>
     <p v-else-if="entry?.state === 'unsupported'">
@@ -195,7 +196,9 @@ const releases = computed(() => !props.game.isReady && assigned.value);
         </li>
       </ul>
     </section>
-    <p v-else-if="entry?.state !== 'gog' && entry?.state !== 'unsupported'">Archieve findet keine Version dieses Spiels.</p>
+    <StatusNote v-else-if="entry?.state !== 'gog' && entry?.state !== 'unsupported'" kind="empty" icon="folder" title="Keine Version gefunden">
+      Lege eine 7z- oder ZIP-Datei oder einen entpackten Ordner dazu und lies den Ordner neu ein.
+    </StatusNote>
 
     <StartEntries
       v-if="hasEditor"

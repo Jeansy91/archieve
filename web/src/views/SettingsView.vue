@@ -5,6 +5,7 @@ import { told } from "../lib/api";
 import { client, type GamesFolder } from "../lib/client";
 import RemoteAccess from "../RemoteAccess.vue";
 import RenewalCard from "../RenewalCard.vue";
+import StatusNote from "../StatusNote.vue";
 import { spaceText, watchSpace } from "../lib/folders";
 import { countGames } from "../lib/games";
 import { installed, refresh } from "../lib/installed";
@@ -144,9 +145,11 @@ async function keep(path: string) {
           </div>
         </li>
       </ul>
-      <p v-else-if="installed.loaded">Du hast noch keinen Ordner gewählt. Ohne einen kannst du nichts installieren.</p>
-      <p v-if="kept && !error" role="status">{{ kept }}</p>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <StatusNote v-else-if="installed.loaded" kind="empty" icon="folder">
+        Du hast noch keinen Ordner gewählt. Ohne einen kannst du nichts installieren.
+      </StatusNote>
+      <StatusNote v-if="kept && !error" kind="success">{{ kept }}</StatusNote>
+      <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
       <button data-add :disabled="busy || !installed.loaded" @click="add">Ordner hinzufügen</button>
     </section>
 

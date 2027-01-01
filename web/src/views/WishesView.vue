@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from "vu
 import { api, ApiError, type Wish } from "../lib/api";
 import { session } from "../lib/session";
 import { loadWishNews } from "../lib/wishes";
+import StatusNote from "../StatusNote.vue";
 import WishRow from "../WishRow.vue";
 import WishSearch from "../WishSearch.vue";
 
@@ -114,8 +115,8 @@ async function changed(id: string, result?: Wish | null) {
       <p>Dir fehlt ein Spiel? Such es bei Steam oder GOG und wünsch es dir.</p>
       <WishSearch :wishes="wishes" :added="added" />
     </template>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-else-if="!wishes" role="status">Wird geladen …</p>
+    <StatusNote v-if="error" kind="error" large>{{ error }}</StatusNote>
+    <StatusNote v-else-if="!wishes" kind="loading" large>Wird geladen …</StatusNote>
     <template v-else>
       <section v-for="section in sections" :key="section.title">
         <h2>{{ section.title }}</h2>
@@ -130,7 +131,9 @@ async function changed(id: string, result?: Wish | null) {
           />
         </ul>
       </section>
-      <p v-if="!sections.length">Noch keine Wünsche.</p>
+      <StatusNote v-if="!sections.length" kind="empty" icon="star" title="Noch keine Wünsche">
+        {{ admin ? "Sobald sich jemand ein Spiel wünscht, entscheidest du hier darüber." : "Such oben nach einem Spiel und wünsch es dir." }}
+      </StatusNote>
     </template>
   </main>
 </template>

@@ -19,7 +19,17 @@ const paths = {
   chevron: "M4 9.5 6.5 7 12 12.5 17.5 7 20 9.5l-8 8z",
   menu: "M4 5h16v3H4zM4 10.5h16v3H4zM4 16h16v3H4z",
   close: "M6.2 4 12 9.8 17.8 4 20 6.2 14.2 12l5.8 5.8-2.2 2.2L12 14.2 6.2 20 4 17.8 9.8 12 4 6.2z",
+  alert: "M10.2 3h3.6l-.6 11h-2.4zM10.3 16.5h3.4V20h-3.4z",
+  check: "M3.5 12.5 6 10l4 4 8-8.5L20.5 8 10 19z",
+  info: "M10.3 4h3.4v3.4h-3.4zM10.3 10h3.4v10h-3.4z",
+  search: "M10 3a7 7 0 1 0 4.2 12.6l4.6 4.6 2.2-2.2-4.8-4.8A7 7 0 0 0 10 3zM10 6a4 4 0 1 1 0 8 4 4 0 1 1 0-8z",
+  star: "m12 2 3 7 7.5.6-5.7 4.9 1.8 7.5L12 18l-6.6 4 1.8-7.5L1.5 9.6 9 9z",
+  pc: "M2 4h20v13H2zM5 7v7h14V7zM8 18.5h8V21H8z",
+  folder: "M2 4h8l2 3h10v13H2z",
+  text: "M4 4h16v3H4zM4 10.5h16v3H4zM4 17h10v3H4z",
 };
+
+export type IconName = keyof typeof paths;
 </script>
 
 <template>

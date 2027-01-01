@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import GamePicture from "./GamePicture.vue";
+import StatusNote from "./StatusNote.vue";
 import type { Game } from "./lib/api";
 import { formatSize, markParts } from "./lib/games";
 
@@ -16,10 +17,12 @@ const infoOf = (game: Game) => [game.edition, game.year, game.genre, formatSize(
 </script>
 
 <template>
-  <p v-if="!best" class="no-match">
-    Kein Spiel gefunden. Prüfe die Schreibweise.
-    <RouterLink :to="{ name: 'wishes', query: { titel: query.trim() } }">Spiel wünschen</RouterLink>
-  </p>
+  <StatusNote v-if="!best" kind="empty" icon="search" title="Kein Spiel gefunden">
+    Prüfe die Schreibweise.
+    <template #actions>
+      <RouterLink class="button" :to="{ name: 'wishes', query: { titel: query.trim() } }">Spiel wünschen</RouterLink>
+    </template>
+  </StatusNote>
   <div v-else class="results">
     <RouterLink class="best" :to="{ name: 'game', params: { id: best.id } }">
       <img v-if="best.picture" :src="best.picture" alt="" />

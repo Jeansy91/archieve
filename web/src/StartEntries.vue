@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from "vue";
 import SelectBox from "./SelectBox.vue";
+import StatusNote from "./StatusNote.vue";
 import SystemIcon, { systemNames } from "./SystemIcon.vue";
 import { useAction } from "./lib/action";
 import { api, type GamePage, type GameVersion, type StartCandidates, type System } from "./lib/api";
@@ -170,14 +171,14 @@ async function save() {
       </button>
     </div>
 
-    <p v-if="!found" role="status">Dateien werden gesucht …</p>
-    <p v-if="problems[system]" class="error" role="alert">{{ problems[system] }}</p>
-    <p v-if="found && !found.isComplete" class="problem">
+    <StatusNote v-if="!found" kind="loading">Dateien werden gesucht …</StatusNote>
+    <StatusNote v-if="problems[system]" kind="error">{{ problems[system] }}</StatusNote>
+    <StatusNote v-if="found && !found.isComplete" kind="problem">
       Archieve kann in ein Archiv dieses Spiels nicht hineinsehen. Gib den Pfad selbst ein.
-    </p>
-    <p v-if="found?.isComplete && !files.length && !problems[system]" class="problem">
+    </StatusNote>
+    <StatusNote v-if="found?.isComplete && !files.length && !problems[system]" kind="problem">
       Archieve findet in den Dateien dieses Spiels nichts zum Starten, zum Beispiel weil es erst installiert werden muss. Gib den Pfad selbst ein.
-    </p>
+    </StatusNote>
 
     <template v-if="entries.length">
       <small>Der oberste Eintrag ist der Standard: Ihn startet „Spielen“. Die anderen stehen im Menü daneben.</small>
@@ -204,13 +205,13 @@ async function save() {
         </li>
       </ol>
     </template>
-    <p v-else>Noch keine Startdatei festgelegt. Der Client sucht dann selbst eine aus oder fragt nach.</p>
+    <StatusNote v-else kind="empty" icon="play">Noch keine Startdatei festgelegt. Der Client sucht dann selbst eine aus oder fragt nach.</StatusNote>
 
     <div class="actions">
       <button type="button" class="quiet" data-add :disabled="!found || busy" @click="add">Eintrag hinzufügen</button>
     </div>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="note" role="status">{{ note }}</p>
+    <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
+    <StatusNote v-if="note" :kind="note === 'Gespeichert.' ? 'success' : 'empty'" role="status">{{ note }}</StatusNote>
     <div class="actions">
       <button :disabled="busy">{{ releases && !game.isReady ? "Freigeben" : "Speichern" }}</button>
     </div>

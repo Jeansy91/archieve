@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import InstallRow from "./InstallRow.vue";
 import ModalDialog from "./ModalDialog.vue";
+import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { api, type Device, type DeviceFolder, type GameVersions, type System } from "./lib/api";
 import { formatSize } from "./lib/games";
@@ -118,7 +119,7 @@ async function install() {
 
 <template>
   <section v-if="versions && (isReady ? versions.versions.length : jobs.length) && (remote.loaded || remote.error)" ref="section" class="remote" aria-label="Installation">
-    <p v-if="remote.error" class="error" role="alert">{{ remote.error }}</p>
+    <StatusNote v-if="remote.error" kind="error">{{ remote.error }}</StatusNote>
     <template v-else>
       <template v-if="jobs.length">
         <h2 data-jobs tabindex="-1">{{ title }}</h2>
@@ -135,9 +136,9 @@ async function install() {
     </template>
 
     <ModalDialog v-if="choosing" title="Auf welchem PC installieren?" :busy="busy" @close="choosing = false">
-      <p v-if="!remote.devices.length">
+      <StatusNote v-if="!remote.devices.length" kind="empty" icon="pc">
         Du hast noch keinen PC verbunden. <RouterLink to="/pcs">So verbindest du einen PC</RouterLink>
-      </p>
+      </StatusNote>
       <template v-else>
         <div class="picks" role="radiogroup" aria-label="PC">
           <label v-for="device in remote.devices" :key="device.id" class="pick">
@@ -176,14 +177,16 @@ async function install() {
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 7 7.5.6-5.7 4.9 1.8 7.5L12 18l-6.6 4 1.8-7.5L1.5 9.6 9 9z" /></svg>
             </label>
           </div>
-          <p v-if="!folder">Auf diesem PC ist in keinem Ordner genug Platz.</p>
+          <StatusNote v-if="!folder" kind="problem">Auf diesem PC ist in keinem Ordner genug Platz.</StatusNote>
         </template>
         <small v-else-if="pc && folder">
           Installiert wird in {{ folder.path }}{{ folder.free === null ? "" : `, ${freeText(folder.free)}` }}.
         </small>
-        <p v-else-if="pc">In {{ pc.folders[0]!.path }} ist zu wenig Platz, {{ freeText(pc.folders[0]!.free) }}.</p>
+        <StatusNote v-else-if="pc" kind="problem">
+          In {{ pc.folders[0]!.path }} ist zu wenig Platz, {{ freeText(pc.folders[0]!.free) }}.
+        </StatusNote>
       </template>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
 
       <template #actions>
         <button v-if="remote.devices.length" :disabled="busy || !folder" @click="install">Installieren</button>

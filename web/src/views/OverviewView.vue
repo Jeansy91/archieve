@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
+import StatusNote from "../StatusNote.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api } from "../lib/api";
 import { countGames } from "../lib/games";
@@ -79,10 +80,11 @@ const scan = () => {
   <main class="page">
     <header class="head">
       <h1>Übersicht</h1>
-      <p v-if="manage.data">{{ todos.length ? "Das wartet auf dich." : "Im Moment wartet nichts auf dich." }}</p>
+      <p v-if="manage.data && todos.length">Das wartet auf dich.</p>
     </header>
-    <p v-if="manage.error" class="error" role="alert">{{ manage.error }}</p>
-    <p v-else-if="!manage.data" role="status">Wird geladen …</p>
+    <StatusNote v-if="manage.data && !todos.length" kind="success" title="Alles erledigt" role="none">Im Moment wartet nichts auf dich.</StatusNote>
+    <StatusNote v-if="manage.error" kind="error" large>{{ manage.error }}</StatusNote>
+    <StatusNote v-else-if="!manage.data" kind="loading" large>Wird geladen …</StatusNote>
     <template v-else>
       <ul v-if="todos.length" class="todos">
         <li v-for="todo in todos" :key="todo.title">
@@ -103,11 +105,11 @@ const scan = () => {
           </span>
           <button type="button" :aria-disabled="busy" @click="scan">{{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}</button>
         </div>
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <p v-if="message" class="success" role="status">
+        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
+        <StatusNote v-if="message" kind="success">
           {{ message }} <template v-if="coversLoading">Cover werden geladen …</template>
-        </p>
-        <p v-if="manage.data.coverProblem" class="error" role="alert">{{ manage.data.coverProblem }}</p>
+        </StatusNote>
+        <StatusNote v-if="manage.data.coverProblem" kind="error">{{ manage.data.coverProblem }}</StatusNote>
       </section>
     </template>
   </main>

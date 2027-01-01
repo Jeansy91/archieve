@@ -659,12 +659,35 @@ form.toolbar {
   justify-items: start;
   max-width: 42rem;
   overflow-wrap: anywhere;
+  container-type: inline-size;
 }
 .install label {
   max-width: 20rem;
 }
 .install .actions {
   align-items: center;
+}
+/* The buttons of an installed game never wrap: in a narrow column they get tighter. */
+.install .row {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: clamp(0.125rem, 1.2cqi, 0.5rem);
+  max-width: 100%;
+}
+.install .row:empty {
+  display: none;
+}
+.install .row button {
+  padding-inline: clamp(0.4rem, 2.8cqi, 1.5rem);
+  font-size: clamp(0.8rem, 3.2cqi, 1rem);
+  white-space: nowrap;
+}
+.install .row button.symbol {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: clamp(2rem, 9cqi, 3rem);
+  padding: 0;
 }
 .install .where {
   display: flex;

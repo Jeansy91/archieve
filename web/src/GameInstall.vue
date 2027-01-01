@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import MediaIcon from "./MediaIcon.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client } from "./lib/client";
@@ -53,12 +54,29 @@ const progress = computed(() => {
   return progressOf(job.value!) + size;
 });
 
+const section = ref<HTMLElement | null>(null);
+const focus = async (selector: string) => {
+  await nextTick();
+  section.value?.querySelector<HTMLElement>(selector)?.focus();
+};
+
+/** A change can remove or disable the focused button. Then the focus goes on to the first one left. */
+async function keepFocus(change?: Promise<unknown>) {
+  const held = section.value?.contains(document.activeElement);
+  await change;
+  await nextTick();
+  if (held && document.activeElement === document.body)
+    (section.value?.querySelector<HTMLElement>(".actions button:enabled") ?? section.value)?.focus();
+}
+
 /** Every action changes the overview, so it is read before the buttons work again. */
 const act = (work: () => Promise<unknown>) =>
-  run(async () => {
-    await told(work());
-    await refresh();
-  });
+  keepFocus(
+    run(async () => {
+      await told(work());
+      await refresh();
+    }),
+  );
 
 const chooseFolder = () => act(() => client.chooseGamesFolder());
 const install = (wanted: string | null) =>
@@ -81,6 +99,7 @@ watch(
   () => {
     confirming.value = changing.value = false;
     error.value = "";
+    void keepFocus();
   },
 );
 watch(
@@ -98,6 +117,16 @@ watch(
   { immediate: true },
 );
 
+/** Replaces the row of buttons, and the focus goes to the way back. */
+function open(what: "confirming" | "changing") {
+  (what === "confirming" ? confirming : changing).value = true;
+  void focus("[data-back]");
+}
+function close(what: "confirming" | "changing") {
+  (what === "confirming" ? confirming : changing).value = false;
+  void focus(what === "confirming" ? "[data-uninstall]" : "[data-program]");
+}
+
 const takeProgram = () =>
   act(async () => {
     await client.chooseProgram(props.id, program.value);
@@ -106,7 +135,7 @@ const takeProgram = () =>
 </script>
 
 <template>
-  <section v-if="installed.loaded && (game || versions)" class="install" aria-label="Installation">
+  <section v-if="installed.loaded && (game || versions)" ref="section" tabindex="-1" class="install" aria-label="Installation">
     <template v-if="!game">
       <template v-if="choices.length">
         <label v-if="choices.length > 1">
@@ -147,49 +176,6 @@ const takeProgram = () =>
       <template v-if="update?.status === 'failed'">
         <p class="error" role="alert">{{ update.error }}</p>
         <p v-if="update.begun">Bis das Update fertig ist, lässt sich das Spiel nicht starten.</p>
-        <div class="actions">
-          <button :disabled="busy" @click="load(update.version)">Update fortsetzen</button>
-          <button v-if="!update.begun" class="quiet" :disabled="busy" @click="cancel">Verwerfen</button>
-        </div>
-      </template>
-
-      <div v-if="playable && game.program && !changing" class="actions">
-        <button :disabled="busy" @click="act(() => client.start(id))">Spielen</button>
-        <button v-if="available" :disabled="busy" @click="load(available.version)">Aktualisieren</button>
-        <button v-if="!updating" class="quiet" @click="(changing = true), (confirming = false)">Startdatei ändern</button>
-        <button v-if="!updating && !confirming" class="danger" @click="confirming = true">Deinstallieren</button>
-      </div>
-      <template v-else>
-        <div v-if="available" class="actions">
-          <button :disabled="busy" @click="load(available.version)">Aktualisieren</button>
-        </div>
-        <template v-if="choosing">
-          <label v-if="programs?.length">
-            Welche Datei startet das Spiel?
-            <select v-model="program">
-              <option v-for="file in programs" :key="file">{{ file }}</option>
-            </select>
-          </label>
-          <p v-else-if="programs">Archieve findet in diesem Spiel keine Datei zum Starten.</p>
-          <p v-if="search.error.value" class="error" role="alert">{{ search.error.value }}</p>
-          <div v-if="programs?.length || changing" class="actions">
-            <button v-if="programs?.length" :disabled="busy" @click="takeProgram">Übernehmen</button>
-            <button v-if="changing" class="quiet" @click="changing = false">Abbrechen</button>
-          </div>
-        </template>
-      </template>
-      <template v-if="game.status === 'ready' && !updating">
-        <template v-if="confirming">
-          <p>Der ganze Ordner des Spiels wird gelöscht, auch Spielstände, die darin liegen.</p>
-          <div class="actions">
-            <button class="danger" :disabled="busy" @click="act(() => client.uninstall(id))">Jetzt deinstallieren</button>
-            <button class="quiet" :disabled="busy" @click="confirming = false">Abbrechen</button>
-          </div>
-        </template>
-        <!-- Without the row of the start button, it has its own. -->
-        <div v-else-if="!playable || !game.program" class="actions">
-          <button class="danger" @click="confirming = true">Deinstallieren</button>
-        </div>
       </template>
     </template>
 
@@ -202,10 +188,50 @@ const takeProgram = () =>
           <div :style="{ width: `${percent ?? 0}%` }" />
         </div>
       </template>
-      <div v-if="job.status !== 'applying'" class="actions">
-        <button class="quiet" :disabled="busy" @click="cancel">Abbrechen</button>
+    </template>
+
+    <!-- An installed game has exactly one row of buttons, whatever is going on. -->
+    <template v-if="ready">
+      <p v-if="confirming">Der ganze Ordner des Spiels wird gelöscht, auch Spielstände, die darin liegen.</p>
+      <template v-else-if="choosing">
+        <label v-if="programs?.length">
+          Welche Datei startet das Spiel?
+          <select v-model="program">
+            <option v-for="file in programs" :key="file">{{ file }}</option>
+          </select>
+        </label>
+        <p v-else-if="programs">Archieve findet in diesem Spiel keine Datei zum Starten.</p>
+        <p v-if="search.error.value" class="error" role="alert">{{ search.error.value }}</p>
+      </template>
+      <div class="actions row">
+        <template v-if="confirming">
+          <button class="danger" :disabled="busy" @click="act(() => client.uninstall(id))">Jetzt deinstallieren</button>
+          <button class="quiet" data-back :disabled="busy" @click="close('confirming')">Abbrechen</button>
+        </template>
+        <template v-else>
+          <button v-if="choosing && programs?.length" :disabled="busy" @click="takeProgram">Übernehmen</button>
+          <button v-if="changing" class="quiet" data-back @click="close('changing')">Abbrechen</button>
+          <template v-else>
+            <button v-if="playable && game!.program" :disabled="busy" @click="act(() => client.start(id))">Spielen</button>
+            <button v-if="available" :disabled="busy" @click="load(available.version)">Aktualisieren</button>
+            <template v-if="update?.status === 'failed'">
+              <button title="Update fortsetzen" :disabled="busy" @click="load(update.version)">Fortsetzen</button>
+              <button v-if="!update.begun" class="quiet" :disabled="busy" @click="cancel">Verwerfen</button>
+            </template>
+            <button v-if="updating && update!.status !== 'applying'" class="quiet" :disabled="busy" @click="cancel">Update abbrechen</button>
+            <button v-if="playable && game!.program && !updating" class="quiet symbol" data-program aria-label="Startdatei ändern" title="Startdatei ändern" @click="open('changing')">
+              <MediaIcon name="settings" />
+            </button>
+            <button v-if="game!.status === 'ready' && !updating" class="danger symbol" data-uninstall aria-label="Deinstallieren" title="Deinstallieren" @click="open('confirming')">
+              <MediaIcon name="trash" />
+            </button>
+          </template>
+        </template>
       </div>
     </template>
+    <div v-else-if="job" class="actions">
+      <button class="quiet" :disabled="busy" @click="cancel">Abbrechen</button>
+    </div>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </section>

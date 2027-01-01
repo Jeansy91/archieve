@@ -14,7 +14,7 @@ With a large library, the first matching can take an hour or more, because Steam
 Admins find uncertain games under **Zuordnung** (matching) in the top bar. On the page of any game, **Zuordnung ändern** does the same. You can choose:
 
 - one of the suggestions
-- a result of the search
+- a result of the search (you can change the search term there; title and folder of the game stay as they are)
 - the address of a page at Steam, GOG, Wikipedia or Wikidata
 - **kein Eintrag** (no entry): Archieve then looks nothing up for this game
 

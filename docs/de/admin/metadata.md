@@ -14,7 +14,7 @@ Bei einer großen Bibliothek kann die erste Zuordnung eine Stunde oder länger d
 Admins finden unsichere Spiele in der oberen Leiste unter **Zuordnung**. Auf der Seite jedes Spiels geht dasselbe mit **Zuordnung ändern**. Zur Wahl stehen:
 
 - einer der Vorschläge
-- ein Treffer der Suche
+- ein Treffer der Suche (den Suchbegriff kannst du dabei ändern, Titel und Ordner des Spiels bleiben)
 - die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata
 - **kein Eintrag**: Dann sucht Archieve für dieses Spiel nichts
 

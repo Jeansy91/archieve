@@ -216,6 +216,18 @@ function escape() {
       <small v-if="showFolder">Ordner: {{ match.folder }}</small>
       <small>Eigene Texte und eigene Bilder bleiben.</small>
       <p v-if="separate">Wähle, woher Texte und Bilder kommen. Mehrere ergänzen sich, der zuerst gewählte Eintrag geht vor.</p>
+      <div class="search">
+        <form class="link" role="search" @submit.prevent="search">
+          <label>
+            Suchbegriff oder Adresse bei Steam, GOG oder Wikipedia
+            <input v-model="query" maxlength="200" :aria-describedby="`${id}-search-hint`" />
+          </label>
+          <button class="quiet">Suchen</button>
+        </form>
+        <small :id="`${id}-search-hint`">Titel und Ordner des Spiels ändern sich dadurch nicht.</small>
+        <p v-if="searching" role="status">Wird gesucht …</p>
+        <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
+      </div>
       <p v-if="problem" class="problem" role="alert">{{ problem }}</p>
       <p v-if="!listed.length">Nichts gefunden.</p>
       <ul v-else class="candidates">
@@ -267,16 +279,6 @@ function escape() {
           </template>
         </MatchEntry>
       </ul>
-
-      <form class="link" role="search" @submit.prevent="search">
-        <label>
-          Titel oder Adresse bei Steam, GOG oder Wikipedia
-          <input v-model="query" placeholder="Titel oder Adresse bei Steam, GOG oder Wikipedia" maxlength="200" />
-        </label>
-        <button class="quiet">Suchen</button>
-      </form>
-      <p v-if="searching" role="status">Wird gesucht …</p>
-      <p v-if="searchError" class="error" role="alert">{{ searchError }}</p>
 
       <div v-if="separate" class="apply">
         <p aria-live="polite"><strong>{{ summary }}</strong></p>

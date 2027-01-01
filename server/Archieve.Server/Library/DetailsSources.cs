@@ -98,6 +98,7 @@ public partial class SteamStore : IDetailsSource
         return answer?.Values.FirstOrDefault()?.Data;
     }
 
+    /// <summary>The details of a game at Steam, in both languages. Null if there is no such game.</summary>
     /// <param name="german">The German page, if it was just loaded.</param>
     public async Task<GameDetails?> DetailsAsync(long id, SteamPage? german, CancellationToken ct)
     {
@@ -156,6 +157,7 @@ public partial class GogCatalog : IDetailsSource
             ? new GogProduct(id, title, page.Slug, null, null, null, page.ReleaseDate)
             : null;
 
+    /// <summary>The details of a game at GOG, null if there is no such game.</summary>
     /// <param name="product">From the search, which alone knows genre and developer.</param>
     public async Task<GameDetails?> DetailsAsync(string id, GogProduct? product, CancellationToken ct)
     {

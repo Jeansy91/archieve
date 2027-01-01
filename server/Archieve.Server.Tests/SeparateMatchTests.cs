@@ -88,12 +88,12 @@ public class SeparateMatchTests
     private static Task<GamePage> ChooseAsync(HttpClient admin, Guid id, List<string> texts, List<string>? pictures = null) =>
         ChooseAsync(admin, id, new MatchChange(null, "entries", Texts: texts, Pictures: pictures));
 
-    private static string FolderOf(TestServer server) => Path.Combine(server.Games, "Alpha (2000)");
+    private static string FolderOf(TestServer server) => Path.Join(server.Games, "Alpha (2000)");
 
     private static async Task<byte[]> FileAsync(TestServer server, string name) =>
-        await File.ReadAllBytesAsync(Path.Combine(FolderOf(server), name), Ct);
+        await File.ReadAllBytesAsync(Path.Join(FolderOf(server), name), Ct);
 
-    private static string NfoOf(TestServer server) => Path.Combine(FolderOf(server), "game.nfo");
+    private static string NfoOf(TestServer server) => Path.Join(FolderOf(server), "game.nfo");
 
     private static XElement Nfo(TestServer server) => XDocument.Load(NfoOf(server)).Root!;
 
@@ -118,7 +118,7 @@ public class SeparateMatchTests
         var writer = new FakeWriter();
         await using var server = new TestServer(web: web, writer: writer);
         var folder = Directory.CreateDirectory(FolderOf(server)).FullName;
-        await File.WriteAllBytesAsync(Path.Combine(folder, "logo.jpg"), PictureOf("mine"), Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "logo.jpg"), PictureOf("mine"), Ct);
         var (admin, id) = await LoadedAsync(server);
         Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var before = await PageAsync(admin, id);
@@ -132,7 +132,7 @@ public class SeparateMatchTests
         Assert.Equal(["steam:2"], Sources(page.Match.Pictures));
         Assert.Equal(PictureOf("cover2"), await FileAsync(server, "cover.jpg"));
         Assert.Equal(PictureOf("banner2"), await FileAsync(server, "banner.jpg"));
-        Assert.Equal(PictureOf("shot2"), await FileAsync(server, Path.Combine("Screenshots", "01.jpg")));
+        Assert.Equal(PictureOf("shot2"), await FileAsync(server, Path.Join("Screenshots", "01.jpg")));
         Assert.Equal(PictureOf("mine"), await FileAsync(server, "logo.jpg"));
         Assert.NotEqual(before.Pictures, page.Pictures);
         Assert.DoesNotContain(Asked(web), a => a.Contains("l=english", StringComparison.Ordinal));
@@ -146,8 +146,8 @@ public class SeparateMatchTests
         var web = Web();
         await using var server = new TestServer(web: web);
         var (admin, id) = await LoadedAsync(server);
-        string[] files = ["cover.jpg", "banner.jpg", "logo.jpg", Path.Combine("Screenshots", "01.jpg")];
-        var written = files.Select(f => File.GetLastWriteTimeUtc(Path.Combine(FolderOf(server), f))).ToList();
+        string[] files = ["cover.jpg", "banner.jpg", "logo.jpg", Path.Join("Screenshots", "01.jpg")];
+        var written = files.Select(f => File.GetLastWriteTimeUtc(Path.Join(FolderOf(server), f))).ToList();
         var record = Nfo(server).Element("pictures")!.ToString();
         var before = await PageAsync(admin, id);
         ForgetRequests(web);
@@ -157,8 +157,8 @@ public class SeparateMatchTests
         Assert.Null(page.Genre);
         Assert.Equal((before.Cover, before.Logo), (page.Cover, page.Logo));
         Assert.Equal(before.Pictures, page.Pictures);
-        Assert.All(files, f => Assert.True(File.Exists(Path.Combine(FolderOf(server), f))));
-        Assert.Equal(written, files.Select(f => File.GetLastWriteTimeUtc(Path.Combine(FolderOf(server), f))));
+        Assert.All(files, f => Assert.True(File.Exists(Path.Join(FolderOf(server), f))));
+        Assert.Equal(written, files.Select(f => File.GetLastWriteTimeUtc(Path.Join(FolderOf(server), f))));
         Assert.Equal(record, Nfo(server).Element("pictures")!.ToString());
         Assert.DoesNotContain(Asked(web), a => a.Contains(".jpg", StringComparison.Ordinal) || a.Contains(".png", StringComparison.Ordinal));
     }
@@ -196,7 +196,7 @@ public class SeparateMatchTests
         Assert.Equal(PictureOf("gogcover"), await FileAsync(server, "cover.jpg"));
         Assert.Equal(PictureOf("banner2"), await FileAsync(server, "banner.jpg"));
         Assert.Equal(PictureOf("logo2"), await FileAsync(server, "logo.jpg"));
-        var shots = Directory.GetFiles(Path.Combine(FolderOf(server), "Screenshots"));
+        var shots = Directory.GetFiles(Path.Join(FolderOf(server), "Screenshots"));
         Assert.Equal(PictureOf("gogshot7"), await File.ReadAllBytesAsync(Assert.Single(shots), Ct));
     }
 
@@ -210,7 +210,7 @@ public class SeparateMatchTests
         Assert.Equal(PictureOf("gogcover"), await FileAsync(server, "cover.jpg"));
         Assert.Null(page.Logo);
         Assert.Single(page.Pictures);
-        Assert.False(File.Exists(Path.Combine(FolderOf(server), "banner.jpg")));
+        Assert.False(File.Exists(Path.Join(FolderOf(server), "banner.jpg")));
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class SeparateMatchTests
         Assert.Equal((before.Description, before.DescriptionBy, "sure"), (page.Description, page.DescriptionBy, page.Match.State));
         Assert.Equal(["steam:2"], Sources(page.Match.Pictures));
         Assert.Equal(PictureOf("cover2"), await FileAsync(server, "cover.jpg"));
-        Assert.Equal(PictureOf("shot2"), await FileAsync(server, Path.Combine("Screenshots", "01.jpg")));
+        Assert.Equal(PictureOf("shot2"), await FileAsync(server, Path.Join("Screenshots", "01.jpg")));
 
         page = await EditAsync(root => root.Element("source")!.AddAfterSelf(
             new XElement("source", "gog:8"), new XElement("source", "unsinn"), new XElement("source", "gog:8")));
@@ -280,7 +280,7 @@ public class SeparateMatchTests
     public async Task The_file_of_a_game_with_one_entry_stays_as_it_was()
     {
         await using var server = new TestServer(web: Web());
-        var (admin, id) = await LoadedAsync(server);
+        var (_, id) = await LoadedAsync(server);
         var source = Assert.Single(Nfo(server).Elements("source"));
         Assert.Equal(("steam:1", "sure", "steam:1", 2),
             (source.Value, (string?)source.Attribute("match"), (string?)source.Attribute("written"), source.Attributes().Count()));
@@ -411,12 +411,12 @@ public class SeparateMatchTests
 
         web.Failures["images.gog-statics.com"] = HttpStatusCode.ServiceUnavailable;
         await ChooseAsync(admin, id, ["steam:1"], ["gog:7"]);
-        Assert.False(Directory.Exists(Path.Combine(FolderOf(server), "Screenshots"))
-            && Directory.EnumerateFiles(Path.Combine(FolderOf(server), "Screenshots")).Any());
+        Assert.False(Directory.Exists(Path.Join(FolderOf(server), "Screenshots"))
+            && Directory.EnumerateFiles(Path.Join(FolderOf(server), "Screenshots")).Any());
 
         web.Failures.Clear();
         server.Clock.Advance(Library.SourcePauses.Length);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
-        Assert.Equal(PictureOf("gogshot7"), await FileAsync(server, Path.Combine("Screenshots", "01.jpg")));
+        Assert.Equal(PictureOf("gogshot7"), await FileAsync(server, Path.Join("Screenshots", "01.jpg")));
     }
 }

@@ -154,4 +154,12 @@ public class SameGameTests
     [InlineData("Gold", "Gold", true)]
     public void Editions_are_the_same_game_other_versions_are_not(string title, string name, bool same) =>
         Assert.Equal(same, TitleMatch.IsSame(title, name));
+
+    [Theory]
+    [InlineData("Age of Empires - Definitive Edition", "Endless Space - Definitive Edition", false)]
+    [InlineData("Age of Empires", "Age of Wonders", true)]
+    [InlineData("Witch", "The Witcher 3", true)]
+    [InlineData("Age", "Agent Alpha", false)]
+    public void Names_share_a_word_that_tells_the_game(string title, string name, bool shares) =>
+        Assert.Equal(shares, TitleMatch.HasAny(TitleMatch.KeyWords(title), name));
 }

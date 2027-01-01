@@ -126,7 +126,9 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             if (result.Sure || !result.IsComplete || result.Candidates.Any(c => c.Fits))
                 break;
             var more = await SearchAsync(game, term, ct);
-            var candidates = Ordered([.. result.Candidates, .. more.Candidates.Where(c => result.Candidates.All(k => k.Source != c.Source))]);
+            var candidates = Ordered(
+                [.. result.Candidates, .. more.Candidates.Where(c => result.Candidates.All(k => k.Source != c.Source))],
+                GameEvidence.TitleOf(game));
             var (choice, sure) = Choose(game, candidates, result.Choice ?? more.Choice);
             result = new(candidates, choice, sure, [.. result.Failed.Concat(more.Failed).Distinct()]);
         }
@@ -198,12 +200,20 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         foreach (var candidate in candidates.Where(c => c.Rank == 1 && c.Entity is null && Wanted(c.Names)).Take(MaxSteamPages))
             await LinkAsync(wikipedia, candidate, failed, ct);
 
+        // GOG's search is loose and hits on "Definitive Edition" alone. Steam's is not: it also knows foreign titles.
+        var words = TitleMatch.KeyWords(game.Title);
+        if (words.Count > 0)
+        {
+            words.UnionWith(TitleMatch.KeyWords(term));
+            candidates.RemoveAll(c => c.Rank == 1 && c.Entity is null && !c.Names.Any(n => TitleMatch.HasAny(words, n)));
+        }
+
         foreach (var candidate in candidates)
             candidate.Fits = GameEvidence.IsSure(game, candidate);
         // The best loose hit, as shops order them.
         var guess = TitleMatch.Best(game.Title, candidates.Where(c => c.Rank == 0).ToList(), c => c.Title)
             ?? TitleMatch.Best(game.Title, candidates.Where(c => c.Rank == 1).ToList(), c => c.Title);
-        candidates = Ordered(candidates);
+        candidates = Ordered(candidates, GameEvidence.TitleOf(game), term);
         var (choice, sure) = Choose(game, candidates, guess);
         return new(candidates, choice, sure, [.. failed.Distinct()]);
     }
@@ -412,9 +422,15 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         cache[key] = value;
     }
 
-    // Proven ones first, Steam before GOG before Wikidata, then as the websites ordered them.
-    private static List<Candidate> Ordered(List<Candidate> candidates) =>
-        [.. candidates.OrderBy(c => !c.Fits).ThenBy(c => c.Rank).Take(MaxCandidates)];
+    // Proven ones first, then by how close the name is to one of the titles, Steam before GOG before Wikidata, then
+    // as the websites ordered them. Closeness leaves the proven ones alone: Choose goes by their order.
+    private static List<Candidate> Ordered(List<Candidate> candidates, params string[] titles) =>
+    [
+        .. candidates.OrderBy(c => !c.Fits)
+            .ThenBy(c => c.Fits ? 0 : c.Names.SelectMany(n => titles.Select(t => TitleMatch.Distance(t, n))).DefaultIfEmpty(2).Min())
+            .ThenBy(c => c.Rank)
+            .Take(MaxCandidates),
+    ];
 
     private static (Candidate? Choice, bool Sure) Choose(Game game, List<Candidate> candidates, Candidate? guess)
     {
@@ -456,12 +472,14 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         [
             TitleMatch.WithoutEditionWords(term),
             parts[0],
-            term.Contains(':') ? term.Replace(":", " -") : term.Replace(" - ", ": "),
             TitleMatch.OtherNumbers(term),
             term.Replace("ae", "ä").Replace("oe", "ö").Replace("ue", "ü"),
             term.Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue"),
         ];
-        return variants.Select(v => v.Trim()).Where(v => v.Length > 1 && !v.Equals(term, StringComparison.OrdinalIgnoreCase)).Distinct();
+        // Spellings that lead to the same query would only cost requests.
+        return variants.Select(v => v.Trim())
+            .Where(v => v.Length > 1 && !TitleMatch.Query(v).Equals(TitleMatch.Query(term), StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(TitleMatch.Query, StringComparer.OrdinalIgnoreCase);
     }
 
     [GeneratedRegex(@"^wikidata:(Q[1-9][0-9]{0,11})\z")]

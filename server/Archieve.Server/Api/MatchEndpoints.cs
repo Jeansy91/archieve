@@ -6,15 +6,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
+/// <summary>What is open about the matching of the library.</summary>
 /// <param name="Open">The games that are "unsure".</param>
 /// <param name="Pending">Games nobody has looked up yet.</param>
 public record MatchList(List<MatchItem> Open, int Pending, string? Problem);
 
+/// <summary>A game whose entry an admin should check.</summary>
 /// <param name="Suggestion">Name of the guessed entry, null if nothing was found.</param>
 /// <param name="Folder">See <see cref="Game.Folder"/>: with the name of the games folder in front, unless it is the main one.</param>
 public record MatchItem(
     Guid Id, string Title, string Folder, string? Edition, int? Year, string? Cover, string? Source, string? Suggestion);
 
+/// <summary>What an admin can choose for a game, and what it has now.</summary>
 /// <param name="UnknownPictures">Pictures in the folder of which nobody knows whether the user put them there.</param>
 /// <param name="Texts">All entries of the texts, the leading one first.</param>
 /// <param name="Pictures">The entries chosen for the pictures, empty if they follow the texts.</param>
@@ -24,10 +27,12 @@ public record MatchDetails(
 
 public record CandidateSearch(List<CandidateInfo> Candidates, string? Problem);
 
+/// <summary>An entry online as the page shows it.</summary>
 /// <param name="Picture">Address on this server, because the page loads no pictures from elsewhere.</param>
 /// <param name="Fits">Title and year prove that it is this game.</param>
 public record CandidateInfo(string Source, string Shop, string Title, int? Year, string? Picture, string Address, bool Fits);
 
+/// <summary>What an admin chose for a game.</summary>
 /// <param name="Source">The entry of mode "entry", for texts and pictures.</param>
 /// <param name="Mode">"entry", "entries", "none" or "auto".</param>
 /// <param name="Texts">The entries of mode "entries" for the texts, the leading one first.</param>

@@ -93,7 +93,7 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
     }
 
     private Task<List<Game>> AutocompleteAsync(string title, CancellationToken ct) =>
-        GetAsync<Game>($"search/autocomplete/{Uri.EscapeDataString(TitleMatch.SearchTerm(title))}", ct);
+        GetAsync<Game>($"search/autocomplete/{Uri.EscapeDataString(TitleMatch.Query(title))}", ct);
 
     private async Task<List<T>> GetAsync<T>(string path, CancellationToken ct)
     {
@@ -187,7 +187,7 @@ public partial class GogCatalog(HttpClient http) : ICoverSource
 
     public async Task<List<GogProduct>> ProductsAsync(string title, CancellationToken ct)
     {
-        var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
+        var term = Uri.EscapeDataString(TitleMatch.Query(title));
         using var response = await http.GetAsync(
             $"https://catalog.gog.com/v1/catalog?limit=20&query=like:{term}&order=desc:score&productType=in:game,pack"
             + "&countryCode=DE&locale=de-DE&currencyCode=EUR", ct);
@@ -237,7 +237,7 @@ public partial class SteamStore(HttpClient http, SteamLimit limit) : ICoverSourc
 
     public async Task<List<SteamApp>> SearchAsync(string title, CancellationToken ct)
     {
-        var term = Uri.EscapeDataString(TitleMatch.SearchTerm(title));
+        var term = Uri.EscapeDataString(TitleMatch.Query(title));
         await limit.WaitAsync(ct);
         var answer = await http.GetFromJsonAsync<Answer>(
             $"https://store.steampowered.com/api/storesearch/?term={term}&l=german&cc=DE", ct);

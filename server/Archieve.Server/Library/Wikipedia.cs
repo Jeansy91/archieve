@@ -50,7 +50,7 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
     public async Task<List<WikiGame>> SearchByTitleAsync(string title, CancellationToken ct) =>
         // Q7889 is "video game".
-        await SearchAsync($"{TitleMatch.SearchTerm(title)} haswbstatement:P31=Q7889", ct) is { Count: > 0 } ids
+        await SearchAsync($"{TitleMatch.Query(title)} haswbstatement:P31=Q7889", ct) is { Count: > 0 } ids
             ? await EntitiesAsync(ids, ct)
             : [];
 

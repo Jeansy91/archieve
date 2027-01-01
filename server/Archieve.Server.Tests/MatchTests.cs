@@ -258,6 +258,62 @@ public class MatchTests
         Assert.Equal(("steam:3", "sure"), (match.Source, match.State));
     }
 
+    [Theory]
+    [InlineData("Age of Empires - Definitive Edition (2018)", "Age of Empires Definitive Edition")]
+    [InlineData("Age of Empires – Definitive Edition (2018)", "Age of Empires Definitive Edition")]
+    [InlineData("Half-Life - Source (2004)", "Half-Life Source")]
+    public async Task A_dash_standing_alone_is_not_searched_for(string folder, string query)
+    {
+        var name = query.Replace(" Definitive", ": Definitive").Replace(" Source", ": Source");
+        var year = int.Parse(folder[^5..^1]);
+        // Like Steam, which finds nothing for a term with a lone dash.
+        var web = new FakeWeb
+        {
+            [$"store.steampowered.com/api/storesearch/?term={query}"] = JsonSerializer.Serialize(new { items = new[] { new { id = 7, name } } }),
+        };
+        Add(web, 7, name, year);
+        await using var server = new TestServer(web: web);
+        var (admin, id) = await LoadedAsync(server, folder);
+
+        var match = (await PageAsync(admin, id)).Match;
+        Assert.Equal(("steam:7", "sure"), (match.Source, match.State));
+        Assert.True(Asked(web, $"like:{Uri.EscapeDataString(query)}&"));
+        var details = (await admin.GetFromJsonAsync<MatchDetails>($"/api/games/{id}/match", Ct))!;
+        // The field of the picker keeps the title as it is.
+        Assert.Equal(folder[..^7], details.SearchTerm);
+    }
+
+    [Fact]
+    public async Task Unrelated_hits_of_GOG_are_dropped_and_the_closest_names_come_first()
+    {
+        var web = new FakeWeb
+        {
+            ["store.steampowered.com/api/storesearch/"] =
+                """{"items":[{"id":1,"name":"The Guild II"},{"id":2,"name":"Alpha Centauri"},{"id":3,"name":"Alpha"}]}""",
+            ["catalog.gog.com/v1/catalog"] = """
+                {"products":[{"id":"1","title":"Endless Bundle","slug":"endless"},
+                  {"id":"2","title":"Fallen Legion: The Definitive Edition","slug":"fallen"},
+                  {"id":"3","title":"Alpha Protocol","slug":"protocol"},
+                  {"id":"4","title":"Omega","slug":"omega"},
+                  {"id":"5","title":"Alpha","slug":"alpha"}]}
+                """,
+            ["www.wikidata.org/w/api.php?srsearch=The Alpha Definitive Edition haswbstatement:P31=Q7889"] =
+                """{"query":{"search":[{"title":"Q5"}]}}""",
+            ["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q5"] = """
+                {"entities":{"Q5":{"labels":{"de":{"value":"The Alpha"}},
+                  "claims":{"P2725":[{"mainsnak":{"datavalue":{"value":"game/omega"}}}]}}}}
+                """,
+        };
+        await using var server = new TestServer(web: web);
+        var (admin, id) = await AddGameAsync(server, "The Alpha - Definitive Edition");
+
+        var found = (await admin.GetFromJsonAsync<CandidateSearch>(
+            $"/api/games/{id}/match/search?query={Uri.EscapeDataString("The Alpha - Definitive Edition")}", Ct))!;
+        // The same name, then names that contain it or are contained, then the rest. "Omega" is linked by Wikidata.
+        Assert.Equal(["gog:4", "steam:3", "gog:5", "steam:1", "steam:2", "gog:3", "wikidata:Q5"],
+            found.Candidates.Select(c => c.Source));
+    }
+
     [Fact]
     public async Task A_guess_is_shown_and_listed_until_an_admin_decides()
     {

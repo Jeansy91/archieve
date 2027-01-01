@@ -202,7 +202,9 @@ nav a.router-link-exact-active {
   background: var(--fold);
 }
 .account li small {
-  font-weight: 450;
+  color: var(--hit);
+}
+.account li > a:is(:hover, :focus-visible) small {
   color: inherit;
 }
 .account li > :focus-visible {

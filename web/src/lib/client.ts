@@ -9,6 +9,18 @@ interface Answer {
   text: string;
 }
 
+/** The update of an installed game, while it loads or after it failed. */
+export interface GameUpdate {
+  version: string | null;
+  status: "waiting" | "loading" | "unpacking" | "applying" | "failed";
+  /** Bytes, while loading or unpacking. */
+  done: number;
+  total: number;
+  error: string | null;
+  /** Files are exchanged halfway: it can neither be started nor discarded, only resumed. */
+  begun: boolean;
+}
+
 /** A game on this computer, or one on its way there. */
 export interface InstalledGame {
   id: string;
@@ -23,6 +35,9 @@ export interface InstalledGame {
   program: string | null;
   /** Changes with the picture. Null if there is none. */
   picture: number | null;
+  update: GameUpdate | null;
+  /** The folder with files of the user which the last update set aside. */
+  aside: string | null;
 }
 
 export interface Overview {
@@ -49,6 +64,9 @@ export const client = {
   chooseGamesFolder: () => invoke<boolean>("choose_games_folder"),
   /** Returns at once. Null means the newest version. */
   install: (id: string, title: string, version: string | null) => invoke<void>("install", { id, title, version }),
+  /** Returns at once. The client asks the server again what to load. Also resumes a failed update. */
+  update: (id: string, version: string | null) => invoke<void>("update", { id, version }),
+  /** Also cancels a running update and discards a failed one. */
   cancelInstall: (id: string) => invoke<void>("cancel_install", { id }),
   uninstall: (id: string) => invoke<void>("uninstall", { id }),
   /** The files that could start the game, best guess first. */

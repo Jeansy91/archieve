@@ -1,6 +1,6 @@
 # Windows-Client
 
-Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem installieren, starten und entfernen.
+Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem installieren, aktualisieren, starten und entfernen.
 
 > [!NOTE]
 > Der Client ist eine frühe Version. Getestet wurde bisher vor allem unter Linux. [Melde](https://github.com/Jeansy91/archieve/issues/new/choose) bitte, was auf deinem Windows-PC nicht klappt.
@@ -31,22 +31,35 @@ Bricht die Verbindung ab oder schließt du den Client, klicke auf **Fortsetzen**
 
 ## Spielen
 
-**Spielen** startet das Spiel. Ist nicht klar, welche Datei das tut, fragt der Client einmal. Mit **Startdatei ändern** kannst du das später ändern.
+**Spielen** startet das Spiel. Ist nicht klar, welche Datei das tut, fragt der Client einmal. Mit dem Zahnrad (**Startdatei ändern**) kannst du das später ändern.
 
 Die Leiste links zeigt alle Spiele auf diesem Computer. Dort startest du sie auch, wenn der Server nicht erreichbar ist.
 
+## Ein Spiel aktualisieren
+
+Hat der Server eine neuere Version, steht das auf der Seite des Spiels und in der Leiste (**Update verfügbar**). Klicke auf **Aktualisieren**. Die neueste Version ist die erste in der [Reihenfolge auf dem Server](../admin/versions.md#reihenfolge), auch wenn ein Admin sie selbst festgelegt hat.
+
+Der Client nimmt die Updates dazwischen oder die ganze neue Version, je nachdem, was weniger zu laden ist. Er schreibt nur geänderte Dateien und braucht auch nur dafür Platz. Spielen kannst du weiter, bis die neuen Dateien eingesetzt werden. Geht vorher etwas schief, bleibt die alte Version spielbar, und mit **Fortsetzen** geht es weiter.
+
+**Deine eigenen Dateien** im Ordner des Spiels:
+
+- Dateien, die du hinzugefügt hast, bleiben, zum Beispiel Spielstände.
+- Hast du eine Datei geändert und das Update bringt eine neue mit, gilt die neue. Deine kommt in den Ordner `Gesicherte Dateien` im Ordner des Spiels, und die Seite weist dich darauf hin.
+- Hast du eine Datei geändert, die das Update gar nicht ändert oder nur löscht, bleibt deine.
+
+Bei Spielen, die mit Version 0.1.0 installiert wurden, weiß der Client nicht, was du geändert hast. Er hebt dann jede ersetzte Datei in `Gesicherte Dateien` auf und löscht nichts. Läuft alles, kannst du diesen Ordner löschen.
+
 ## Ein Spiel entfernen
 
-**Deinstallieren** löscht den ganzen Ordner des Spiels.
+Der Papierkorb (**Deinstallieren**) löscht den ganzen Ordner des Spiels.
 
 > [!WARNING]
 > Spielstände, die in diesem Ordner liegen, werden mitgelöscht. Kopiere sie vorher, wenn du sie behalten willst.
 
-Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der Datei `.archieve.json`, lass sie also liegen.
+Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der Datei `.archieve.json`, lass sie also liegen. Die Datei `.archieve-files.json` daneben braucht er für Updates.
 
 ## Was er noch nicht kann
 
-- Installierte Spiele aktualisieren. Deinstalliere das Spiel und installiere es neu.
 - Installer ausführen, zum Beispiel die von GOG.
 - Installieren, was ein Spiel braucht, etwa Visual C++ oder DirectX. Meldet ein Spiel, dass etwas fehlt, installiere es von Microsoft.
 
@@ -56,4 +69,4 @@ Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der
 
 **Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. **Ordner ändern** auf der Seite eines Spiels wählt einen anderen Ordner für die nächsten Spiele.
 
-**Ein Spiel startet nicht.** Wähle mit **Startdatei ändern** eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.
+**Ein Spiel startet nicht.** Wähle mit dem Zahnrad (**Startdatei ändern**) eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.

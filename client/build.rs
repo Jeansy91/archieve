@@ -10,6 +10,7 @@ fn main() {
         "games",
         "choose_games_folder",
         "install",
+        "update",
         "cancel_install",
         "uninstall",
         "programs_of",

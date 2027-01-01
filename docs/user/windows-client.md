@@ -1,6 +1,6 @@
 # Windows client
 
-The client shows the same library as the browser and can also install, start and remove games.
+The client shows the same library as the browser and can also install, update, start and remove games.
 
 > [!NOTE]
 > The client is an early version. Most tests so far ran on Linux, so please [report](https://github.com/Jeansy91/archieve/issues/new/choose) what does not work on your Windows computer.
@@ -31,22 +31,35 @@ If the connection breaks or you close the client, click **Fortsetzen** (continue
 
 ## Play
 
-**Spielen** starts the game. If it is not clear which file does that, the client asks once. You can change it later with **Startdatei ändern**.
+**Spielen** starts the game. If it is not clear which file does that, the client asks once. You can change it later with the gear (**Startdatei ändern**).
 
 The bar on the left shows all games on this computer. You can start them there even if the server cannot be reached.
 
+## Update a game
+
+If the server has a newer version, the game's page and the bar say **Update verfügbar**. Click **Aktualisieren**. The newest version is the first one in the [order on the server](../admin/versions.md#order), even if an admin has set it.
+
+The client takes the updates in between or the whole new version, whichever is the smaller download. It writes only the files that have changed, so it needs only the space for those. You can go on playing until the new files are put in place. If something goes wrong before that, the old version stays playable, and **Fortsetzen** goes on.
+
+**Your own files** in the game's folder:
+
+- Files you have added stay, for example save games.
+- If you have changed a file and the update brings a new one, the new one counts. Yours moves to the folder `Gesicherte Dateien` in the game's folder, and the page tells you so.
+- If you have changed a file that the update does not change, or only deletes, yours stays.
+
+For games that were installed with version 0.1.0, the client does not know what you have changed. It then keeps every file that it replaces in `Gesicherte Dateien`, and deletes nothing. If everything works, you can delete that folder.
+
 ## Remove a game
 
-**Deinstallieren** deletes the whole folder of the game.
+The trash can (**Deinstallieren**) deletes the whole folder of the game.
 
 > [!WARNING]
 > Save games that lie in this folder are deleted too. Copy them first if you want to keep them.
 
-The client deletes only folders that it has created. It recognizes them by the file `.archieve.json`, so do not remove that.
+The client deletes only folders that it has created. It recognizes them by the file `.archieve.json`, so do not remove that. The file `.archieve-files.json` next to it is needed for updates.
 
 ## What it cannot do yet
 
-- Update installed games. Remove the game and install it again.
 - Run installers, for example those from GOG.
 - Install what a game needs, such as Visual C++ or DirectX. If a game reports that something is missing, install it from Microsoft.
 
@@ -56,4 +69,4 @@ The client deletes only folders that it has created. It recognizes them by the f
 
 **Not enough space.** The message says how much is missing. **Ordner ändern** on a game's page chooses another folder for the next games.
 
-**A game does not start.** Choose another file with **Startdatei ändern**. Some games need software that is missing on your computer, see above.
+**A game does not start.** Choose another file with the gear (**Startdatei ändern**). Some games need software that is missing on your computer, see above.

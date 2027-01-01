@@ -134,6 +134,24 @@ fn install(
     Ok(())
 }
 
+/// Updates an installed game, or goes on with a failed update. Returns at once. What is loaded
+/// is decided by the server's list, `version` is only shown.
+#[tauri::command]
+fn update(
+    id: String,
+    version: Option<String>,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    games.prepare_update(&id, version)?;
+    let _ = app.emit("games", ());
+    tauri::async_runtime::spawn(async move {
+        let games = app.state::<Arc<Games>>();
+        games.install(&app.state::<Connection>(), &id).await;
+    });
+    Ok(())
+}
+
 #[tauri::command]
 async fn cancel_install(id: String, games: State<'_, Arc<Games>>) -> Result<(), String> {
     background(&games, move |games| games.cancel(&id)).await
@@ -229,6 +247,7 @@ fn main() {
             games,
             choose_games_folder,
             install,
+            update,
             cancel_install,
             uninstall,
             programs_of,

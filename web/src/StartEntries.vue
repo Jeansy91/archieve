@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, reactive, ref, useId, useTemplateRef, watch } from "vue";
 import SelectBox from "./SelectBox.vue";
 import SystemIcon, { systemNames } from "./SystemIcon.vue";
 import { useAction } from "./lib/action";
 import { api, type GamePage, type GameVersion, type StartCandidates, type System } from "./lib/api";
 import { startLabel } from "./lib/games";
 
-const props = defineProps<{ id: string; game: GamePage; versions: GameVersion[] }>();
-const emit = defineEmits<{ saved: [GamePage]; close: [] }>();
+const props = defineProps<{
+  id: string;
+  game: GamePage;
+  /** The offered ones. */
+  versions: GameVersion[];
+  /** Filled in for its system as long as the game has no entry there. */
+  guess: { system: System; path: string } | null;
+  /** Saving puts the game into the library. */
+  releases: boolean;
+}>();
+const emit = defineEmits<{ saved: [GamePage] }>();
 
 /** An entry while it is edited. */
 interface Draft {
@@ -30,6 +39,8 @@ const system = computed<System>(
 
 let keys = 0;
 const stored = (of: System) => props.game.startEntries.filter((e) => e.system === of);
+const draftsOf = (list: { name: string | null; path: string; arguments: string | null }[]) =>
+  list.map((e) => ({ key: ++keys, name: e.name ?? "", path: e.path, arguments: e.arguments ?? "" }));
 /** Only of the systems that were looked at. */
 const drafts = reactive<Partial<Record<System, Draft[]>>>({});
 const entries = computed(() => drafts[system.value] ?? []);
@@ -45,34 +56,38 @@ const options = computed(() => [
   ...helpers.value.map((f) => ({ value: f.path, label: f.path, hint: "Installer oder Helfer" })),
 ]);
 
+async function search(of: System) {
+  if (candidates[of]) return;
+  const action = useAction();
+  delete problems[of];
+  await action.run(async () => {
+    candidates[of] = await api.startCandidates(props.id, of);
+  });
+  // Without a list the paths can still be typed.
+  if (action.error.value) {
+    problems[of] = action.error.value;
+    candidates[of] = { files: [], isComplete: true };
+  }
+}
 watch(
   system,
-  async (now) => {
-    drafts[now] ??= stored(now).map((e) => ({
-      key: ++keys,
-      name: e.name ?? "",
-      path: e.path,
-      arguments: e.arguments ?? "",
-    }));
-    if (candidates[now]) return;
-    const search = useAction();
-    delete problems[now];
-    await search.run(async () => {
-      candidates[now] = await api.startCandidates(props.id, now);
-    });
-    // Without a list the paths can still be typed.
-    if (search.error.value) {
-      problems[now] = search.error.value;
-      candidates[now] = { files: [], isComplete: true };
-    }
+  (now) => {
+    const guess = !stored(now).length && props.guess?.system === now ? props.guess.path : null;
+    drafts[now] ??= draftsOf(guess ? [{ name: null, path: guess, arguments: null }] : stored(now));
+    search(now);
   },
   { immediate: true },
 );
+// The files are those of the newest offered version. Hiding or sorting can make that another one.
+watch(
+  () => props.versions.filter((v) => v.isNewest).map((v) => `${v.system} ${v.version}`).join("\n"),
+  () => {
+    for (const of of Object.keys(candidates) as System[]) delete candidates[of];
+    search(system.value);
+  },
+);
 
 const root = useTemplateRef("root");
-const heading = useTemplateRef("heading");
-onMounted(() => heading.value?.focus());
-
 const row = (i: number) => root.value?.querySelectorAll("ol > li")[i];
 const labelOf = (entry: Draft, i: number) =>
   entry.name.trim() || (entry.path.trim() ? startLabel({ name: null, path: entry.path.trim() }) : `Eintrag ${i + 1}`);
@@ -108,33 +123,45 @@ const valuesOf = (list: { name: string | null; path: string; arguments: string |
   list.map((e) => ({ name: e.name?.trim() || null, path: e.path.trim(), arguments: e.arguments?.trim() || null }));
 
 const { busy, error, run } = useAction();
+const note = ref("");
 async function save() {
   const trigger = document.activeElement as HTMLElement | null;
+  note.value = "";
   await run(async () => {
+    let saved = false;
     for (const of of Object.keys(drafts) as System[]) {
       const wanted = valuesOf(drafts[of]!);
       if (JSON.stringify(wanted) === JSON.stringify(valuesOf(stored(of)))) continue;
       try {
-        emit("saved", await api.setStartEntries(props.id, of, wanted));
+        const page = await api.setStartEntries(props.id, of, wanted);
+        // As the server stored them.
+        drafts[of] = draftsOf(page.startEntries.filter((e) => e.system === of));
+        emit("saved", page);
+        saved = true;
       } catch (e) {
         // The message is about this system, so show it.
         picked.value = of;
         throw e;
       }
     }
-    emit("close");
+    if (saved) note.value = "Gespeichert.";
+    else if (props.releases && !props.game.isReady) note.value = "Wähle zuerst eine Startdatei.";
+    else note.value = "Es gibt nichts zu speichern.";
   });
   // Disabling the button took the focus away.
-  if (error.value) {
+  if (trigger && document.activeElement === document.body) {
     await nextTick();
-    trigger?.focus();
+    trigger.focus();
   }
 }
 </script>
 
 <template>
-  <form ref="root" class="starts" :aria-label="`Startdateien von ${game.title}`" @submit.prevent="save" @keydown.esc="$event.defaultPrevented || busy || emit('close')">
-    <h2 ref="heading" tabindex="-1">Startdateien</h2>
+  <form ref="root" class="starts" :aria-label="`Startdateien von ${game.title}`" @submit.prevent="save">
+    <div class="head">
+      <h2>Startdateien</h2>
+      <p>Sie gelten für alle Versionen eines Systems.</p>
+    </div>
 
     <div v-if="systems.length > 1" class="actions choice" role="group" aria-label="System">
       <button v-for="s in systems" :key="s" type="button" class="quiet" :aria-pressed="s === system" :disabled="busy" @click="picked = s">
@@ -183,9 +210,9 @@ async function save() {
       <button type="button" class="quiet" data-add :disabled="!found || busy" @click="add">Eintrag hinzufügen</button>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="note" role="status">{{ note }}</p>
     <div class="actions">
-      <button :disabled="busy">Speichern</button>
-      <button type="button" class="quiet" :disabled="busy" @click="emit('close')">Abbrechen</button>
+      <button :disabled="busy">{{ releases && !game.isReady ? "Freigeben" : "Speichern" }}</button>
     </div>
   </form>
 </template>

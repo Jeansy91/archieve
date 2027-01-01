@@ -134,8 +134,7 @@ nav a:hover,
 nav a.router-link-exact-active {
   color: var(--text);
 }
-.menu-button,
-.menu-heading {
+.menu-button {
   display: none;
 }
 .menu-group {
@@ -152,6 +151,9 @@ nav a.router-link-exact-active {
     align-items: center;
     gap: 0.4rem;
     padding-inline: 0.75rem;
+  }
+  .topbar .brand {
+    font-size: 1.15rem;
   }
   /* Tight, so that the row also fits the narrowest phones. */
   .menu-button .tag {
@@ -180,12 +182,6 @@ nav a.router-link-exact-active {
   .menu-group + .menu-group {
     border-top: 1px solid var(--line);
   }
-  .menu-heading {
-    display: block;
-    padding: 0.35rem var(--gutter) 0;
-    font-size: 0.85rem;
-    color: var(--muted);
-  }
   .topbar nav a,
   .topbar nav button {
     display: flex;
@@ -203,7 +199,16 @@ nav a.router-link-exact-active {
     font-weight: 600;
     color: var(--muted);
   }
-  .topbar nav button::before {
+  .topbar nav a.admin-link {
+    display: flex;
+    justify-content: flex-start;
+    white-space: normal;
+    padding: 0.35rem var(--gutter);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .topbar nav button::before,
+  .topbar nav a.admin-link::before {
     display: none;
   }
   .topbar nav :focus-visible {
@@ -309,8 +314,7 @@ nav a.router-link-exact-active {
 .library > h1 {
   padding: 1rem var(--gutter) 1.5rem;
 }
-.library > .error,
-.library > .success {
+.library > .error {
   padding: 0 var(--gutter) 1rem;
 }
 .strips {
@@ -353,7 +357,7 @@ nav a.router-link-exact-active {
   color: inherit !important;
   font-weight: 700;
 }
-.fold button {
+.fold a.button {
   margin-top: 1.1rem;
 }
 .fold h2 {
@@ -1680,13 +1684,6 @@ input[type="range"]::-moz-range-thumb {
   width: 100%;
   max-width: 14rem;
 }
-/* Narrower, so that two of them fit next to each other. */
-.about aside > .actions {
-  gap: 0.25rem;
-}
-.about aside > .actions button {
-  padding-inline: 0.7rem;
-}
 .facts {
   margin: 0;
 }
@@ -1712,29 +1709,6 @@ input[type="range"]::-moz-range-thumb {
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
-}
-.order {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.order li {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--line);
-}
-.order span {
-  flex: 1;
-  min-width: 0;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.order button {
-  flex: none;
-  width: 2.75rem;
-  padding: 0;
 }
 /* Admin: the ways to start a game. */
 .starts {
@@ -2023,7 +1997,8 @@ a.button {
   text-align: center;
   text-decoration: none;
 }
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: default;
 }
@@ -2079,6 +2054,7 @@ form > button {
   justify-self: start;
 }
 button.quiet,
+a.button.quiet,
 button.danger {
   min-height: 2.75rem;
   padding: 0.35rem 1.1rem;
@@ -2090,11 +2066,13 @@ button.danger {
   color: var(--danger);
 }
 button.quiet::before,
+a.button.quiet::before,
 button.danger::before {
   background: none;
   border: 2px solid var(--line);
 }
 button.quiet:hover:not(:disabled)::before,
+a.button.quiet:hover::before,
 button.danger::before {
   border-color: currentColor;
 }
@@ -2646,7 +2624,8 @@ button.danger::before {
   background: var(--surface);
   border-top: 2px solid var(--line);
 }
-.match-page:has(~ .player) .apply-bar {
+/* Without music the height is 0. */
+.match-page .apply-bar {
   bottom: var(--player);
 }
 .apply-bar > div {
@@ -2752,6 +2731,386 @@ button.danger::before {
 }
 .link label {
   flex: 1 1 18rem;
+}
+
+.topbar nav a.admin-link {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+/* The administration: its sections at the left, and the page next to them. */
+.shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  max-width: 90rem;
+  margin: 0 auto;
+}
+.sidebar {
+  position: sticky;
+  top: var(--topbar);
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  align-self: start;
+  padding: 1.5rem 0 1rem var(--gutter);
+}
+.sidebar a {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 1.1rem;
+  color: var(--text);
+}
+.sidebar a::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.2rem;
+  z-index: -1;
+  border: 2px solid transparent;
+  transform: skewX(var(--lean));
+}
+.sidebar a:hover::before {
+  border-color: var(--line);
+}
+.sidebar a.on {
+  color: var(--on-fold);
+}
+.sidebar a.on::before {
+  background: var(--fold);
+  border-color: var(--fold);
+}
+.shell > .page {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  max-width: 76rem;
+  margin: 0;
+}
+.head {
+  display: grid;
+  gap: 0.5rem;
+}
+h1:focus:not(:focus-visible) {
+  outline: none;
+}
+.block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+}
+.block h3 {
+  margin: 0.8rem 0 0;
+  font-size: 1.15rem;
+}
+.todos,
+.game-rows,
+.versions {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.todos li {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.9rem 1.2rem;
+  background: var(--surface);
+}
+.todos strong {
+  font-size: 2rem;
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1;
+}
+.todos span,
+.line > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 1.2rem;
+  background: var(--surface);
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.tabs .tab {
+  display: flex;
+  flex: 1 1 17rem;
+  gap: 1rem;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0.8rem 1.8rem;
+  font-weight: 650;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.tabs .tab::before {
+  background: var(--surface);
+}
+.tabs .tab strong {
+  font-size: 2rem;
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1;
+}
+.tabs .tab span {
+  display: grid;
+  line-height: 1.3;
+}
+.tabs.two .tab {
+  font-size: 1.15rem;
+}
+.tabs .tab small {
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+.tabs .tab[aria-pressed="true"],
+.tabs .tab[aria-current="page"],
+.tabs .tab[aria-pressed="true"] small,
+.tabs .tab[aria-current="page"] small {
+  color: var(--on-fold);
+}
+.tabs .tab[aria-pressed="true"]::before,
+.tabs .tab[aria-current="page"]::before {
+  background: var(--fold);
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+.tools input {
+  flex: 1 1 12rem;
+  width: auto;
+  max-width: 22rem;
+}
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+}
+.bulk .head {
+  flex: 1 1 20rem;
+  gap: 0.2rem;
+}
+.game-rows li {
+  display: grid;
+  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 19rem) 16.5rem;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  background: var(--surface);
+}
+.game-rows li:is(.match, .ready) {
+  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.1fr) auto;
+}
+/* Each part keeps its column, whether the others are there or not. */
+.game-rows .cover {
+  grid-column: 1;
+  height: 4.4rem;
+  margin-inline: 0.2rem;
+}
+.game-rows .name,
+.game-rows .say {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.game-rows .pick,
+.game-rows .say {
+  grid-column: 3;
+}
+.game-rows li > .actions {
+  grid-column: 4;
+  justify-content: flex-end;
+}
+.game-rows .pick button.trigger {
+  min-height: 2.75rem;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.game-rows .pick button.trigger > span {
+  min-width: 0;
+}
+.game-rows .row-error {
+  grid-column: 2 / -1;
+}
+.game-rows .system {
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: -0.2em;
+}
+/* The bar at the lower edge must not cover what has the focus. */
+.manage-page :focus-visible {
+  scroll-margin-bottom: 7rem;
+}
+.release-bar {
+  position: sticky;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0.7rem var(--gutter);
+  font-weight: 600;
+  background: var(--surface);
+  border-top: 2px solid var(--ok);
+}
+.release-bar.failed {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+/* Not display: none, so that screen readers still know the region. */
+.release-bar:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+}
+.game-head {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 1.3rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.game-head .cover {
+  height: 8rem;
+  margin-inline: 0.5rem;
+}
+.game-head > div:last-child {
+  display: grid;
+  gap: 0.4rem;
+}
+.edition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  max-width: 42rem;
+}
+.edition label {
+  flex: 1 1 15rem;
+}
+.versions li {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.5rem 0.8rem;
+  background: var(--surface);
+}
+.versions li[draggable="true"] {
+  cursor: grab;
+}
+.versions li.dragged {
+  opacity: 0.5;
+}
+.versions .grip {
+  color: var(--muted);
+}
+.versions .version {
+  display: grid;
+  gap: 0.4rem;
+  overflow-wrap: anywhere;
+}
+.versions .check span,
+.versions .check small {
+  min-width: 0;
+}
+.versions .check small {
+  display: block;
+}
+.versions .check .system {
+  width: 1.1rem;
+  height: 1.1rem;
+  vertical-align: -0.2em;
+}
+.versions .off > b,
+.versions .check.off {
+  color: var(--muted);
+}
+.versions .moves {
+  display: flex;
+}
+.versions .moves button {
+  width: 2.75rem;
+  padding: 0;
+}
+@media (max-width: 54rem) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    padding: 1rem var(--gutter) 0;
+  }
+  .sidebar a {
+    justify-content: flex-start;
+  }
+}
+/* A row of a game: the cover at the left, everything else below each other. */
+@media (max-width: 75rem) {
+  .game-rows li:is(li) {
+    grid-template-columns: 3.2rem minmax(0, 1fr);
+  }
+  .game-rows .cover {
+    grid-row: 1 / span 3;
+    align-self: start;
+  }
+  .game-rows .name,
+  .game-rows .pick,
+  .game-rows .say,
+  .game-rows li > .actions,
+  .game-rows .row-error {
+    grid-column: 2;
+  }
+  .game-rows li > .actions {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 30rem) {
+  .todos li {
+    grid-template-columns: 3rem minmax(0, 1fr);
+  }
+  .todos a {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .versions li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .versions .grip {
+    display: none;
+  }
 }
 
 /* Client: the games on this computer, in a bar at the left. The page next to it scrolls as always. */

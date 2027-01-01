@@ -16,6 +16,8 @@ const props = defineProps<{
   title: string;
   /** Null as long as they are not loaded. */
   versions: GameVersions | null;
+  /** In the library. A game that is not cannot be installed, but what is installed stays. */
+  isReady: boolean;
 }>();
 
 const { busy, error, run } = useAction();
@@ -179,9 +181,10 @@ const takeProgram = () =>
 </script>
 
 <template>
-  <section v-if="installed.loaded && (game || versions)" ref="section" tabindex="-1" class="install" aria-label="Installation">
+  <section v-if="installed.loaded && (game || versions || !isReady)" ref="section" tabindex="-1" class="install" aria-label="Installation">
     <template v-if="!game">
-      <template v-if="choices.length">
+      <small v-if="!isReady">Dieses Spiel ist noch nicht freigegeben und lässt sich deshalb nicht installieren.</small>
+      <template v-else-if="choices.length">
         <div v-if="choices.length > 1" class="field">
           <label for="install-version">Version</label>
           <SelectBox id="install-version" v-model="versionText" :options="versionOptions" />

@@ -13,6 +13,10 @@ export const pictureKindList: { kind: PictureKind; title: string; limit: number 
 
 export type PictureOffer = MatchPreview["pictures"][number];
 
+const shops: Record<string, string> = { steam: "Steam", gog: "GOG", wikidata: "Wikipedia" };
+/** The website of an entry, from a source such as "steam:400". Undefined for an unknown one. */
+export const shopName = (source: string): string | undefined => shops[source.split(":")[0]!];
+
 /** Wikipedia has no pictures. */
 const hasPictures = (source: string) => !source.startsWith("wiki");
 
@@ -71,6 +75,6 @@ export const matchVisit = ref<{
   id: string;
   /** Set once something was saved. */
   savedTitle?: string;
-  /** For the list of uncertain games: the games to go on with, the nearest first. */
+  /** For the list of games without entry: the games to go on with, the nearest first. */
   next?: string[];
 } | null>(null);

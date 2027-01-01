@@ -57,7 +57,8 @@ async function changeServer() {
         <RouterView v-slot="{ Component }">
           <!-- The library stays alive, so that going back leads to the same place in it, but only until signing out. -->
           <KeepAlive :include="session.user ? 'LibraryView' : []">
-            <component :is="Component" :key="$route.path" />
+            <!-- The administration is one page with its own parts, see AdminLayout.vue. -->
+            <component :is="Component" :key="$route.matched[0]?.path === '/verwaltung' ? '/verwaltung' : $route.path" />
           </KeepAlive>
         </RouterView>
         <MusicPlayer />

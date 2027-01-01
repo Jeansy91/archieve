@@ -3,10 +3,11 @@ import { computed, nextTick, ref, useTemplateRef } from "vue";
 import GamePicture from "./GamePicture.vue";
 import { formatDate, useAction } from "./lib/action";
 import { api, type Wish, type WishPrice, type WishState } from "./lib/api";
-import { manages } from "./lib/session";
 
 const props = defineProps<{
   wish: Wish;
+  /** Shown in the administration, with what decides it. */
+  admin?: boolean;
   /** An unseen decision. Stays marked while the page is open. */
   fresh: boolean;
   /** Called after a change, with the new state of the wish, or null if an admin deleted it. */
@@ -92,7 +93,7 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
       <strong>
         {{ wish.title }}
         <span v-if="fresh" class="tag">Neu</span>
-        <span v-if="manages && wish.isMine" class="tag">Von dir</span>
+        <span v-if="admin && wish.isMine" class="tag">Von dir</span>
       </strong>
       <small>
         <template v-if="wish.year">{{ wish.year }}, </template>
@@ -103,7 +104,7 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
       <span v-else-if="wish.state === 'declined'">Abgelehnt<template v-if="wish.reason">: {{ wish.reason }}</template></span>
       <RouterLink v-else-if="wish.game" :to="{ name: 'game', params: { id: wish.game.id } }">Jetzt in der Bibliothek</RouterLink>
       <span v-else>Erledigt</span>
-      <template v-if="manages">
+      <template v-if="admin">
         <small v-if="wish.users?.length">Gewünscht von {{ wish.users.join(", ") }}</small>
         <small>{{ priceText(wish.price) }}</small>
       </template>
@@ -111,7 +112,7 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
     </div>
 
     <div class="actions">
-      <template v-if="manages">
+      <template v-if="admin">
         <button v-if="wish.state === 'open'" type="button" class="quiet" :disabled="busy" :aria-label="label('Annehmen')" @click="set('accepted')">
           Annehmen
         </button>
@@ -134,12 +135,19 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
       <button v-if="wish.isMine" type="button" class="quiet" :disabled="busy" :aria-label="label(isRunning ? 'Zurückziehen' : 'Entfernen')" @click="withdraw">
         {{ isRunning ? "Zurückziehen" : "Entfernen" }}
       </button>
-      <button v-else-if="!manages && isRunning" type="button" class="quiet" :disabled="busy" :aria-label="label('Mir auch')" @click="join">
+      <button v-else-if="!admin && isRunning" type="button" class="quiet" :disabled="busy" :aria-label="label('Mir auch')" @click="join">
         Mir auch
       </button>
     </div>
 
-    <div v-if="manages && wish.suggestion" class="more doubt">
+    <div v-if="admin && wish.suggestion?.isWaiting" class="more doubt">
+      <p>
+        „<RouterLink :to="{ name: 'admin-game', params: { id: wish.suggestion.id } }">{{ wish.suggestion.title }}</RouterLink>“
+        liegt schon im Spieleordner. Der Wunsch erledigt sich, sobald du es freigibst.
+      </p>
+    </div>
+
+    <div v-else-if="admin && wish.suggestion" class="more doubt">
       <p>
         Ist das „<RouterLink :to="{ name: 'game', params: { id: wish.suggestion.id } }">{{ wish.suggestion.title }}<template v-if="wish.suggestion.year"> ({{ wish.suggestion.year }})</template></RouterLink>“?
       </p>
@@ -153,7 +161,7 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
       </div>
     </div>
 
-    <form v-if="manages && asking === 'decline' && isRunning" class="more" @submit.prevent="decline">
+    <form v-if="admin && asking === 'decline' && isRunning" class="more" @submit.prevent="decline">
       <label>
         <span>Begründung <small>(freiwillig)</small></span>
         <input v-model="reason" maxlength="300" :disabled="busy" />
@@ -163,7 +171,7 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
         <button type="button" class="quiet" :disabled="busy" @click="cancel">Abbrechen</button>
       </div>
     </form>
-    <div v-if="manages && asking === 'delete' && !isRunning" class="more actions">
+    <div v-if="admin && asking === 'delete' && !isRunning" class="more actions">
       <button type="button" class="danger" :disabled="busy" :aria-label="label('Endgültig löschen')" @click="remove">
         Endgültig löschen
       </button>

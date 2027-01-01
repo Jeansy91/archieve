@@ -10,7 +10,12 @@ import GameView from "./views/GameView.vue";
 import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
 import MatchView from "./views/MatchView.vue";
-import MatchesView from "./views/MatchesView.vue";
+import AdminLayout from "./views/AdminLayout.vue";
+import ManageGamesView from "./views/ManageGamesView.vue";
+import ManageGameView from "./views/ManageGameView.vue";
+import ManageMetadataView from "./views/ManageMetadataView.vue";
+import ManageVersionsView from "./views/ManageVersionsView.vue";
+import OverviewView from "./views/OverviewView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import UsersView from "./views/UsersView.vue";
 import WishesView from "./views/WishesView.vue";
@@ -23,22 +28,58 @@ declare module "vue-router" {
   }
 }
 
+// Where the library was left, to get back there from the administration.
+let libraryTop = 0;
+
 export const router = createRouter({
   history: createWebHistory(),
-  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  scrollBehavior(to, from, saved) {
+    if (saved) return saved;
+    if (from.path.startsWith("/verwaltung")) {
+      if (to.name === "library") return { top: libraryTop };
+      // Another view of the same list, or the other tab of a game.
+      const tabs = ["admin-game", "admin-versions"];
+      const tabbed = tabs.includes(String(from.name)) && tabs.includes(String(to.name)) && from.params.id === to.params.id;
+      if (to.path === from.path || tabbed) return false;
+    }
+    return { top: 0 };
+  },
   routes: [
     { path: "/", name: "library", component: LibraryView },
     { path: "/spiel/:id", name: "game", component: GameView, props: true },
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
-    { path: "/spiel/:id/zuordnung", name: "match", component: MatchView, props: true, meta: { admin: true } },
     { path: "/wuensche", name: "wishes", component: WishesView },
     { path: "/konto", name: "account", component: AccountView },
     // The client does not offer itself: there, the address leads to the library.
     ...(inClient ? [] : [{ path: "/windows-client", name: "client", component: ClientView }]),
     ...(inClient ? [{ path: "/einstellungen", name: "settings", component: SettingsView }] : []),
-    { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
-    { path: "/zuordnung", name: "matches", component: MatchesView, meta: { admin: true } },
-    { path: "/ki", name: "ai", component: AiView, meta: { admin: true } },
+    {
+      path: "/verwaltung",
+      component: AdminLayout,
+      meta: { admin: true },
+      children: [
+        { path: "", name: "admin", component: OverviewView },
+        { path: "spiele", name: "admin-games", component: ManageGamesView },
+        {
+          path: "spiele/:id",
+          component: ManageGameView,
+          props: true,
+          children: [
+            { path: "", name: "admin-game", component: ManageMetadataView },
+            { path: "versionen", name: "admin-versions", component: ManageVersionsView },
+          ],
+        },
+        { path: "spiele/:id/zuordnung", name: "match", component: MatchView, props: true },
+        { path: "wuensche", name: "admin-wishes", component: WishesView, props: { admin: true } },
+        { path: "nutzer", name: "users", component: UsersView },
+        { path: "ki", name: "ai", component: AiView },
+      ],
+    },
+    // Old addresses.
+    { path: "/nutzer", redirect: "/verwaltung/nutzer" },
+    { path: "/zuordnung", redirect: "/verwaltung/spiele?ansicht=zuordnung" },
+    { path: "/ki", redirect: "/verwaltung/ki" },
+    { path: "/spiel/:id/zuordnung", redirect: (to) => `/verwaltung/spiele/${encodeURIComponent(String(to.params.id))}/zuordnung` },
     { path: "/einrichten", name: "setup", component: CredentialsView, props: { mode: "setup" }, meta: { open: true } },
     { path: "/anmelden", name: "login", component: CredentialsView, props: { mode: "login" }, meta: { open: true } },
     { path: "/einladung", name: "register", component: CredentialsView, props: { mode: "register" }, meta: { open: true } },
@@ -47,7 +88,8 @@ export const router = createRouter({
   ],
 });
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+  if (from.name === "library") libraryTop = window.scrollY;
   if (!session.loaded) await loadSession();
   if (inClient && !session.server) return to.name === "connect" || { name: "connect" };
   if (to.name === "connect") return { name: "library" };

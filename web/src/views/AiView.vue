@@ -149,7 +149,7 @@ const pause = computed(() => {
             ? "1 Spiel lässt die KI aus, weil seine Zuordnung nicht sicher ist."
             : `${stored.unsureCount} Spiele lässt die KI aus, weil ihre Zuordnung nicht sicher ist.`
         }}
-        <RouterLink to="/zuordnung">Zur Zuordnung</RouterLink>
+        <RouterLink to="/verwaltung/spiele?ansicht=zuordnung">Zur Zuordnung</RouterLink>
       </p>
     </section>
 

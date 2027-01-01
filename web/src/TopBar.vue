@@ -10,14 +10,19 @@ import { wishNews } from "./lib/wishes";
 defineProps<{ /** Signing out is on its way. */ busy: boolean }>();
 const emit = defineEmits<{ signOut: [] }>();
 
-const wishCount = computed(() => wishNews.news + (manages.value ? wishNews.waiting : 0));
-const wishLabel = computed(() => {
-  if (!wishCount.value) return undefined;
-  const { news, waiting } = wishNews;
-  const parts = ["Wünsche"];
-  if (news) parts.push(news === 1 ? "1 Neuigkeit" : `${news} Neuigkeiten`);
-  if (manages.value && waiting) parts.push(waiting === 1 ? "1 wartet auf dich" : `${waiting} warten auf dich`);
-  return parts.join(", ");
+const route = useRoute();
+const administering = computed(() => route.path.startsWith("/verwaltung"));
+
+const newsText = (news: number) => (news === 1 ? "1 Neuigkeit" : `${news} Neuigkeiten`);
+const waitingText = (waiting: number) => (waiting === 1 ? "1 Wunsch wartet auf dich" : `${waiting} Wünsche warten auf dich`);
+const waiting = computed(() => (manages.value ? wishNews.waiting : 0));
+const wishLabel = computed(() => (wishNews.news ? `Wünsche, ${newsText(wishNews.news)}` : undefined));
+const adminLabel = computed(() => (waiting.value ? `Verwaltung, ${waitingText(waiting.value)}` : undefined));
+// What the menu button tells while the links are hidden.
+const menuCount = computed(() => (administering.value ? 0 : wishNews.news + waiting.value));
+const menuLabel = computed(() => {
+  const parts = [wishNews.news && newsText(wishNews.news), waiting.value && waitingText(waiting.value)].filter(Boolean);
+  return menuCount.value ? ["Menü", ...parts].join(", ") : undefined;
 });
 
 // Where the page is narrow, the links are in a menu. Elsewhere the button is hidden and `open` changes nothing.
@@ -35,7 +40,6 @@ const sizes = new ResizeObserver(() =>
   root.style.setProperty("--topbar", `${Math.floor(box.value!.getBoundingClientRect().height)}px`),
 );
 
-const route = useRoute();
 watch(
   () => route.fullPath,
   () => (open.value = false),
@@ -82,37 +86,42 @@ onUnmounted(() => {
 <template>
   <div ref="box" class="topbar-box">
     <header class="topbar" @focusout="focusLeft">
-      <RouterLink to="/" class="brand"><AppLogo />Archieve</RouterLink>
+      <RouterLink :to="administering ? '/verwaltung' : '/'" class="brand">
+        <AppLogo />Archieve<template v-if="administering">&#32;Verwaltung</template>
+      </RouterLink>
       <button
         ref="button"
         type="button"
         class="quiet menu-button"
         :aria-expanded="open"
         aria-controls="main-menu"
-        :aria-label="wishCount && !open ? `Menü, ${wishLabel}` : undefined"
+        :aria-label="open ? undefined : menuLabel"
         @click="open = !open"
       >
-        <MediaIcon :name="open ? 'close' : 'menu'" />Menü<span v-if="wishCount && !open" class="tag" aria-hidden="true">{{ wishCount }}</span>
+        <MediaIcon :name="open ? 'close' : 'menu'" />Menü<span v-if="menuCount && !open" class="tag" aria-hidden="true">{{ menuCount }}</span>
       </button>
       <nav id="main-menu" ref="menu" :class="{ open }" @click="chosen">
-        <div class="menu-group">
-          <RouterLink to="/">Bibliothek</RouterLink>
-          <RouterLink to="/wuensche" :aria-label="wishLabel">
-            Wünsche<span v-if="wishCount" class="tag" aria-hidden="true">{{ wishCount }}</span>
-          </RouterLink>
-        </div>
-        <div v-if="manages" class="menu-group">
-          <p class="menu-heading">Verwaltung</p>
-          <RouterLink to="/nutzer">Nutzer</RouterLink>
-          <RouterLink to="/zuordnung">Zuordnung</RouterLink>
-          <RouterLink to="/ki">KI</RouterLink>
-        </div>
-        <div class="menu-group">
-          <RouterLink v-if="!inClient" to="/windows-client">Client</RouterLink>
-          <RouterLink v-if="inClient" to="/einstellungen">Einstellungen</RouterLink>
-          <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
+        <div v-if="administering" class="menu-group">
+          <RouterLink to="/">Zur Bibliothek</RouterLink>
           <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
         </div>
+        <template v-else>
+          <div class="menu-group">
+            <RouterLink to="/">Bibliothek</RouterLink>
+            <RouterLink to="/wuensche" :aria-label="wishLabel">
+              Wünsche<span v-if="wishNews.news" class="tag" aria-hidden="true">{{ wishNews.news }}</span>
+            </RouterLink>
+          </div>
+          <div class="menu-group">
+            <RouterLink v-if="!inClient" to="/windows-client">Client</RouterLink>
+            <RouterLink v-if="inClient" to="/einstellungen">Einstellungen</RouterLink>
+            <RouterLink to="/konto">{{ session.user?.name }}</RouterLink>
+            <button class="quiet" :disabled="busy" @click="emit('signOut')">Abmelden</button>
+            <RouterLink v-if="manages" to="/verwaltung" class="button quiet admin-link" :aria-label="adminLabel">
+              Verwaltung<span v-if="waiting" class="tag" aria-hidden="true">{{ waiting }}</span>
+            </RouterLink>
+          </div>
+        </template>
       </nav>
     </header>
   </div>

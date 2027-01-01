@@ -8,5 +8,6 @@
     <PackageReference Include="NetVips.Native.linux-musl-arm64" Version="8.18.8" />
     <PackageReference Include="NetVips.Native.linux-x64" Version="8.18.8" />
     <PackageReference Include="NetVips.Native.win-x64" Version="8.18.8" />
+    <PackageReference Include="z440.atl.core" Version="8.2.0" />
   </ItemGroup>
 </Project>

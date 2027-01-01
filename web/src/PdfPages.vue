@@ -1,18 +1,10 @@
 <script setup lang="ts">
-// The "legacy" build also runs in browsers that are a few versions behind.
 import "pdfjs-dist/legacy/web/pdf_viewer.css";
-import {
-  getDocument,
-  GlobalWorkerOptions,
-  PDFDataRangeTransport,
-  type PDFDocumentLoadingTask,
-} from "pdfjs-dist/legacy/build/pdf.mjs";
 import { EventBus, PDFLinkService, PDFViewer } from "pdfjs-dist/legacy/web/pdf_viewer.mjs";
-import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import type { PDFDocumentLoadingTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
-import { extraPart, type ExtraFile } from "./lib/api";
-
-GlobalWorkerOptions.workerSrc = worker;
+import type { ExtraFile } from "./lib/api";
+import { openPdf } from "./lib/pdf";
 
 const props = defineProps<{ id: string; file: ExtraFile }>();
 const emit = defineEmits<{ failed: [] }>();
@@ -23,20 +15,6 @@ const page = ref(0);
 const pages = ref(0);
 let loading: PDFDocumentLoadingTask | undefined;
 let closed = false;
-
-/** Loads only the parts that are shown, because an artbook can have 1 GB. */
-class Parts extends PDFDataRangeTransport {
-  constructor() {
-    super(props.file.size, null);
-  }
-  override async requestDataRange(begin: number, end: number) {
-    try {
-      this.onDataRange(begin, new Uint8Array(await extraPart(props.id, props.file, begin, end)));
-    } catch (e) {
-      fail(e);
-    }
-  }
-}
 
 function fail(e: unknown) {
   // Closing the viewer while loading ends up here too.
@@ -54,16 +32,7 @@ onMounted(async () => {
   eventBus.on("pagechanging", (event: { pageNumber: number }) => (page.value = event.pageNumber));
   viewer.value = shown;
   try {
-    loading = getDocument({
-      range: new Parts(),
-      disableAutoFetch: true,
-      disableStream: true,
-      rangeChunkSize: 1 << 20,
-      cMapUrl: "/pdf/cmaps/",
-      iccUrl: "/pdf/iccs/",
-      standardFontDataUrl: "/pdf/standard_fonts/",
-      wasmUrl: "/pdf/wasm/",
-    });
+    loading = openPdf(props.id, props.file, fail);
     const file = await loading.promise;
     pages.value = file.numPages;
     page.value = 1;

@@ -5,7 +5,7 @@ import { extraAddress, previewAddress, type ExtraFile } from "./lib/api";
 // Large, and most visits do not need it.
 const PdfPages = defineAsyncComponent(() => import("./PdfPages.vue"));
 
-const props = defineProps<{ id: string; files: ExtraFile[] }>();
+const props = defineProps<{ id: string; files: ExtraFile[]; /** About a download. */ note: string }>();
 const index = defineModel<number>("index", { required: true });
 const emit = defineEmits<{ close: []; download: [ExtraFile] }>();
 
@@ -31,6 +31,7 @@ function onKey(event: KeyboardEvent) {
     <header>
       <strong>{{ file.name }}</strong>
       <small v-if="files.length > 1">{{ index + 1 }} von {{ files.length }}</small>
+      <small v-if="note" role="status">{{ note }}</small>
       <div class="actions">
         <template v-if="files.length > 1">
           <button class="quiet" :disabled="index === 0" aria-label="Zurück" @click="step(-1)">←</button>

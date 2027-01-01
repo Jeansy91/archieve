@@ -606,7 +606,7 @@ form.toolbar {
   color: var(--on-fold);
   background: var(--fold);
 }
-.planes > :last-child {
+.planes > :last-child:not(:first-child) {
   flex: none;
   justify-items: center;
   font-weight: 750;
@@ -730,120 +730,519 @@ form.toolbar {
   object-fit: cover;
   transform: skewX(calc(-1 * var(--lean)));
 }
-.extras {
-  display: grid;
-  gap: 0.25rem;
-  max-width: 60rem;
+.teaser {
+  display: flex;
+  gap: 5px;
+  height: 11rem;
+  /* Half of what the lean adds on each side. */
+  margin: 0 0.8rem;
+  text-decoration: none;
+  transform: skewX(var(--lean));
 }
-.extras > h2 {
-  margin-bottom: 0.5rem;
-}
-.extra {
-  margin: 0 -0.75rem;
-  padding: 0 0.75rem;
-}
-.extra:not(.open) > .accordion {
-  border-bottom: 1px solid var(--line);
-}
-.extra.open {
-  padding-bottom: 1.25rem;
+.teaser > div {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
   background: var(--surface);
 }
-.extra .accordion {
+.teaser > :first-child {
+  flex: 1 0 15rem;
+  display: grid;
+  align-content: end;
+  padding: 1.25rem 1.75rem;
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.teaser > :first-child > div {
+  transform: skewX(calc(-1 * var(--lean)));
+}
+.teaser h2 {
+  font-size: 1.9rem;
+}
+.teaser p {
+  margin-top: 0.3rem;
+  font-weight: 600;
+}
+.teaser img {
+  display: block;
+  width: calc(100% + 1.6rem);
+  height: 100%;
+  margin-left: -0.8rem;
+  object-fit: cover;
+  transform: skewX(calc(-1 * var(--lean)));
+}
+.teaser:hover > :first-child {
+  filter: brightness(1.08);
+}
+@media (max-width: 48rem) {
+  .teaser > :nth-child(n + 4) {
+    display: none;
+  }
+  .teaser > :first-child {
+    flex-basis: 11rem;
+  }
+}
+
+/* The page for extras: each kind shown the way one would leaf through it. */
+.extras {
+  padding-bottom: 4rem;
+}
+.extras > .hero {
+  height: clamp(16rem, 42vh, 26rem);
+}
+.extras .planes > :first-child {
+  flex-basis: 34rem;
+}
+.kinds {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  overflow-x: auto;
+  padding: 0 calc(var(--gutter) - 1rem);
+  background: var(--bg);
+}
+.kinds button {
+  flex: none;
   min-height: 3.25rem;
-  justify-content: start;
+  padding: 0 1rem;
+  font-weight: 650;
+  font-stretch: 100%;
+  color: var(--text);
 }
-.extra .accordion::before {
-  inset-block: 0.75rem;
+.kinds button::before {
+  content: none;
 }
-.extra h3 {
-  margin: 1rem 0 0.5rem;
-  font-size: 1rem;
+.kinds button:hover {
+  color: var(--hit);
 }
-.extras ul {
+.kinds button:focus-visible {
+  outline-offset: -3px;
+}
+.extras > .notice {
+  padding: 1rem var(--gutter) 0;
+  overflow-wrap: anywhere;
+}
+.extras > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 3rem var(--gutter) 0;
+  scroll-margin-top: 1rem;
+}
+.extras > section > h2 {
+  font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem);
+}
+.extras h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.extras .group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+}
+.extras :is(ul, ol) {
+  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-  gap: 5px;
-  padding: 0.25rem 0.9rem !important;
+.media-icon {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
 }
-.tiles li {
-  aspect-ratio: 16 / 10;
+.actions button:has(.media-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+button.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  color: var(--muted);
+}
+button.icon::before {
+  content: none;
+}
+button.icon:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.album {
+  padding: clamp(1rem, 2.5vw, 2rem);
+  background: var(--surface);
+}
+.album header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem clamp(1.5rem, 3vw, 2.75rem);
+  align-items: end;
+  margin-bottom: 1.5rem;
+}
+.album header > div:last-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+/* Leans by tan(8deg) = 14% of its height, half of it on each side. */
+.cover {
   overflow: hidden;
   background: var(--bg);
   transform: skewX(var(--lean));
 }
-.tiles button {
+.cover > :is(img, svg) {
   display: block;
-  width: 100%;
+  width: 115%;
   height: 100%;
-  padding: 0;
-}
-.tiles button:focus-visible {
-  outline-offset: -3px;
-}
-.tiles button::before {
-  content: none;
-}
-/* tan(8deg) * 10/16 = 9% */
-.tiles img {
-  display: block;
-  width: 110%;
-  height: 100%;
-  margin-left: -5%;
+  margin-left: -7.5%;
   object-fit: cover;
   transform: skewX(calc(-1 * var(--lean)));
 }
-.tiles button:hover img {
-  filter: brightness(1.15);
+.album .cover {
+  width: clamp(9rem, 22vw, 15rem);
+  aspect-ratio: 1;
+  margin: 0 1rem;
 }
-.files li {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--line);
-}
-.files li > div {
-  flex: 1;
-  min-width: 0;
+.album h3 {
+  font-size: clamp(1.5rem, 1rem + 2.4vw, 3rem);
+  font-weight: 800;
+  font-stretch: 120%;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
-.files strong {
-  margin-right: 0.6rem;
-  font-weight: 600;
+.album header p {
+  margin: 0.6rem 0 1.2rem;
+  color: var(--muted);
 }
-.files [aria-current] strong {
-  color: var(--hit);
-}
-.player {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
+.album li {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin: 0 -0.75rem;
-  padding: 0.75rem;
-  background: var(--surface);
-  border-top: 5px solid var(--fold);
 }
-.player strong {
-  flex: 1 1 100%;
+.album li:hover,
+.album li:focus-within {
+  background: var(--bg);
+}
+.track {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  min-height: 3.25rem;
+  padding: 0.35rem 0.5rem 0.35rem 0;
+  font-weight: 400;
+  font-stretch: 100%;
+  text-align: left;
+  color: var(--text);
+}
+.track::before {
+  content: none;
+}
+.track:focus-visible {
+  outline-offset: -3px;
+}
+.track .number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.track .title {
+  flex: 1;
+  min-width: 0;
+}
+.track .title > * {
+  display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.player audio {
-  flex: 1 1 14rem;
+.track .title strong {
+  font-weight: 600;
+}
+.track > small {
+  font-variant-numeric: tabular-nums;
+}
+/* The number turns into the button that it is. */
+.album li:is(:hover, :focus-within, .current) .number > span,
+.album li:not(:hover, :focus-within, .current) .number > svg {
+  display: none;
+}
+.album .current :is(.number, strong) {
+  color: var(--hit);
+}
+
+/* Books, videos and pictures: leaning planes with upright content. */
+:is(.books, .videos, .pictures) li > button:first-child {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  transform: skewX(var(--lean));
+}
+:is(.books, .videos, .pictures) li > button:first-child::before {
+  content: none;
+}
+:is(.books, .videos, .pictures) li > button:first-child:focus-visible {
+  outline-offset: -3px;
+}
+:is(.books, .videos, .pictures) li > button:first-child:hover {
+  filter: brightness(1.12);
+}
+:is(.books, .videos, .pictures) :is(img, canvas, video) {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  transform: skewX(calc(-1 * var(--lean)));
+}
+:is(.books, .videos) li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+:is(.books, .videos) li > button:first-child {
+  grid-column: 1 / -1;
+  position: relative;
+  margin-bottom: 0.6rem;
+}
+:is(.books, .videos) li > div {
+  padding-top: 0.3rem;
+  overflow-wrap: anywhere;
+}
+:is(.books, .videos) small {
+  display: block;
+}
+.format {
+  position: absolute;
+  inset: auto auto 0 0;
+  display: grid;
+  place-items: center;
+  min-width: 3.5rem;
+  min-height: 3rem;
+  font-weight: 750;
+  color: var(--on-fold);
+  background: var(--fold);
+}
+.format > * {
+  transform: skewX(calc(-1 * var(--lean)));
+}
+.books {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 40%), 1fr));
+  gap: 2rem 1.5rem;
+  padding: 0 1rem !important;
+}
+.books li {
+  max-width: 17rem;
+}
+.books li > button:first-child {
+  aspect-ratio: 4 / 5;
+}
+/* A title page is there to be read, so it stands on the plane as a whole. */
+.books canvas {
+  width: 72%;
+  height: 88%;
+  margin: 8% auto 0;
+  object-fit: contain;
+}
+.books canvas:not(.drawn) {
+  visibility: hidden;
+}
+.videos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 2rem 1.5rem;
+  padding: 0 0.8rem !important;
+}
+.videos li {
+  max-width: 34rem;
+}
+.videos li > button:first-child {
+  aspect-ratio: 16 / 9;
+}
+/* tan(8deg) * 10/16 = 9% */
+.videos video,
+.pictures img {
+  width: 110%;
+  margin-left: -5%;
+}
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 45%), 1fr));
+  gap: 5px;
+  padding: 0 0.9rem !important;
+}
+.pictures li > button:first-child {
+  height: 100%;
+}
+.pictures li {
+  aspect-ratio: 16 / 10;
+}
+.square .pictures {
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+}
+.square .pictures li {
+  aspect-ratio: 1;
+}
+.tall .pictures {
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 45%), 1fr));
+}
+.tall .pictures li {
+  aspect-ratio: 3 / 4;
+}
+:is(.square, .tall) .pictures img {
+  width: 120%;
+  margin-left: -10%;
+}
+/* The first picture opens the series. */
+.pictures.first li:first-child {
+  grid-column: 1 / -1;
+  aspect-ratio: 21 / 8;
+}
+.files li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.files strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The music stays at the lower edge of every page. */
+.player {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) auto minmax(0, 1fr) 9rem auto;
+  gap: 0.5rem 1.5rem;
+  align-items: center;
+  padding: 0.6rem var(--gutter);
+  background: var(--surface);
+  border-top: 5px solid var(--fold);
+}
+.playing {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  text-decoration: none;
+}
+.playing > :last-child {
+  min-width: 0;
+}
+.playing > :last-child > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.playing small.error {
+  white-space: normal;
+}
+.player .cover {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-left: 0.25rem;
+}
+.controls {
+  display: flex;
+  align-items: center;
+}
+.controls .main {
+  width: 3.5rem;
+  min-height: 3rem;
+  color: var(--on-deep);
+}
+.controls .main::before {
+  content: "";
+}
+.controls .main:hover {
+  color: var(--on-deep) !important;
+}
+.progress,
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.volume {
+  color: var(--muted);
+}
+input[type="range"] {
+  flex: 1;
+  width: 100%;
   min-width: 0;
   height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
 }
+/* Two flat colours with a hard edge, no gradient to be seen. */
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  background: linear-gradient(to right, var(--fold) var(--filled), var(--line) var(--filled));
+}
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  background: linear-gradient(to right, var(--fold) var(--filled), var(--line) var(--filled));
+}
+input[type="range"]::-webkit-slider-thumb {
+  width: 0.7rem;
+  height: 1.4rem;
+  margin-top: calc(3px - 0.7rem);
+  appearance: none;
+  background: var(--text);
+  transform: skewX(var(--lean));
+}
+input[type="range"]::-moz-range-thumb {
+  width: 0.7rem;
+  height: 1.4rem;
+  background: var(--text);
+  border: 0;
+  border-radius: 0;
+  transform: skewX(var(--lean));
+}
+@media (max-width: 60rem) {
+  .player {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 0.5rem;
+  }
+  .player .progress {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  /* A phone has its own buttons for that. */
+  .volume {
+    display: none;
+  }
+}
+@media (max-width: 48rem) {
+  .player .controls > :first-child {
+    display: none;
+  }
+}
+
 .viewer {
   width: 100%;
   max-width: none;
@@ -1057,7 +1456,7 @@ form.toolbar {
   .planes > :first-child {
     flex: 1;
   }
-  .planes > :last-child {
+  .planes > :last-child:not(:first-child) {
     margin-right: -1.5rem;
     padding-right: 3.25rem;
   }

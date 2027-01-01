@@ -44,6 +44,7 @@ services.AddSingleton<LibraryScanner>();
 services.AddSingleton<GameFiles>();
 services.AddSingleton<GamePackages>();
 services.AddSingleton<GameExtras>();
+services.AddSingleton<SongTags>();
 services.AddSingleton(s => new ExtraPreviews(Path.Combine(dataDir, "previews"), s.GetRequiredService<ILogger<ExtraPreviews>>()));
 services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();

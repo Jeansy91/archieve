@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import DescriptionEditor from "../DescriptionEditor.vue";
-import GameExtras from "../GameExtras.vue";
+import ExtrasTeaser from "../ExtrasTeaser.vue";
 import GamePicture from "../GamePicture.vue";
 import MarkdownText from "../MarkdownText.vue";
 import SystemIcon from "../SystemIcon.vue";
@@ -119,7 +119,7 @@ onMounted(() =>
           <div v-if="game.pictures.length > 1" class="shots">
             <div v-for="picture in game.pictures.slice(1)" :key="picture"><img :src="picture" alt="" loading="lazy" /></div>
           </div>
-          <GameExtras :id="id" />
+          <ExtrasTeaser :id="id" />
         </div>
         <aside>
           <img v-if="game.cover" :src="game.cover" alt="" />

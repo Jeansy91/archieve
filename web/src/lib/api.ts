@@ -88,6 +88,19 @@ export interface ExtraFile {
   version: string;
 }
 
+/** What a music file says about itself. */
+export interface Song {
+  path: string;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  disc: number | null;
+  number: number | null;
+  /** 0 if unknown. */
+  seconds: number;
+  hasPicture: boolean;
+}
+
 /** Soundtracks, manuals and the like. */
 export interface GameExtra {
   kind: string;
@@ -171,6 +184,7 @@ export const api = {
   sortVersions: (id: string, versions: string[] | null) =>
     request<GameVersions>("PUT", `/games/${id}/versions/order`, { versions }),
   extras: (id: string) => request<GameExtra[]>("GET", `/games/${id}/extras`),
+  songs: (id: string) => request<Song[]>("GET", `/games/${id}/extras/songs`),
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),
   setEdition: (id: string, edition: string) => page("PUT", `/games/${id}/edition`, { edition }),
   /** Empty brings back the description that was found online. */
@@ -202,19 +216,24 @@ export async function extraPart(id: string, file: ExtraFile, begin: number, end:
   return response.arrayBuffer();
 }
 
-/** Returns where the client saved it. A browser shows that itself. */
-export async function downloadExtra(id: string, file: ExtraFile): Promise<string | null> {
-  const path = `${extraPath(id, file)}&download=true`;
+/** Saves something the server offers. Returns where the client put it. A browser shows that itself. */
+async function download(path: string, name: string): Promise<string | null> {
   if (inClient) {
     try {
-      return await client.download(path, file.name);
+      return await client.download(path, name);
     } catch (e) {
       throw new ApiError(String(e), 0);
     }
   }
   const link = document.createElement("a");
   link.href = path;
-  link.download = file.name;
+  link.download = name;
   link.click();
   return null;
 }
+
+export const downloadExtra = (id: string, file: ExtraFile) => download(`${extraPath(id, file)}&download=true`, file.name);
+
+/** All files of a group as a ZIP file. */
+export const downloadGroup = (id: string, kind: string, group: string, name: string) =>
+  download(`/api/games/${id}/extras/archive?kind=${kind}&group=${encodeURIComponent(group)}`, `${name}.zip`);

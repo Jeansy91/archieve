@@ -5,6 +5,7 @@ import AccountView from "./views/AccountView.vue";
 import ConnectView from "./views/ConnectView.vue";
 import CredentialsView from "./views/CredentialsView.vue";
 import GameView from "./views/GameView.vue";
+import ExtrasView from "./views/ExtrasView.vue";
 import LibraryView from "./views/LibraryView.vue";
 import UsersView from "./views/UsersView.vue";
 
@@ -22,6 +23,7 @@ export const router = createRouter({
   routes: [
     { path: "/", name: "library", component: LibraryView },
     { path: "/spiel/:id", name: "game", component: GameView, props: true },
+    { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/konto", name: "account", component: AccountView },
     { path: "/nutzer", name: "users", component: UsersView, meta: { admin: true } },
     { path: "/einrichten", name: "setup", component: CredentialsView, props: { mode: "setup" }, meta: { open: true } },

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -70,8 +71,55 @@ public class ExtraTests
 
         foreach (var path in new[] { "", "anno.exe", "extras", "extras/../anno.exe", "Anno - Artbook/a.pdf", "extras/manual/fehlt.pdf" })
             Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{url}/extra?path={Uri.EscapeDataString(path)}", Ct)).StatusCode);
-        foreach (var address in new[] { $"{url}/extras", pdf, $"{url}/extra/preview?path=x" })
+        foreach (var address in new[] { $"{url}/extras", $"{url}/extras/songs", $"{url}/extras/archive?kind=manual", pdf, $"{url}/extra/preview?path=x" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync(address, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Music_tells_its_title_length_and_cover_and_comes_as_an_album()
+    {
+        await using var server = new TestServer();
+        var (admin, url) = await AddAsync(server, "extras/soundtrack/Vol 1/2.mp3", "extras/soundtrack/Vol 2/x.mp3", "extras/soundtrack/Vol 1/1.wav");
+        var wav = Path.Combine(server.Games, "Anno 1800", "extras", "soundtrack", "Vol 1", "1.wav");
+        // Three seconds of silence.
+        await using (var writer = new BinaryWriter(File.Create(wav)))
+        {
+            writer.Write("RIFF"u8);
+            writer.Write(36 + 24000);
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(8000);
+            writer.Write(8000);
+            writer.Write((short)1);
+            writer.Write((short)8);
+            writer.Write("data"u8);
+            writer.Write(24000);
+            writer.Write(Enumerable.Repeat((byte)128, 24000).ToArray());
+        }
+        using (var cover = Image.Black(600, 600, bands: 3))
+        {
+            var track = new ATL.Track(wav) { Title = "Aufbruch", Artist = "Orchester", Album = "Anno", TrackNumber = 1 };
+            track.EmbeddedPictures.Add(ATL.PictureInfo.fromBinaryData(cover.PngsaveBuffer(), ATL.PictureInfo.PIC_TYPE.Front));
+            Assert.True(track.Save());
+        }
+
+        var songs = (await admin.GetFromJsonAsync<List<Song>>($"{url}/extras/songs", Ct))!.OrderBy(s => s.Path, StringComparer.Ordinal).ToList();
+        Assert.Equal(new Song("extras/soundtrack/Vol 1/1.wav", "Aufbruch", "Orchester", "Anno", null, 1, 3, true), songs[0]);
+        // No music at all, but the others still show.
+        Assert.Equal(new Song("extras/soundtrack/Vol 1/2.mp3", null, null, null, null, null, 0, false), songs[1]);
+
+        using var preview = Image.NewFromBuffer(
+            await admin.GetByteArrayAsync($"{url}/extra/preview?path=extras/soundtrack/Vol 1/1.wav", Ct));
+        Assert.Equal(480, preview.Width);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{url}/extra/preview?path=extras/soundtrack/Vol 1/2.mp3", Ct)).StatusCode);
+
+        var album = await admin.GetAsync($"{url}/extras/archive?kind=soundtrack&group=Vol 1", Ct);
+        Assert.Equal("Vol 1.zip", album.Content.Headers.ContentDisposition!.FileName);
+        using var zip = new ZipArchive(await album.Content.ReadAsStreamAsync(Ct));
+        Assert.Equal(["1.wav", "2.mp3"], zip.Entries.Select(e => e.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"{url}/extras/archive?kind=manual&group=", Ct)).StatusCode);
     }
 
     [Theory]

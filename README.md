@@ -26,11 +26,13 @@ Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `
 ARCHIEVE_GAMES_PATH=/mnt/user/spiele
 ```
 
+Unterordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve, etwa `_Redistributables`.
+
 Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
 
-### Editionen
+### Namen und Editionen
 
-Steht die Edition am Ende des Namens in Klammern, etwa `Gothic II (Gold Edition)`, erkennt Archieve sie beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
+Am besten benennst du Spiele nach dem Muster `Gothic II [Gold Edition] (2003)`. Archieve macht daraus Titel, Edition und Jahr. Edition und Jahr darfst du weglassen. Die Edition übernimmt Archieve nur beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
 
 ### Cover
 

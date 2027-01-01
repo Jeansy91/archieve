@@ -132,9 +132,9 @@ onMounted(() =>
           <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
           <PictureStrip v-if="shots.length" :pictures="shots" @view="view" />
-          <MediaViewer v-if="viewing !== null && shots[viewing]" v-model:index="viewing" :names="shots.map((s) => s.name)" @close="viewing = null">
+          <MediaViewer v-if="viewing !== null && shots[viewing]" v-model:index="viewing" :names="shots.map((s) => s.name)" :thumbs="shots.map((s) => s.address)" @close="viewing = null">
             <p v-if="broken === shots[viewing]!.address" role="alert">Dieses Bild lässt sich nicht anzeigen. Versuche es später noch einmal.</p>
-            <img v-else :src="shots[viewing]!.address" :alt="shots[viewing]!.name" @error="broken = shots[viewing]!.address" />
+            <img v-else class="own-size" :src="shots[viewing]!.address" :alt="shots[viewing]!.name" @error="broken = shots[viewing]!.address" />
           </MediaViewer>
           <ExtrasTeaser :id="id" />
         </div>

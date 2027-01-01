@@ -406,14 +406,86 @@ form.toolbar {
   flex: none;
 }
 
+/* One line at every width, which scrolls sideways. */
 .filters {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  align-items: center;
   padding: 0 var(--gutter) 1rem;
+}
+/*
+ * Room for the leaning edges and the focus outline, which the scroller would cut off.
+ * Where there is more to scroll to, the row is cut with the lean of the buttons: tan(8deg) of its height.
+ */
+.filters > .genres {
+  --slant: calc((2.75rem + 12px) * 0.1405);
+  clip-path: polygon(var(--slant-left, 0px) 0, 100% 0, calc(100% - var(--slant-right, 0px)) 100%, 0 100%);
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: -6px -6px -6px 3px;
+  padding: 6px;
+  scroll-padding-inline: 14px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.filters > .genres.before {
+  --slant-left: var(--slant);
+}
+.filters > .genres.after {
+  --slant-right: var(--slant);
+}
+/* A genre at the cut is squeezed: GenreRow.vue says by how much. Its border stays whole. */
+.filters .genres button {
+  padding-block: 0;
+}
+.filters .genres button::before {
+  left: calc(0.2rem + var(--cut-left, 0px));
+  right: calc(0.2rem + var(--cut-right, 0px));
+}
+/* As large as the button, so that its label can be cut along the border. */
+.filters .genres button > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.75rem;
+  margin-inline: -1.1rem;
+  padding-inline: 1.1rem;
+}
+.filters .genres button[data-cut] > span {
+  --half: calc(2.75rem * 0.07025);
+  clip-path: polygon(
+    calc(var(--label-left) + var(--half)) 0,
+    calc(100% - var(--label-right) + var(--half)) 0,
+    calc(100% - var(--label-right) - var(--half)) 100%,
+    calc(var(--label-left) - var(--half)) 100%
+  );
+}
+/* Not hidden from screen readers and the keyboard. */
+.filters .genres button[data-gone]::before,
+.filters .genres button[data-narrow] > span {
+  opacity: 0;
+}
+.filters .turn {
+  flex: none;
+  padding: 0 0 0 0.55rem;
+}
+/* Narrow, so that a phone keeps room for the genres. */
+.filters .turn button {
+  padding-inline: 0.9rem;
 }
 .filters button {
   flex: none;
+}
+/* All genres: not one of them, so it looks like the heading of the row. */
+.filters > button.quiet {
+  font-weight: 800;
+  font-stretch: 120%;
+}
+.filters > button.quiet::before {
+  background: var(--surface);
+  border-color: var(--fold);
 }
 .filters button[aria-pressed="true"],
 .choice button[aria-pressed="true"] {
@@ -423,12 +495,6 @@ form.toolbar {
 .choice button[aria-pressed="true"]::before {
   background: var(--fold);
   border-color: var(--fold) !important;
-}
-@media (max-width: 48rem) {
-  .filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
 }
 
 .results {
@@ -501,7 +567,7 @@ form.toolbar {
 }
 .hits a {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  grid-template-columns: calc(5.5rem * 2 / 3) minmax(0, 1fr);
   gap: 1.25rem;
   align-items: center;
   padding: 0.35rem 0.75rem;
@@ -511,21 +577,12 @@ form.toolbar {
 .hits a:focus-visible {
   background: var(--surface);
 }
-.hits a > div:first-child {
-  height: 5.5rem;
-  overflow: hidden;
-  transform: skewX(var(--lean));
-}
-/* tan(8deg) * 5.5/4.5 = 17% */
 .hits img,
 .hits svg {
   display: block;
-  width: 120%;
-  height: 100%;
-  margin-left: -10%;
+  width: 100%;
+  height: 5.5rem;
   object-fit: cover;
-  object-position: 50% 30%;
-  transform: skewX(calc(-1 * var(--lean)));
 }
 .hits strong {
   font-size: 1.1rem;
@@ -580,48 +637,41 @@ form.toolbar {
 .letters button:focus-visible {
   outline-offset: -3px;
 }
-/* Every game is a picture. The rows lean alternately, like folded paper. */
+/* Every game is a picture, whole and upright, with its title on a plate below. */
 .wall {
-  display: grid;
-  gap: 5px;
+  container-type: inline-size;
+  /* Keeps the letters on the tiles below the sticky bar. */
+  isolation: isolate;
   padding: 0.5rem var(--gutter) 3rem;
-  overflow: clip;
 }
 .wall ul {
   display: grid;
-  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
-  gap: 5px;
+  /* At least two columns, however narrow the page is. */
+  grid-template-columns: repeat(auto-fill, minmax(min(143px, calc(50% - 3.5px)), 1fr));
+  gap: 9px 7px;
   margin: 0;
   padding: 0;
   list-style: none;
-  --tilt: var(--lean);
-  transform: skewX(var(--tilt));
 }
-.wall ul:nth-child(even) {
-  --tilt: calc(-1 * var(--lean));
+@container (max-width: 699.98px) {
+  .wall ul {
+    grid-template-columns: repeat(auto-fill, minmax(min(103px, calc(50% - 3.5px)), 1fr));
+  }
 }
 .wall li {
   position: relative;
-  aspect-ratio: 4 / 7;
-  overflow: hidden;
+  /* Behind picture and plate, so that rounding cannot leave a seam between them. */
   background: var(--surface);
   scroll-margin-top: 3.25rem;
 }
-/* Wider than the tile, so that the upright picture fills the leaning corners: tan(8deg) * 7/4 = 25%. */
 .wall img,
 .wall svg {
-  position: absolute;
-  top: 0;
-  left: -12.5%;
-  width: 125%;
-  height: calc(100% - 2.9rem);
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 3;
   object-fit: cover;
-  object-position: 50% 30%;
-  transform: skewX(calc(-1 * var(--tilt)));
 }
 .wall p {
-  position: absolute;
-  inset: auto 0 0;
   display: grid;
   align-items: center;
   height: 2.9rem;
@@ -630,7 +680,6 @@ form.toolbar {
 }
 .wall p span {
   display: grid;
-  transform: skewX(calc(-1 * var(--tilt)));
 }
 .wall p strong {
   display: -webkit-box;
@@ -657,39 +706,33 @@ form.toolbar {
 .wall a:focus-visible small {
   color: inherit;
 }
-/* A new letter: a thin edge along the first game, with the letter in the corner. */
+/* A new letter: a block at the left end of the title plate of its first game. */
 .wall h2 {
   position: absolute;
-  inset: 0 auto 0 0;
+  bottom: 0;
+  left: 0;
   z-index: 1;
-  width: 5px;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 2.9rem;
+  margin: 0;
   font-size: 1.05rem;
   color: var(--on-deep);
   background: var(--deep);
   pointer-events: none;
 }
-.wall h2 span {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  background: inherit;
-}
-.wall h2 b {
-  transform: skewX(calc(-1 * var(--tilt)));
+.wall h2 + a p {
+  padding-left: calc(1.9rem + 0.6rem);
 }
 .wall a {
-  position: absolute;
-  inset: 0;
+  display: block;
   text-decoration: none;
 }
 .wall a:hover p,
 .wall a:focus-visible p {
   color: var(--on-fold);
   background: var(--fold);
-}
-.wall a:focus-visible {
-  outline-offset: -3px;
 }
 
 /* One game: a large picture, two planes folded over its lower edge, then the facts. */
@@ -792,12 +835,11 @@ form.toolbar {
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
-.install .field {
+.install > .field {
   max-width: 20rem;
 }
 /* Paths can be long. */
-.install .field.program,
-.install .field.target {
+.install > .field.program {
   width: fit-content;
   min-width: min(20rem, 100%);
   max-width: 100%;
@@ -895,16 +937,6 @@ form.toolbar {
 }
 .menu button:focus-visible {
   outline-offset: -3px;
-}
-.install .where {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.75rem;
-}
-.install .where a {
-  font-size: 0.9rem;
-  font-weight: 600;
 }
 .done {
   width: calc(100% - 0.5rem);
@@ -1311,8 +1343,8 @@ button.icon:hover:not(:disabled) {
   color: var(--hit);
 }
 
-/* Books, videos and pictures: leaning planes with upright content. */
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child {
+/* Books, videos, pictures and thumbnails: leaning planes with upright content. */
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child {
   display: block;
   width: 100%;
   padding: 0;
@@ -1320,16 +1352,16 @@ button.icon:hover:not(:disabled) {
   background: var(--surface);
   transform: skewX(var(--lean));
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child::before {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child::before {
   content: none;
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:focus-visible {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child:focus-visible {
   outline-offset: -3px;
 }
-:is(.books li, .videos li, .pictures, .pictures li) > button:first-child:hover {
+:is(.books li, .videos li, .pictures, .pictures li, .thumbs li) > button:first-child:hover {
   filter: brightness(1.12);
 }
-:is(.books, .videos, .pictures) :is(img, canvas, video) {
+:is(.books, .videos, .pictures, .thumbs) :is(img, canvas, video) {
   display: block;
   height: 100%;
   object-fit: cover;
@@ -1402,7 +1434,8 @@ button.icon:hover:not(:disabled) {
 }
 /* tan(8deg) * 10/16 = 9% */
 .videos video,
-.pictures img {
+.pictures img,
+.thumbs img {
   width: 110%;
   margin-left: -5%;
 }
@@ -1469,7 +1502,8 @@ button.icon:hover:not(:disabled) {
   padding-top: 0.5rem;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pictures ul {
+  .pictures ul,
+  .filters > .genres {
     scroll-behavior: smooth;
   }
 }
@@ -1606,6 +1640,60 @@ input[type="range"]::-moz-range-thumb {
   }
 }
 
+/* A window over the page (ModalDialog.vue). The dialog covers all of it, so that lists can leave the panel. */
+.modal {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text);
+  background: none;
+  border: 0;
+  overscroll-behavior: contain;
+}
+.modal[open] {
+  display: flex;
+}
+.modal::backdrop {
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+.modal-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  width: min(32rem, 100%);
+  height: max-content;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+.modal-panel header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.modal-panel h2 {
+  min-width: 0;
+  padding-top: 0.6rem;
+}
+.modal-panel header button {
+  margin-right: -0.5rem;
+}
+.modal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+}
+.modal .field p {
+  font-weight: 500;
+}
+
 .viewer {
   width: 100%;
   max-width: none;
@@ -1648,8 +1736,67 @@ input[type="range"]::-moz-range-thumb {
   min-height: 0;
   object-fit: contain;
 }
+/* Enlarged, a small picture would only be blurry. */
+.stage > img.own-size {
+  object-fit: scale-down;
+}
 .stage > p {
   padding: var(--gutter);
+}
+/* The picture takes what the row below leaves, however large it is itself. */
+.stage:has(+ .thumbs) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.thumbs {
+  --thumb: 4.5rem;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: safe center;
+  gap: 0.4rem;
+  margin: 0;
+  /* Room for the focus outline and for what the lean adds: tan(8deg) / 2 = 7% */
+  padding: 0.6rem calc(var(--thumb) * 0.071 + 0.4rem);
+  list-style: none;
+  background: var(--surface);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.thumbs li {
+  flex: none;
+  height: var(--thumb);
+  aspect-ratio: 16 / 10;
+}
+.thumbs li > button:first-child {
+  position: relative;
+  height: 100%;
+}
+.thumbs li > button:first-child:focus-visible {
+  outline-offset: 2px;
+}
+.thumbs button:not([aria-current]) img {
+  opacity: 0.55;
+}
+.thumbs button:not([aria-current]):is(:hover, :focus-visible) img {
+  opacity: 1;
+}
+/* A frame and a bar, so that the current one does not depend on brightness alone. */
+.thumbs button[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: solid var(--hit);
+  border-width: 2px 2px 0.45rem;
+}
+@media (max-width: 32rem), (max-height: 34rem) {
+  .thumbs {
+    --thumb: 3rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thumbs {
+    scroll-behavior: smooth;
+  }
 }
 .pdf {
   display: flex;
@@ -3211,6 +3358,12 @@ h1:focus:not(:focus-visible) {
   flex: none;
   width: 2.5rem;
   height: 2.5rem;
+}
+/* These lean along with their plane, so that nothing of the small picture is cut off. */
+.inst .cover > :is(img, svg) {
+  width: 100%;
+  margin-left: 0;
+  transform: none;
 }
 .inst .text {
   flex: 1;

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, onUnmounted, ref, watch } from "vue";
+import { computed, onActivated, onDeactivated, ref } from "vue";
 import { useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
+import GenreRow from "../GenreRow.vue";
 import SearchResults from "../SearchResults.vue";
 import { useAction } from "../lib/action";
 import { api, type Game, type Library } from "../lib/api";
-import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, sharedTitles, tileRows } from "../lib/games";
+import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, sharedTitles, tilesOf } from "../lib/games";
 import { manages } from "../lib/session";
 
 const { error, run } = useAction();
@@ -25,20 +26,7 @@ const genre = computed(() => (genres.value.includes(chosenGenre.value) ? chosenG
 const found = computed(() => (genre.value ? matches.value.filter((g) => genreOf(g) === genre.value) : matches.value));
 const groups = computed(() => (searching.value ? [] : groupGames(found.value)));
 
-// Rows lean alternately, so the page has to know how many tiles fit into one.
-const wall = ref<HTMLElement | null>(null);
-const columns = ref(1);
-const rows = computed(() => tileRows(groups.value, columns.value));
-const observer = new ResizeObserver(([entry]) => {
-  const width = entry!.contentRect.width;
-  // Nobody is looking: the page is kept in the background.
-  if (!width) return;
-  columns.value = Math.max(2, Math.floor(width / (width < 700 ? 110 : 150)));
-});
-watch(wall, (now, before) => {
-  if (before) observer.unobserve(before);
-  if (now) observer.observe(now);
-});
+const tiles = computed(() => tilesOf(groups.value));
 
 let timer = 0;
 async function refresh() {
@@ -48,7 +36,6 @@ async function refresh() {
 }
 onActivated(() => run(refresh));
 onDeactivated(() => clearTimeout(timer));
-onUnmounted(() => observer.disconnect());
 
 const router = useRouter();
 function openBest() {
@@ -72,12 +59,7 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
       </form>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
 
-      <div v-if="genres.length > 1" class="filters" role="group" aria-label="Genre">
-        <button class="quiet" :aria-pressed="!genre" @click="chosenGenre = ''">Alle {{ matches.length }}</button>
-        <button v-for="name in genres" :key="name" class="quiet" :aria-pressed="genre === name" @click="chosenGenre = name">
-          {{ name }} {{ genreCounts.get(name) ?? 0 }}
-        </button>
-      </div>
+      <GenreRow v-if="genres.length > 1" :genres="genres" :counts="genreCounts" :all="matches.length" :chosen="genre" @choose="chosenGenre = $event" />
       <p v-if="genre && matches.length && !found.length" class="no-match">
         Kein Treffer unter „{{ genre }}“. Wähle „Alle“, um alle Treffer zu sehen.
       </p>
@@ -85,10 +67,10 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
       <nav v-if="!searching && groups.length > 1" class="letters" aria-label="Buchstaben">
         <button v-for="{ letter } in groups" :key="letter" @click="jumpTo(letter)">{{ letter }}</button>
       </nav>
-      <div v-if="!searching" ref="wall" class="wall" :style="{ '--columns': columns }">
-        <ul v-for="(row, i) in rows" :key="i">
-          <li v-for="{ game, letter } in row" :id="letter && `buchstabe-${letter}`" :key="game.id">
-            <h2 v-if="letter"><span><b>{{ letter }}</b></span></h2>
+      <div v-if="!searching" class="wall">
+        <ul>
+          <li v-for="{ game, letter } in tiles" :id="letter && `buchstabe-${letter}`" :key="game.id">
+            <h2 v-if="letter">{{ letter }}</h2>
             <RouterLink :to="{ name: 'game', params: { id: game.id } }">
               <GamePicture :game="game" />
               <p :class="{ edition: noteOf(game) }" :title="[game.title, noteOf(game)].filter(Boolean).join(', ')">

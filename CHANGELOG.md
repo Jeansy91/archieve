@@ -12,10 +12,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Everything admins do is in an area of its own, **Verwaltung**: an overview of what is to do, games, wishes, users and AI. The library and the pages of games have no buttons for editing any more, only one link for admins.
 - Admins release games one by one or all with a clear start file at once, and can [hide versions](docs/admin/versions.md#which-versions-are-offered). The order of versions is changed by dragging or with arrows.
 - A wish is ticked off once the game is in the library, not already when its files are there
+- The large view of gameplay pictures shows all of them as small pictures below, to jump to one
 - Creating the first account needs a [token from the server's log](docs/admin/installation.md#start), so that nobody else can take over a new server
 - The log no longer lists every request and database command, so that messages are easy to find
 - On phones and other narrow screens the top bar stays in one row, with the links under **Menü**
 - The top bar stays visible while scrolling
+- The library and the search results show covers upright and as a whole
+- The genres stay on one line that scrolls sideways
 - The logo on the pages for setup and sign-in is no longer cut off in large windows
 - Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them in the **Verwaltung**.
 - Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.
@@ -27,10 +30,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Windows client
 
-- A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and you can choose the folder when installing a game
+- A settings page manages the [install folders](docs/user/windows-client.md#install-folders), one per drive with a default, and a window for installing a game lets you choose version and folder
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating
+- The pictures of the installed games are no longer cut off at their leaning edges
 - Updates can [list files to delete](docs/admin/versions.md#what-an-update-contains), also when a game is installed from several packages
 
 ### Fixed
@@ -42,6 +46,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - A title that the search of GOG cannot handle no longer holds up the other games
 - Titles with a dash, such as "Name - Subtitle", are found at Steam, and unrelated games from GOG no longer show up when matching
 - All gameplay pictures are loaded in full size, not only the first. Small ones already there are replaced, your own and chosen pictures stay.
+- The large view of gameplay pictures no longer enlarges small ones, which only made them blurry
 
 ## [0.1.0] - 2027-01-01
 

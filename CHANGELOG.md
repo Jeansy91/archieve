@@ -25,6 +25,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Logo no longer shows a small notch above the tip of the star.
 - The list of AI models also opens when a model is already entered, for example on Android phones
+- Matching no longer gets stuck because Wikidata refuses too many requests. Archieve asks more slowly and waits as long as Wikidata says.
+- A title that the search of GOG cannot handle no longer holds up the other games
 
 ## [0.1.0] - 2027-01-01
 

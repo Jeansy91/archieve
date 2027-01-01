@@ -11,7 +11,7 @@ namespace Archieve.Server.Library;
 /// </summary>
 public partial class DetailsFetcher(
     IServiceScopeFactory scopes, PictureStore store, GameMedia media, GameMatcher matcher, SourcePauses pauses,
-    SteamLimit steamLimit, WriterSchedule schedule, TimeProvider time, ILogger<DetailsFetcher> logger)
+    SteamLimit steamLimit, WikimediaLimit wikimediaLimit, WriterSchedule schedule, TimeProvider time, ILogger<DetailsFetcher> logger)
 {
     private const string WikipediaName = "Wikipedia";
     private const string TextOnly = " text";
@@ -42,8 +42,7 @@ public partial class DetailsFetcher(
     /// <returns>False if there is nothing to do right now.</returns>
     public async Task<bool> FetchNextAsync(CancellationToken ct = default)
     {
-        // Before the lock: whoever opens a page meanwhile must not wait for the background's turn at Steam.
-        await steamLimit.WaitForBackgroundAsync(ct);
+        await WaitForTurnAsync(ct);
         await _lock.WaitAsync(ct);
         try
         {
@@ -73,6 +72,18 @@ public partial class DetailsFetcher(
     }
 
     /// <summary>
+    /// For work in the background, before it takes the lock: whoever opens a page meanwhile must not wait for the
+    /// background's turn at Steam and Wikimedia.
+    /// </summary>
+    public async Task WaitForTurnAsync(CancellationToken ct)
+    {
+        await steamLimit.WaitForBackgroundAsync(ct);
+        // A paused Wikipedia is not asked, so there is nothing to wait for.
+        if (!pauses.IsPaused(WikipediaName))
+            await wikimediaLimit.WaitForBackgroundAsync(ct);
+    }
+
+    /// <summary>
     /// Lets the writer write the next game. Requests of admins come first. The lock is not held while it writes,
     /// so pages and other games do not wait for it.
     /// </summary>
@@ -88,7 +99,7 @@ public partial class DetailsFetcher(
                 return false;
 
             WriteJob? job;
-            await steamLimit.WaitForBackgroundAsync(ct);
+            await WaitForTurnAsync(ct);
             await _lock.WaitAsync(ct);
             try
             {

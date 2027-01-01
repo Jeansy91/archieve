@@ -974,26 +974,6 @@ form.toolbar {
   padding-top: 1rem;
   border-top: 1px solid var(--line);
 }
-.shots {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  padding: 0 1rem;
-}
-.shots div {
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  transform: skewX(var(--lean));
-}
-/* tan(8deg) * 10/16 = 9% */
-.shots img {
-  display: block;
-  width: 110%;
-  height: 100%;
-  margin-left: -5%;
-  object-fit: cover;
-  transform: skewX(calc(-1 * var(--lean)));
-}
 .teaser {
   display: flex;
   gap: 5px;
@@ -1370,6 +1350,8 @@ button.icon:hover:not(:disabled) {
   grid-template-rows: var(--height);
   justify-content: start;
   gap: 5px;
+  margin: 0;
+  list-style: none;
   /* tan(8deg) / 2 = 7% */
   padding: 0 calc(var(--height) * 0.071) !important;
   overflow-x: auto;
@@ -1378,6 +1360,12 @@ button.icon:hover:not(:disabled) {
 }
 .pictures ul.double {
   grid-template-rows: var(--height) var(--height);
+}
+/* On the page of a game: as narrow as its column, whatever the row holds. */
+.about .pictures {
+  width: auto;
+  min-width: 0;
+  padding: 0 0.5rem;
 }
 .pictures li {
   height: 100%;

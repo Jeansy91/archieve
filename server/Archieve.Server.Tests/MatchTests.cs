@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -98,6 +99,136 @@ public class MatchTests
             (page.Match.Source, page.Match.State, page.Match.Address));
         Assert.Equal("Text 39680 german.", page.Description);
         Assert.NotNull(page.Cover);
+    }
+
+    // Only Wikidata knows the German title.
+    private static FakeWeb Guild()
+    {
+        var web = new FakeWeb
+        {
+            ["www.wikidata.org/w/api.php?srsearch=Die Gilde 2 haswbstatement:P31=Q7889"] = """{"query":{"search":[{"title":"Q5"}]}}""",
+            ["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q5"] = """
+                {"entities":{"Q5":{"labels":{"de":{"value":"Die Gilde 2"}},
+                  "claims":{"P1733":[{"mainsnak":{"datavalue":{"value":"39680"}}}]}}}}
+                """,
+        };
+        Add(web, 39680, "The Guild II", 2006);
+        return web;
+    }
+
+    // Wikidata refuses the first requests and asks for 40 seconds, then answers like `web`.
+    private static Func<int> Throttle(FakeWeb web, FakeWeb answers, int refused)
+    {
+        var requests = 0;
+        var rest = new HttpMessageInvoker(answers);
+        web.Services["www.wikidata.org"] = (request, _, ct) =>
+        {
+            if (Interlocked.Increment(ref requests) > refused)
+                return rest.SendAsync(request, ct);
+            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(40));
+            return Task.FromResult(response);
+        };
+        return () => Volatile.Read(ref requests);
+    }
+
+    [Fact]
+    public async Task A_refused_request_is_repeated_when_Wikidata_says()
+    {
+        var web = Guild();
+        Throttle(web, Guild(), refused: 1);
+        await using var server = new TestServer(web: web);
+        var (admin, id) = await AddGameAsync(server, "Die Gilde 2 (2006)");
+        Assert.Null((await PageAsync(admin, id)).Match.State);
+
+        server.Clock.Advance(TimeSpan.FromSeconds(40));
+        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+
+        var match = (await PageAsync(admin, id)).Match;
+        Assert.Equal(("steam:39680", "sure"), (match.Source, match.State));
+    }
+
+    [Fact]
+    public async Task A_second_refusal_in_a_row_pauses_for_longer()
+    {
+        var web = Guild();
+        var requests = Throttle(web, Guild(), refused: int.MaxValue);
+        await using var server = new TestServer(web: web);
+        await AddGameAsync(server, "Die Gilde 2 (2006)");
+        var pauses = server.Services.GetRequiredService<SourcePauses>();
+
+        server.Clock.Advance(TimeSpan.FromSeconds(40));
+        Assert.False(pauses.IsPaused("Wikipedia"));
+        Assert.True(await Fetcher(server).FetchNextAsync(Ct));
+        Assert.Equal(2, requests());
+
+        server.Clock.Advance(SourcePauses.Length - TimeSpan.FromSeconds(1));
+        Assert.True(pauses.IsPaused("Wikipedia"));
+        server.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(pauses.IsPaused("Wikipedia"));
+    }
+
+    [Fact]
+    public async Task A_refusing_Wikidata_holds_up_only_what_Steam_cannot_prove()
+    {
+        var web = Web();
+        web["store.steampowered.com/api/storesearch/?term=Beta"] = """{"items":[{"id":5,"name":"Beta"}]}""";
+        Add(web, 5, "Beta", 2000);
+        Throttle(web, new FakeWeb(), refused: int.MaxValue);
+        await using var server = new TestServer(web: web);
+        Directory.CreateDirectory(Path.Combine(server.Games, "Alpha (2000)"));
+        Directory.CreateDirectory(Path.Combine(server.Games, "Beta (1990)"));
+        var admin = await server.CreateAdminAsync();
+        await ScanAsync(admin);
+        var ids = (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games
+            .OrderBy(g => g.Title).Select(g => g.Id).ToList();
+
+        var alpha = (await PageAsync(admin, ids[0])).Match;
+        Assert.Equal(("steam:1", "sure"), (alpha.Source, alpha.State));
+        Assert.Null((await PageAsync(admin, ids[1])).Match.State);
+
+        // After enough failures in a row, the guess has to do.
+        for (var round = 0; round < 3; round++)
+        {
+            server.Clock.Advance(SourcePauses.Length);
+            while (await Fetcher(server).FetchNextAsync(Ct))
+            {
+            }
+        }
+        var beta = (await PageAsync(admin, ids[1])).Match;
+        Assert.Equal(("steam:5", "unsure"), (beta.Source, beta.State));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, "unsure", false)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, null, true)]
+    public async Task A_search_term_that_GOG_refuses_is_no_hit(HttpStatusCode status, string? state, bool paused)
+    {
+        var web = new FakeWeb();
+        web.Failures["catalog.gog.com"] = status;
+        await using var server = new TestServer(web: web);
+        var (admin, id) = await LoadedAsync(server, "Kupferhafen");
+
+        Assert.Equal(state, (await PageAsync(admin, id)).Match.State);
+        Assert.Equal(paused, server.Services.GetRequiredService<SourcePauses>().IsPaused("GOG"));
+    }
+
+    [Fact]
+    public async Task Requests_to_Wikipedia_wait_for_the_limit()
+    {
+        var web = new FakeWeb();
+        using var limit = new WikimediaLimit(permits: 2, window: TimeSpan.FromSeconds(2), reserve: 0);
+        // Shorter than the wait, which must not count towards it.
+        using var http = new HttpClient(web) { Timeout = TimeSpan.FromSeconds(1.5) };
+        var wikipedia = new Wikipedia(http, limit, TimeProvider.System);
+        await wikipedia.ByIdAsync("Q1", Ct);
+        await wikipedia.ByIdAsync("Q2", Ct);
+
+        var third = wikipedia.ByIdAsync("Q3", Ct);
+        Assert.False(third.IsCompleted);
+        Assert.Equal(2, web.Requests);
+        await third.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        Assert.Equal(3, web.Requests);
     }
 
     [Theory]

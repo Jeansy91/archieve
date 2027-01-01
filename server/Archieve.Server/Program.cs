@@ -58,6 +58,7 @@ services.AddSingleton(new PictureStore(Path.Combine(dataDir, "covers")));
 services.AddSingleton<CoverFetcher>();
 services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
 services.AddSingleton<SteamLimit>();
+services.AddSingleton<WikimediaLimit>();
 services.AddSingleton<SourcePauses>();
 services.AddSingleton<GameMatcher>();
 services.AddSingleton<WishList>();
@@ -68,11 +69,11 @@ AddCoverSource<SteamStore>();
 // Steam comes first here, because its texts are in German.
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
-// Wikimedia asks programs to say what they are.
+// Wikimedia asks programs to say what they are and where to reach their makers.
 services.AddHttpClient<Wikipedia>(c =>
 {
     c.Timeout = TimeSpan.FromSeconds(30);
-    c.DefaultRequestHeaders.UserAgent.ParseAdd("Archieve/1.0 (self-hosted game library)");
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("Archieve/1.0 (self-hosted game library; +https://github.com/Jeansy91/archieve)");
 }).RemoveAllLoggers();
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());

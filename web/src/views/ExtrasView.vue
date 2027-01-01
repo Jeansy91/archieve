@@ -146,10 +146,10 @@ const download = (file: ExtraFile) => save(file.name, () => downloadExtra(props.
         </ul>
         <PictureStrip
           v-if="group.pictures.length"
-          :id="id"
-          :files="group.pictures"
-          :opening="shape(section.kind) === 'wide' && group.pictures.length > 4"
-          @view="(file) => view(section.kind, file)"
+          :pictures="group.pictures.map((f) => ({ key: f.path, name: nameOf(f), address: previewAddress(id, f) }))"
+          :opening="shape(section.kind) === 'wide' && group.pictures.length > 4 ? previewAddress(id, group.pictures[0]!, true) : undefined"
+          :double="group.pictures.length > 7"
+          @view="(index) => view(section.kind, group.pictures[index]!)"
         />
         <ul v-if="group.others.length" class="files">
           <li v-for="file in group.others" :key="file.path">

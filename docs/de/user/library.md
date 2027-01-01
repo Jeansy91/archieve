@@ -16,7 +16,7 @@ Die Reihe mit den Genres filtert die Bibliothek. Spiele mit unbekanntem Genre st
 
 ![Die Seite eines Spiels](../../screenshots/game-light.webp)
 
-Sie zeigt Beschreibung, Bilder, Angaben und die vorhandenen Versionen mit dem System, für das sie sind. Die Bilder stehen in einer Reihe: Mit den Pfeilen blätterst du durch, ein Klick zeigt ein Bild groß. Ältere stecken hinter **Ältere Versionen**. Auf dem Handy sind lange Beschreibungen eingeklappt, **Mehr ansehen** zeigt den Rest. Texte aus Wikipedia haben am Ende einen Link zum Artikel.
+Sie zeigt Beschreibung, Bilder, Angaben und die vorhandenen Versionen mit dem System, für das sie sind. Die Bilder stehen in einer Reihe: Mit den Pfeilen blätterst du durch, ein Klick zeigt ein Bild groß. Ältere stecken hinter **Ältere Versionen**. Auf dem Handy sind lange Beschreibungen eingeklappt, **Mehr ansehen** zeigt den Rest. Texte aus Wikipedia haben am Ende einen Link zum Artikel. Beim Scrollen bleibt der Name des Spiels oben sichtbar.
 
 Fehlt der Text in deiner Sprache, siehst du den anderen. Die Sprache wählst du in [deinem Konto](account.md).
 

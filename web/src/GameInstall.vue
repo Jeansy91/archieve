@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
+import InstallDialog from "./InstallDialog.vue";
 import MediaIcon from "./MediaIcon.vue";
 import SelectBox from "./SelectBox.vue";
 import StartMenu from "./StartMenu.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client } from "./lib/client";
-import { space, spaceText, watchSpace } from "./lib/folders";
 import { formatSize, startLabel } from "./lib/games";
 import { blocked, installed, isInstalled, percentOf, progressOf, refresh, system, working } from "./lib/installed";
 import { noteVersions, updateOf } from "./lib/updates";
@@ -25,33 +25,6 @@ const game = computed(() => installed.games.find((g) => g.id === props.id));
 const choices = computed(
   () => props.versions?.versions.filter((v) => v.system === system && (v.version || v.isNewest)) ?? [],
 );
-const picked = ref<string | null>(null);
-const version = computed({
-  get: () => (choices.value.find((v) => v.version === picked.value) ?? choices.value[0])?.version ?? null,
-  set: (value) => (picked.value = value),
-});
-// SelectBox takes strings, so no number is "".
-const versionText = computed({
-  get: () => version.value ?? "",
-  set: (value) => (version.value = value || null),
-});
-const versionOptions = computed(() =>
-  choices.value.map((v) => ({ value: v.version ?? "", label: `${v.version ?? "Ohne Nummer"}${v.isNewest ? " (neueste)" : ""}` })),
-);
-
-const pickedFolder = ref<string | null>(null);
-/** The default, until the user picks another one that is still there. */
-const folder = computed({
-  get: () => installed.folders.find((f) => f.path === pickedFolder.value)?.path ?? installed.folder ?? "",
-  set: (value) => (pickedFolder.value = value),
-});
-const folderOptions = computed(() =>
-  installed.folders.map(({ path }) => {
-    const free = space[path] === null ? "nicht erreichbar" : spaceText(path);
-    return { value: path, label: free ? `${path} (${free})` : path };
-  }),
-);
-watchSpace(() => !game.value);
 
 const ready = computed(() => !!game.value && isInstalled(game.value));
 const update = computed(() => game.value?.update ?? null);
@@ -128,6 +101,23 @@ const install = (wanted: string | null, target: string | null = null) =>
     if (!installed.folder && !(await client.chooseGamesFolder(null))) return;
     await client.install(props.id, props.title, wanted, target);
   });
+
+const asking = ref(false);
+function ask() {
+  error.value = "";
+  asking.value = true;
+}
+function dismiss() {
+  asking.value = false;
+  error.value = "";
+}
+async function installChosen(wanted: string | null, target: string | null) {
+  await install(wanted, target);
+  if (!error.value) asking.value = false;
+}
+// Another game, or this one is on its way already: nothing left to ask.
+watch([() => props.id, () => !!game.value || !choices.value.length], () => (asking.value = false));
+
 const load = (wanted: string | null) => act(() => client.update(props.id, wanted));
 const cancel = () => act(() => client.cancelInstall(props.id));
 
@@ -181,27 +171,9 @@ const takeProgram = () =>
 <template>
   <section v-if="installed.loaded && (game || versions)" ref="section" tabindex="-1" class="install" aria-label="Installation">
     <template v-if="!game">
-      <template v-if="choices.length">
-        <div v-if="choices.length > 1" class="field">
-          <label for="install-version">Version</label>
-          <SelectBox id="install-version" v-model="versionText" :options="versionOptions" />
-        </div>
-        <div v-if="installed.folders.length > 1" class="field target">
-          <label for="install-folder">Installieren in</label>
-          <SelectBox id="install-folder" v-model="folder" :options="folderOptions" />
-        </div>
-        <div class="actions">
-          <button :disabled="busy" @click="install(version, installed.folders.length > 1 ? folder : null)">Installieren</button>
-        </div>
-        <div v-if="installed.folder" class="where">
-          <small v-if="installed.folders.length < 2">
-            Wird in {{ installed.folder }} installiert.
-            {{ spaceText(installed.folder) && `${spaceText(installed.folder)}.` }}
-          </small>
-          <RouterLink to="/einstellungen">Ordner verwalten</RouterLink>
-        </div>
-        <small v-else>Beim ersten Mal wählst du einen Ordner für deine Spiele.</small>
-      </template>
+      <div v-if="choices.length" class="actions">
+        <button :disabled="busy" @click="ask">Installieren</button>
+      </div>
       <small v-else>Für diesen Computer gibt es keine Version, die Archieve installieren kann.</small>
     </template>
 
@@ -281,6 +253,16 @@ const takeProgram = () =>
       <button class="quiet" :disabled="busy" @click="cancel">Abbrechen</button>
     </div>
 
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="error && !asking" class="error" role="alert">{{ error }}</p>
+
+    <InstallDialog
+      v-if="asking"
+      :title="title"
+      :versions="choices"
+      :busy="busy"
+      :error="error"
+      @install="installChosen"
+      @close="dismiss"
+    />
   </section>
 </template>

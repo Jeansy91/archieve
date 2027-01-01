@@ -15,7 +15,7 @@ public partial class DetailsFetcher(
 {
     private const string WikipediaName = "Wikipedia";
     private const string TextOnly = " text";
-    private const string ArtOnly = " art";
+    internal const string ArtOnly = " art";
     // After that many failures in a row, or incomplete tries for a game, the writer takes what is there.
     private const int EnoughTries = 3;
     private const int CachedTexts = 50;
@@ -273,7 +273,8 @@ public partial class DetailsFetcher(
         // Writes what could not be written while the replaced files were still there.
         await media.UpdateAsync(db, game, () =>
         {
-            if (game is { CoverCheckedAt: not null, ArtCheckedAt: not null, DetailsCheckedAt: not null })
+            if (game is { ArtCheckedAt: not null, DetailsCheckedAt: not null }
+                && (game.CoverCheckedAt is not null || game.IsPicked(GameMedia.CoverKind)))
                 game.ReplacePictures = false;
             return Task.CompletedTask;
         }, ct);
@@ -558,8 +559,8 @@ public partial class DetailsFetcher(
     {
         Cover? banner = null, logo = null;
         var complete = true;
-        var wantsBanner = Wants(game, game.BannerSource);
-        var wantsLogo = Wants(game, game.LogoSource);
+        var wantsBanner = Wants(game, PictureStore.Banner, game.BannerSource);
+        var wantsLogo = Wants(game, PictureStore.Logo, game.LogoSource);
         var sources = scope.ServiceProvider.GetServices<IArtSource>().Where(s => s.IsConfigured).ToList();
         foreach (var link in game.PictureLinks().DefaultIfEmpty())
         {
@@ -585,7 +586,7 @@ public partial class DetailsFetcher(
         // Screenshots are those of the first entry that has any.
         Shots? shots = null;
         var shops = scope.ServiceProvider.GetServices<IDetailsSource>().ToList();
-        foreach (var (entry, _) in Wants(game, game.PicturesSource) ? pictures : [])
+        foreach (var (entry, _) in Wants(game, GameMedia.ScreenshotKind, game.PicturesSource) ? pictures : [])
         {
             if (shops.Find(s => s.Name == entry.Shop) is not { } shop)
                 continue;
@@ -622,7 +623,8 @@ public partial class DetailsFetcher(
     private async Task SaveScreenshotsAsync(Game game, Shots shots)
     {
         // Pictures in the game's folder are there on purpose.
-        if (!Wants(game, game.PicturesSource) || !MakeRoom(game, GameMedia.ScreenshotKind, game.PicturesSource))
+        if (!Wants(game, GameMedia.ScreenshotKind, game.PicturesSource)
+            || !MakeRoom(game, GameMedia.ScreenshotKind, game.PicturesSource))
             return;
         var count = 0;
         foreach (var picture in shots.Pictures)
@@ -631,9 +633,10 @@ public partial class DetailsFetcher(
         (game.PictureCount, game.PicturesSource) = (count, count > 0 ? shots.Source : null);
     }
 
-    // Whether a picture from online is wanted in place of what the game has.
-    private static bool Wants(Game game, string? have) =>
-        have is null || game.ReplacePictures && have.StartsWith(GameMedia.FromFolder, StringComparison.Ordinal);
+    // Whether a picture from online is wanted in place of what the game has. Never in place of one chosen by hand.
+    private static bool Wants(Game game, string kind, string? have) =>
+        !game.IsPicked(kind)
+        && (have is null || game.ReplacePictures && have.StartsWith(GameMedia.FromFolder, StringComparison.Ordinal));
 
     // Removes the files that the new picture replaces, which is only allowed for some.
     private bool MakeRoom(Game game, string kind, string? have)
@@ -647,7 +650,7 @@ public partial class DetailsFetcher(
     }
 
     private async Task<bool> SaveArtAsync(Game game, string kind, string? have, Cover art) =>
-        Wants(game, have) && PictureStore.TypeOf(art.Content) is not null && MakeRoom(game, kind, have)
+        Wants(game, kind, have) && PictureStore.TypeOf(art.Content) is not null && MakeRoom(game, kind, have)
         && await store.SaveAsync(game.Id, art.Content, kind);
 }
 

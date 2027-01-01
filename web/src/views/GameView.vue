@@ -7,6 +7,7 @@ import GameInstall from "../GameInstall.vue";
 import GamePicture from "../GamePicture.vue";
 import MatchPicker from "../MatchPicker.vue";
 import MediaViewer from "../MediaViewer.vue";
+import PicturePicker from "../PicturePicker.vue";
 import PictureStrip from "../PictureStrip.vue";
 import StartEntries from "../StartEntries.vue";
 import SystemIcon from "../SystemIcon.vue";
@@ -111,6 +112,17 @@ async function closeStarts() {
   starting.value = false;
   await nextTick();
   document.getElementById("change-starts")?.focus();
+}
+
+const picking = ref(false);
+async function closePictures() {
+  picking.value = false;
+  await nextTick();
+  document.getElementById("change-pictures")?.focus();
+}
+function picked(page: GamePage) {
+  game.value = page;
+  closePictures();
 }
 
 const sources = computed(() => game.value?.descriptionSources?.split(" ").filter(Boolean) ?? []);
@@ -261,7 +273,8 @@ onMounted(() =>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" />
           <MatchPicker v-if="matching" :id="id" :title="game.title" show-folder @saved="matched" @cancel="closeMatch" />
           <StartEntries v-if="starting" :id="id" :game="game" :versions="versions ?? []" @saved="(page) => (game = page)" @close="closeStarts" />
-          <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching && !starting" class="doubt">
+          <PicturePicker v-if="picking" :id="id" :title="game.title" @saved="picked" @cancel="closePictures" />
+          <div v-if="manages && game.match.state === 'unsure' && !matching && !describing && !searching && !starting && !picking" class="doubt">
             <p class="problem">Archieve ist nicht sicher, ob das das richtige Spiel ist.</p>
             <div class="actions">
               <button class="quiet" @click="openMatch">Zuordnung prüfen</button>
@@ -273,7 +286,7 @@ onMounted(() =>
             @changed="(saved) => (game = saved)"
             @close="describing = false"
           />
-          <div v-else-if="game.description && !matching && !starting" class="description">
+          <div v-else-if="game.description && !matching && !starting && !picking" class="description">
             <FoldedText :text="game.description" :lang="game.descriptionLanguage ?? undefined">
               <p v-if="origin?.article" class="origin">
                 <a :href="origin.article" title="Wikipedia, CC BY-SA 4.0" target="_blank" rel="noopener noreferrer">Quelle</a>
@@ -281,11 +294,11 @@ onMounted(() =>
             </FoldedText>
             <p v-if="origin?.other" class="origin">{{ origin.other }}</p>
           </div>
-          <p v-else-if="searching && !starting" role="status">Beschreibung wird gesucht …</p>
-          <p v-else-if="game.detailsPending && !matching && !starting">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
-          <p v-else-if="!matching && !starting">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <p v-else-if="searching && !starting && !picking" role="status">Beschreibung wird gesucht …</p>
+          <p v-else-if="game.detailsPending && !matching && !starting && !picking">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
+          <p v-else-if="!matching && !starting && !picking">Zu diesem Spiel gibt es noch keine Beschreibung.</p>
           <div class="describing">
-            <div v-if="manages && !describing && !searching && !matching && !starting" class="actions">
+            <div v-if="manages && !describing && !searching && !matching && !starting && !picking" class="actions">
               <button class="quiet" @click="describing = true">
                 {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
               </button>
@@ -378,11 +391,14 @@ onMounted(() =>
               {{ game.edition ? "Edition ändern" : "Edition angeben" }}
             </button>
             <button v-if="versionNames.length > 1" class="quiet" @click="sorting = true">Versionen sortieren</button>
-            <button v-if="!describing && !searching && !matching && !starting" id="change-starts" class="quiet" @click="starting = true">
+            <button v-if="!describing && !searching && !matching && !starting && !picking" id="change-starts" class="quiet" @click="starting = true">
               Startdateien
             </button>
-            <button v-if="!describing && !searching && !matching && !starting" id="change-match" class="quiet" @click="openMatch">
+            <button v-if="!describing && !searching && !matching && !starting && !picking" id="change-match" class="quiet" @click="openMatch">
               Zuordnung ändern
+            </button>
+            <button v-if="!describing && !searching && !matching && !starting && !picking" id="change-pictures" class="quiet" @click="picking = true">
+              Bilder auswählen
             </button>
           </div>
         </aside>

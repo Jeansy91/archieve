@@ -61,6 +61,7 @@ services.AddSingleton<SteamLimit>();
 services.AddSingleton<WikimediaLimit>();
 services.AddSingleton<SourcePauses>();
 services.AddSingleton<GameMatcher>();
+services.AddSingleton<PictureOffers>();
 services.AddSingleton<WishList>();
 // The order counts: the first source that has a cover wins.
 AddCoverSource<SteamGridDb>();
@@ -178,6 +179,7 @@ ClientEndpoints.Map(api);
 ExtraEndpoints.Map(api);
 AiEndpoints.Map(api);
 MatchEndpoints.Map(api);
+PictureEndpoints.Map(api);
 WishEndpoints.Map(api);
 api.MapFallback(() => Results.NotFound());
 

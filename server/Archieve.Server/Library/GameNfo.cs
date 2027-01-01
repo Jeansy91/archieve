@@ -19,6 +19,7 @@ public class GameNfo
     private const string FoundName = "found";
     private const string MatchName = "match";
     private const string WrittenName = "written";
+    private const string PickedName = "picked";
 
     private readonly XDocument _document;
 
@@ -68,10 +69,17 @@ public class GameNfo
         game.FoundGenre = FoundValue("genre") ?? game.FoundGenre;
         game.FoundDeveloper = FoundValue("developer") ?? game.FoundDeveloper;
         game.FoundYear = int.TryParse(FoundValue("year"), out var found) ? found : game.FoundYear;
-        if (Entries("source") is { } texts)
-            ApplyEntry(game, texts, now);
+        var picks = _document.Root!.Elements(PickedName)
+            .Select(e => new PicturePick(e.Attribute("kind")?.Value ?? "", e.Value.Trim()))
+            .Where(p => GameMedia.Kinds.Contains(p.Kind) && PictureOffers.IsId(p.Id)).DistinctBy(p => p.Id).ToList();
+        if (picks.Count > 0)
+            game.Picks = picks;
+        var isOtherGame = Entries("source") is { } texts && ApplyEntry(game, texts, now);
         if (game.MatchState != "none" && Entries("picturesource") is { } shown)
             ApplyPictureEntries(game, shown);
+        // Pictures chosen for the game that was there before go with it, if the pictures follow the texts.
+        if (isOtherGame && game.PictureEntries.Count == 0)
+            game.Picks = [];
         if (_document.Root!.Element("pictures") is { } pictures)
             game.WrittenPictures = [.. pictures.Elements("file")
                 .Select(f => $"{f.Attribute("name")?.Value}|{f.Attribute("size")?.Value}|{f.Attribute(HashName)?.Value}")];
@@ -120,7 +128,8 @@ public class GameNfo
         return [.. sources.Select(s => known.Find(l => l.Source == s) ?? new GameLink(s, null, GameMatcher.AddressOf(s)))];
     }
 
-    private void ApplyEntry(Game game, List<string> sources, DateTime now)
+    // True if the leading entry was changed by hand.
+    private bool ApplyEntry(Game game, List<string> sources, DateTime now)
     {
         var match = _document.Root!.Elements("source").Attributes(MatchName).FirstOrDefault()?.Value;
         var known = game.TextLinks();
@@ -129,8 +138,10 @@ public class GameNfo
         {
             if (sources.Count > 0)
                 game.DetailsCheckedAt ??= now;
-            return;
+            return false;
         }
+        var led = _document.Root!.Elements("source").Attributes(WrittenName).FirstOrDefault()?.Value.Split(' ')[0]
+            ?? known.FirstOrDefault()?.Source;
         if (changed)
         {
             game.MatchState = sources.Count == 0 ? "none" : "manual";
@@ -147,6 +158,7 @@ public class GameNfo
         game.MoreTexts = [.. links.Skip(1)];
         if (first is not null)
             game.DetailsCheckedAt ??= now;
+        return changed && first?.Source != led;
     }
 
     private void ApplyPictureEntries(Game game, List<string> sources)
@@ -192,6 +204,7 @@ public class GameNfo
                 new XElement("file", new XAttribute("name", Clean(w[0])), new XAttribute("size", w[1]), new XAttribute(HashName, w[2]))));
         else
             _document.Root!.Element("pictures")?.Remove();
+        SetPicks(game.Picks);
         Set("added", game.AddedAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
 
         using var content = new MemoryStream();
@@ -259,6 +272,23 @@ public class GameNfo
         first.SetAttributeValue(MatchName, match);
         first.SetAttributeValue(WrittenName, string.Join(' ', sources));
         ReplaceElements(_document.Root!, [first, .. sources.Skip(1).Select(s => new XElement(name, s))]);
+    }
+
+    // Only there if something was chosen.
+    private void SetPicks(List<PicturePick> picks)
+    {
+        if (picks.Count == 0)
+        {
+            foreach (var old in _document.Root!.Elements(PickedName).ToList())
+            {
+                Gap(old)?.Remove();
+                old.Remove();
+            }
+            return;
+        }
+        Child(_document.Root!, PickedName);
+        ReplaceElements(_document.Root!,
+            [.. picks.Select(p => new XElement(PickedName, new XAttribute("kind", p.Kind), p.Id))]);
     }
 
     private static XElement Set(XElement parent, string name, string? value)

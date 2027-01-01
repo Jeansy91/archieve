@@ -109,6 +109,10 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("OwnDescriptionEn")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Picks")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PictureCount")
                         .HasColumnType("INTEGER");
 

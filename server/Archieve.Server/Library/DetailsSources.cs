@@ -185,13 +185,25 @@ public partial class GogCatalog : IDetailsSource
     {
         if (StoreText.IdIn(entry.Source, "gog") is not { } id)
             return [];
-        var page = await PageAsync($"{id}", "screenshots", "de-DE", ct);
-        // "ggvgl_2x" is the largest format that GOG lists, "ggvgm_2x" the one below. Addresses come without "https:".
-        var shots = (page?.Screenshots ?? []).Select((s, i) =>
-            (s.Images?.FirstOrDefault(f => f.Format == (i == 0 ? "ggvgl_2x" : "ggvgm_2x")) ?? s.Images?.LastOrDefault())?.Address);
-        return await http.GetPicturesAsync(
-            shots.OfType<string>().Select(a => a.StartsWith("//", StringComparison.Ordinal) ? "https:" + a : a),
-            "gog-statics.com", ct);
+        var shots = await ScreenshotAddressesAsync($"{id}", ct);
+        return await http.GetPicturesAsync(shots.Select((s, i) => i == 0 ? s.Large : s.Small), "gog-statics.com", ct);
+    }
+
+    /// <summary>The small and the large address of each screenshot.</summary>
+    public async Task<List<(string Small, string Large)>> ScreenshotAddressesAsync(string id, CancellationToken ct)
+    {
+        var page = await PageAsync(id, "screenshots", "de-DE", ct);
+        // "ggvgl_2x" is the largest format that GOG lists, "ggvgm_2x" the one below.
+        return [.. (page?.Screenshots ?? [])
+            .Select(s => (Small: Address(s, "ggvgm_2x"), Large: Address(s, "ggvgl_2x")))
+            .Where(s => s is { Small: not null, Large: not null })
+            .Select(s => (s.Small!, s.Large!))];
+
+        // Addresses come without "https:".
+        static string? Address(PageScreenshot shot, string format) =>
+            (shot.Images?.FirstOrDefault(f => f.Format == format) ?? shot.Images?.LastOrDefault())?.Address is { } address
+                ? address.StartsWith("//", StringComparison.Ordinal) ? "https:" + address : address
+                : null;
     }
 
     private async Task<PageAnswer?> PageAsync(string id, string expand, string locale, CancellationToken ct)

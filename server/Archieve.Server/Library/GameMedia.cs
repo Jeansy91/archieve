@@ -11,6 +11,12 @@ public record MediaFiles(FileInfo? Nfo, FileInfo? Cover, FileInfo? Banner, FileI
 }
 
 /// <summary>
+/// Whose the pictures of a kind in the folder are: none or only such that Archieve wrote and nobody changed, some of
+/// unknown origin, or some that are surely the user's.
+/// </summary>
+public enum PictureState { Free, Unknown, Own }
+
+/// <summary>
 /// Keeps the details and pictures of a game in its folder, so that the database and the data folder can be built again
 /// from there. What lies in the folder counts. Files that others put there are never replaced.
 /// </summary>
@@ -18,7 +24,7 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
 {
     public const string NfoName = "game.nfo";
     private const string Screenshots = "Screenshots";
-    private const int MaxScreenshots = 12;
+    public const int MaxScreenshots = 12;
     public const string FromFolder = "folder:";
 
     private static readonly string[] PictureExtensions = [".jpg", ".jpeg", ".png", ".webp"];
@@ -31,6 +37,8 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
 
     public const string CoverKind = "cover";
     public const string ScreenshotKind = "screenshots";
+
+    public static readonly string[] Kinds = [CoverKind, PictureStore.Banner, PictureStore.Logo, ScreenshotKind];
 
     // A scan, the background work and an admin may want to write the same file.
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -147,9 +155,11 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
     /// From now on the pictures of unknown origin that are there count as written by Archieve, because an admin said
     /// that they may be replaced. What comes or changes later is the user's.
     /// </summary>
-    public void AdoptPictures(Game game)
+    /// <param name="kind">Null for all kinds.</param>
+    public void AdoptPictures(Game game, string? kind = null)
     {
-        foreach (var (_, name, file) in PicturesOf(game).Where(p => IsUnchanged(game, p.Name, p.File) is null))
+        foreach (var (_, name, file) in PicturesOf(game)
+            .Where(p => (kind is null || p.Kind == kind) && IsUnchanged(game, p.Name, p.File) is null))
         {
             try
             {
@@ -170,12 +180,20 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
     public bool MayReplace(Game game, string kind) =>
         PicturesOf(game).Where(p => p.Kind == kind).All(p => IsUnchanged(game, p.Name, p.File) == true);
 
-    /// <summary>
-    /// Deletes pictures of a kind, or all, that Archieve wrote and nobody changed. Everything else stays.
-    /// </summary>
-    public void RemovePictures(Game game, string? kind)
+    public PictureState StateOf(Game game, string kind)
     {
-        foreach (var (_, name, file) in PicturesOf(game).Where(p => kind is null || p.Kind == kind))
+        var unchanged = PicturesOf(game).Where(p => p.Kind == kind).Select(p => IsUnchanged(game, p.Name, p.File)).ToList();
+        return unchanged.Contains(false) ? PictureState.Own
+            : unchanged.Contains(null) ? PictureState.Unknown
+            : PictureState.Free;
+    }
+
+    public bool HasPictures(Game game, string kind) => PicturesOf(game).Any(p => p.Kind == kind);
+
+    /// <summary>Deletes pictures of a kind that Archieve wrote and nobody changed. Everything else stays.</summary>
+    public void RemovePictures(Game game, string kind)
+    {
+        foreach (var (_, name, file) in PicturesOf(game).Where(p => p.Kind == kind))
         {
             if (IsUnchanged(game, name, file) != true)
                 continue;
@@ -253,6 +271,23 @@ public class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time
         game.PicturesSource = await CopyAsync(game, game.PicturesSource, files.Screenshots, n => $"{n}", count => game.PictureCount = count);
         if (game.PicturesSource is null)
             game.PictureCount = 0;
+
+        // Somebody deleted what was chosen, so Archieve chooses again.
+        if (files.Cover is null && game.CoverSource is null && DropPick(CoverKind))
+            game.CoverCheckedAt = null;
+        var bannerGone = files.Banner is null && game.BannerSource is null && DropPick(PictureStore.Banner);
+        var logoGone = files.Logo is null && game.LogoSource is null && DropPick(PictureStore.Logo);
+        var shotsGone = files.Screenshots.Count == 0 && game.PicturesSource is null && DropPick(ScreenshotKind);
+        if (bannerGone || logoGone || shotsGone)
+            game.ArtCheckedAt = null;
+
+        bool DropPick(string kind)
+        {
+            if (!game.IsPicked(kind))
+                return false;
+            game.Picks = [.. game.Picks.Where(p => p.Kind != kind)];
+            return true;
+        }
     }
 
     private static T? Attempt<T>(Func<T?> read, FileInfo file) where T : class

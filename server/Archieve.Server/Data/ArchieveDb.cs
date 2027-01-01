@@ -30,6 +30,7 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
         AsJson(model.Entity<Game>().Property(g => g.StartEntries));
         AsJson(model.Entity<Game>().Property(g => g.MoreTexts));
         AsJson(model.Entity<Game>().Property(g => g.PictureEntries));
+        AsJson(model.Entity<Game>().Property(g => g.Picks));
     }
 
     private static void AsJson<T>(PropertyBuilder<List<T>> property) where T : notnull =>

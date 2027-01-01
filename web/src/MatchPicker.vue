@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useTemplateRef } from "vue";
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from "vue";
 import MatchEntry from "./MatchEntry.vue";
+import MatchPreview from "./MatchPreview.vue";
 import { useAction } from "./lib/action";
 import { api, ApiError, type Candidate, type Candidates, type GameMatch, type GamePage, type MatchChange } from "./lib/api";
+import { usePreviews } from "./lib/previews";
 import { session } from "./lib/session";
 
 const props = defineProps<{ id: string; title: string; showFolder?: boolean }>();
@@ -51,6 +53,13 @@ const assigned = computed(
   () => new Set([match.value?.source, ...sourcesOf([...(match.value?.texts ?? []), ...(match.value?.pictures ?? [])])]),
 );
 const hasSeparate = computed(() => (match.value?.texts.length ?? 0) > 1 || !!match.value?.pictures.length);
+
+const previews = usePreviews(props.id);
+// The shops limit requests, so only likely entries are loaded unasked.
+watch(
+  () => listed.value.filter((c) => assigned.value.has(c.source) || c.fits).map((c) => c.source),
+  (sources) => sources.forEach((source) => previews.states.has(source) || previews.load(source)),
+);
 
 const load = () =>
   loading.run(async () => {
@@ -232,6 +241,11 @@ function escape() {
       <p v-if="!listed.length">Nichts gefunden.</p>
       <ul v-else class="candidates">
         <MatchEntry v-for="c in listed" :key="c.source" :entry="c" :current="assigned.has(c.source)">
+          <MatchPreview
+            :label="about(c)"
+            :state="previews.states.get(c.source)"
+            @load="(first) => previews.load(c.source, first)"
+          />
           <template v-if="separate">
             <div class="actions">
               <div class="actions choice">

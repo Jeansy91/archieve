@@ -5,7 +5,6 @@ import MediaIcon from "./MediaIcon.vue";
 import { session } from "./lib/session";
 
 /** The account in the top bar of the client. Where the links are in a menu, both items show without the toggle. */
-defineProps<{ /** Signing out is on its way. */ busy: boolean }>();
 const emit = defineEmits<{ signOut: [] }>();
 
 const route = useRoute();
@@ -23,6 +22,12 @@ function close() {
   if (!open.value) return;
   open.value = false;
   toggle.value?.focus();
+}
+
+/** The menu closes first, so that the focus comes back to its button after the dialog. */
+function signOut() {
+  close();
+  emit("signOut");
 }
 
 function chosen(event: MouseEvent) {
@@ -68,7 +73,7 @@ onUnmounted(() => {
         <a :href="settings" target="_blank" rel="noopener noreferrer">Kontoeinstellungen<small>Öffnet im Browser</small></a>
       </li>
       <li>
-        <button type="button" :disabled="busy" @click="emit('signOut')">Abmelden</button>
+        <button type="button" @click="signOut">Abmelden</button>
       </li>
     </ul>
   </div>

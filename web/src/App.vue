@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import InstalledBar from "./InstalledBar.vue";
 import MusicPlayer from "./MusicPlayer.vue";
-import StatusNote from "./StatusNote.vue";
+import SignOutDialog from "./SignOutDialog.vue";
 import TopBar from "./TopBar.vue";
 import { useAction } from "./lib/action";
 import { inClient } from "./lib/client";
@@ -16,6 +16,12 @@ import { loadWishNews } from "./lib/wishes";
 const router = useRouter();
 const { busy, error, run } = useAction();
 const offline = ref(false);
+const confirmingSignOut = ref(false);
+
+function askSignOut() {
+  error.value = "";
+  confirmingSignOut.value = true;
+}
 
 router.onError(() => (offline.value = true));
 
@@ -25,7 +31,10 @@ const barred = computed(() => inClient && installed.games.length > 0 && (offline
 watch(
   () => session.user,
   (user) => {
-    if (!user) stop();
+    if (!user) {
+      stop();
+      confirmingSignOut.value = false;
+    }
     if (!user && session.loaded) router.push({ name: "login" });
   },
 );
@@ -63,8 +72,7 @@ async function changeServer() {
         </div>
       </main>
       <template v-else>
-        <TopBar v-if="session.user" :busy="busy" @sign-out="run(signOut)" />
-        <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
+        <TopBar v-if="session.user" @sign-out="askSignOut" />
         <RouterView v-slot="{ Component }">
           <!-- The library stays alive, so that going back leads to the same place in it, but only until signing out. -->
           <KeepAlive :include="session.user ? 'LibraryView' : []">
@@ -73,6 +81,13 @@ async function changeServer() {
           </KeepAlive>
         </RouterView>
         <MusicPlayer />
+        <SignOutDialog
+          v-if="confirmingSignOut && session.user"
+          :busy="busy"
+          :error="error"
+          @close="confirmingSignOut = false"
+          @sign-out="run(signOut)"
+        />
       </template>
     </div>
   </div>

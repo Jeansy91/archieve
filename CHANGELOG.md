@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
+- Signing out asks for confirmation first
 - The library shows only [games that are ready to install](docs/admin/games-folder.md#from-folder-to-library): matched, with a 7z, ZIP or unpacked version whose start file an admin has confirmed. Games with only an installer from GOG wait until the client can run it.
 - Everything admins do is in an area of its own, **Verwaltung**: an overview of what is to do, games, wishes, users and AI. The library and the pages of games have no buttons for editing any more, only one link for admins.
 - Admins release games one by one or all with a clear start file at once, and can [hide versions](docs/admin/versions.md#which-versions-are-offered). The order of versions is changed by dragging or with arrows.

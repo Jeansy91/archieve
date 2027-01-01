@@ -3284,10 +3284,6 @@ button.danger::before {
   }
 }
 /* Places without gutters of their own. */
-.topbar-box + .status-note {
-  --side: var(--gutter);
-  margin-block: 0.5rem;
-}
 .library > .status-note {
   --side: var(--gutter);
   margin-block: 0.5rem 1.5rem;

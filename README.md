@@ -134,6 +134,7 @@ Invite others with a link. Everybody has an account, only admins edit.
 | **Search** | The best match shown large, filters by genre |
 | **Wishes** | Users [wish for missing games](docs/user/wishes.md), admins decide, and Archieve ticks them off when the game is there |
 | **Downloads** | [Continue](docs/user/windows-client.md#interrupted-downloads) in the middle of an archive, unpacked games are sent compressed |
+| **From anywhere** | [Start an installation](docs/user/install-from-web.md) on your PC from the browser or phone |
 | **Backup** | The database is [copied every day](docs/admin/backup-and-updates.md) and restored by itself if it is damaged |
 | **Display** | Light and dark |
 

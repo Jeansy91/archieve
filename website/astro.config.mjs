@@ -46,7 +46,7 @@ const admin = [
   'privacy',
   'troubleshooting',
 ]
-const user = ['getting-started', 'library', 'wishes', 'windows-client', 'account']
+const user = ['getting-started', 'library', 'wishes', 'windows-client', 'install-from-web', 'account']
 const reference = ['architecture']
 
 const guide = (dir, slugs) => [

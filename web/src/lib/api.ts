@@ -47,7 +47,10 @@ export interface Library {
 
 /** Everything a game's own page shows. */
 export interface GamePage extends Omit<Game, "picture"> {
+  /** Markdown. */
   description: string | null;
+  /** An admin wrote it. */
+  hasOwnDescription: boolean;
   developer: string | null;
   /** Addresses. The first one is the large picture. */
   pictures: string[];
@@ -125,6 +128,9 @@ export const api = {
     request<GameVersions>("PUT", `/games/${id}/versions/order`, { versions }),
   loadDetails: (id: string) => request<GamePage>("POST", `/games/${id}/details`),
   setEdition: (id: string, edition: string) => request<GamePage>("PUT", `/games/${id}/edition`, { edition }),
+  /** Empty brings back the description that was found online. */
+  setDescription: (id: string, description: string) =>
+    request<GamePage>("PUT", `/games/${id}/description`, { description }),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),

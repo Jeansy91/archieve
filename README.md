@@ -68,9 +68,11 @@ Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. F
 
 Archieve sucht Beschreibung, Genre, Erscheinungsjahr und Bilder bei Steam, sonst bei GOG, und speichert sie auf deinem Server. Das läuft langsam im Hintergrund, etwa zwölf Spiele pro Minute, weil Steam nur wenige Anfragen erlaubt. Öffnest du ein Spiel vorher, kommt es sofort dran. Nach dem Genre kannst du die Bibliothek filtern.
 
+Admins können die Beschreibung auf der Seite des Spiels selbst schreiben, in Markdown. Die gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Bilder in Markdown zeigt Archieve als Link.
+
 ## Nutzer einladen
 
-Unter **Nutzer** erstellst du Einladungslinks für andere.
+Unter **Nutzer** erstellst du Einladungslinks für andere. Wer so dazukommt, ist kein Admin: Solche Konten sehen und laden alle Spiele, ändern können sie nur das eigene Passwort. Unter **Nutzer** kannst du jedes Konto zum Admin machen und ihm die Rechte wieder nehmen.
 
 Die Oberfläche folgt der hellen oder dunklen Einstellung deines Systems.
 

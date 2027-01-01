@@ -158,9 +158,44 @@ public class GamePageTests
     [Fact]
     public void Long_texts_end_with_a_whole_sentence()
     {
-        var text = PlainText.From(string.Concat(Enumerable.Repeat("<p>Ein Satz mit einigen Wörtern.</p>", 50)))!;
+        var text = StoreText.ToMarkdown(string.Concat(Enumerable.Repeat("<p>Ein Satz mit einigen Wörtern.</p>", 50)))!;
         Assert.InRange(text.Length, 500, 700);
         Assert.EndsWith("Wörtern.", text);
-        Assert.Null(PlainText.From("<br>&nbsp;"));
+        Assert.Null(StoreText.ToMarkdown("<br>&nbsp;"));
+    }
+
+    [Theory]
+    [InlineData("<h2>Neu</h2><p>Mit <b>Ton</b>.</p><ul><li>Eins</li><li><p>Zwei</p></li></ul>Ende", "### Neu\n\nMit Ton.\n\n- Eins\n- Zwei\n\nEnde")]
+    [InlineData("F*CK &lt;b&gt; [x] a_b R&amp;D", @"F\*CK \<b> \[x\] a\_b R&D")]
+    [InlineData("1998. Der Anfang<br># 1 der Charts<br>- und mehr", "1998\\. Der Anfang\n\n\\# 1 der Charts\n\n\\- und mehr")]
+    public void Texts_of_the_stores_become_markdown(string html, string expected) =>
+        Assert.Equal(expected, StoreText.ToMarkdown(html));
+
+    [Fact]
+    public async Task Admins_write_their_own_description_and_get_the_found_one_back()
+    {
+        await using var server = new TestServer(web: Web());
+        var (admin, id) = await AddGameAsync(server, "Portal");
+        var url = $"/api/games/{id}/description";
+        async Task<GamePage> ChangeAsync(string? text)
+        {
+            var response = await admin.PutAsJsonAsync(url, new DescriptionChange(text), Ct);
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<GamePage>(Ct))!;
+        }
+
+        Assert.Equal("# Hallo\n\n**Welt**", (await ChangeAsync(" # Hallo\r\n\r\n**Welt** ")).Description);
+        // Looking up the details later must not replace it.
+        var page = await LoadDetailsAsync(admin, id);
+        Assert.Equal(("# Hallo\n\n**Welt**", true, "Valve"), (page.Description, page.HasOwnDescription, page.Developer));
+
+        page = await ChangeAsync("  ");
+        Assert.Equal(("Rätsel mit Portalen.", false), (page.Description, page.HasOwnDescription));
+        Assert.False((await ChangeAsync(page.Description)).HasOwnDescription);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync(url, new DescriptionChange(new string('x', 20_001)), Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync($"/api/games/{Guid.NewGuid()}/description", new DescriptionChange("x"), Ct)).StatusCode);
+        var (member, _) = await server.CreateMemberAsync(admin, "Mia");
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.PutAsJsonAsync(url, new DescriptionChange("x"), Ct)).StatusCode);
     }
 }

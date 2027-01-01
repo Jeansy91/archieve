@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import DescriptionEditor from "../DescriptionEditor.vue";
 import GamePicture from "../GamePicture.vue";
+import MarkdownText from "../MarkdownText.vue";
 import SystemIcon from "../SystemIcon.vue";
 import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
@@ -43,6 +45,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
   return all.filter((fact): fact is [string, string | number | GameVersion[]] => !!fact[1]);
 });
 
+const describing = ref(false);
 const editing = ref(false);
 const edition = ref("");
 function edit() {
@@ -93,10 +96,21 @@ onMounted(() =>
       </div>
       <div class="about">
         <div>
-          <p v-if="game.description" class="description">{{ game.description }}</p>
+          <DescriptionEditor
+            v-if="describing"
+            :game="game"
+            @saved="(saved) => ((game = saved), (describing = false))"
+            @cancel="describing = false"
+          />
+          <MarkdownText v-else-if="game.description" :text="game.description" />
           <p v-else-if="searching" role="status">Beschreibung wird gesucht …</p>
           <p v-else-if="game.detailsPending">Die Beschreibung lässt sich gerade nicht laden. Schau in ein paar Minuten noch einmal vorbei.</p>
           <p v-else>Zu diesem Spiel gibt es noch keine Beschreibung.</p>
+          <div v-if="session.user?.isAdmin && !describing && !searching" class="actions">
+            <button class="quiet" @click="describing = true">
+              {{ game.description ? "Beschreibung bearbeiten" : "Beschreibung schreiben" }}
+            </button>
+          </div>
           <div v-if="game.pictures.length > 1" class="shots">
             <div v-for="picture in game.pictures.slice(1)" :key="picture"><img :src="picture" alt="" loading="lazy" /></div>
           </div>

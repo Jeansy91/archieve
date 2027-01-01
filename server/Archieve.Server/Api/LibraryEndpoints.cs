@@ -18,15 +18,20 @@ public record GameInfo(
 public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? CoverProblem);
 
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
+/// <param name="Description">Markdown.</param>
+/// <param name="HasOwnDescription">An admin wrote the description.</param>
 /// <param name="DetailsPending">Nobody has looked up the details yet.</param>
 public record GamePage(
-    Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description, string? Genre,
-    string? Developer, int? Year, List<string> Pictures, bool DetailsPending);
+    Guid Id, string Title, string? Edition, long Size, DateTime AddedAt, string? Cover, string? Description,
+    bool HasOwnDescription, string? Genre, string? Developer, int? Year, List<string> Pictures, bool DetailsPending);
 
 /// <param name="Edition">Empty or null removes it.</param>
 public record EditionChange(string? Edition);
 
-/// <summary>The games: everyone signed in may see them, admins may scan the folder and name editions.</summary>
+/// <param name="Description">Markdown. Empty or null brings back the one that was found online.</param>
+public record DescriptionChange(string? Description);
+
+/// <summary>The games: everyone signed in may see them, admins may scan the folder and edit games.</summary>
 public static class LibraryEndpoints
 {
     public static void Map(RouteGroupBuilder api)
@@ -39,6 +44,7 @@ public static class LibraryEndpoints
         api.MapGet("/games/{id:guid}/pictures/{number:int}", (Guid id, int number, HttpContext http, PictureStore pictures) =>
             SendPicture(http, pictures.Open(id, number))).RequireAuthorization();
         api.MapPut("/games/{id:guid}/edition", ChangeEdition).RequireAuthorization(SessionAuth.AdminPolicy);
+        api.MapPut("/games/{id:guid}/description", ChangeDescription).RequireAuthorization(SessionAuth.AdminPolicy);
         api.MapPost("/library/scan", Scan).RequireAuthorization(SessionAuth.AdminPolicy);
     }
 
@@ -78,8 +84,23 @@ public static class LibraryEndpoints
         return await GetGame(id, db);
     }
 
+    private static async Task<IResult> ChangeDescription(Guid id, DescriptionChange body, ArchieveDb db)
+    {
+        const int max = 20_000;
+        var text = body.Description?.ReplaceLineEndings("\n").Trim();
+        if (text?.Length > max)
+            return Problems.Invalid("Die Beschreibung darf höchstens 20.000 Zeichen lang sein.");
+
+        var value = string.IsNullOrEmpty(text) ? null : text;
+        // Saving the found text unchanged does not make it an own one.
+        await db.Games.Where(g => g.Id == id).ExecuteUpdateAsync(s =>
+            s.SetProperty(g => g.OwnDescription, g => g.Description == value ? null : value));
+        return await GetGame(id, db);
+    }
+
     private static GamePage PageOf(Game g) => new(
-        g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.Description, g.Genre, g.Developer, g.Year,
+        g.Id, g.Title, g.Edition, g.Size, g.AddedAt, CoverAddress(g), g.OwnDescription ?? g.Description,
+        g.OwnDescription is not null, g.Genre, g.Developer, g.Year,
         [.. PictureAddresses(g)],
         g.DetailsCheckedAt is null);
 

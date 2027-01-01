@@ -57,6 +57,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<bool>("IsMissing")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("OwnDescription")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PictureCount")
                         .HasColumnType("INTEGER");
 

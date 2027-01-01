@@ -13,10 +13,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use reqwest::{StatusCode, header};
+use reqwest::{Response, StatusCode, header};
 use serde::{Deserialize, Serialize};
 use tokio::{runtime::Handle, sync::watch, task::JoinHandle};
 use url::form_urlencoded;
+use zstd::{
+    stream::raw::{Decoder, Operation},
+    zstd_safe::DParameter,
+};
 
 use super::{Games, SYSTEM, Status, Wanted, blocking, clash, not_written, remove};
 use crate::{
@@ -30,6 +34,8 @@ const PROGRESS: &str = "progress.json";
 const OUT_OF_MEMORY: &str = "Zum Entpacken ist zu wenig Arbeitsspeicher frei. Schließe andere Programme und versuche es noch einmal. Große Spiele brauchen bis zu 4 GB.";
 const WRONG_CHECKSUM: &str = "Das Spiel lässt sich nicht entpacken: Die Prüfsumme stimmt nicht. Versuche es noch einmal. Hilft das nicht, ist das Archiv auf dem Server beschädigt.";
 const WRONG_NAMES: &str = "Der Server nennt ungültige Dateinamen.";
+/// The largest window of a compressed answer, as a power of two. It is held in memory.
+const LARGEST_WINDOW: u32 = 27;
 /// Files take whole clusters on the disk.
 const CLUSTER: u64 = 4096;
 
@@ -375,9 +381,11 @@ impl Games {
 
         let mut stopped = stop.clone();
         for step in steps.iter().skip(start).filter(|step| step.is_stored()) {
+            // Archives are compressed already.
+            let compress = !step.package.is_archive;
             for (file, (path, target)) in step.package.files.iter().zip(&step.sources) {
                 tokio::select! {
-                    loaded = self.load_file(connection, file, target, path, &done) => loaded?,
+                    loaded = self.load_file(connection, file, target, path, compress, &done) => loaded?,
                     _ = stopped.wait_for(|stop| *stop) => return Err(STOPPED.to_owned().into()),
                 }
             }
@@ -514,6 +522,7 @@ impl Games {
         file: &RemoteFile,
         target: &Path,
         path: &str,
+        compress: bool,
         done: &AtomicU64,
     ) -> Result<(), String> {
         const ATTEMPTS: u32 = 6;
@@ -546,10 +555,11 @@ impl Games {
                 if failures == ATTEMPTS {
                     return Err(UNREACHABLE.into());
                 }
-                tokio::time::sleep(Duration::from_secs(1 << failures)).await;
+                tokio::time::sleep(self.pause * (1 << failures)).await;
             }
             failures += 1;
-            let mut response = match connection.file(path, size, &file.version).await {
+            let asked = connection.file(path, size, &file.version, compress);
+            let mut response = match asked.await {
                 Ok(response) => response,
                 Err(None) => continue,
                 Err(Some(error)) => return Err(error),
@@ -558,35 +568,143 @@ impl Games {
             if answered.is_some_and(|answered| answered.as_bytes() != tag.as_bytes()) {
                 return Err(CHANGED.into());
             }
-            if size > 0 && response.status() != StatusCode::PARTIAL_CONTENT {
+            let sent = what_was_sent(&response, size, file.size, compress);
+            if size > 0 && matches!(sent, Sent::Whole | Sent::Unclear) {
                 // Without a piece of the same version, both halves would not fit together.
-                if answered.is_none() {
+                if sent == Sent::Whole && answered.is_none() {
                     return Err(CHANGED.into());
                 }
                 // The same file, but from the start.
                 start_over(&mut output).map_err(|e| not_written(&e))?;
                 done.fetch_sub(size, Ordering::Relaxed);
                 size = 0;
-                restarted = true;
-            }
-            while let Ok(Some(bytes)) = response.chunk().await {
-                if bytes.len() as u64 > file.size - size {
-                    return Err(CHANGED.into());
+                // Asking for it from the start is not a failure, the first time.
+                if sent == Sent::Unclear && !restarted {
+                    failures -= 1;
                 }
-                output.write_all(&bytes).map_err(|e| not_written(&e))?;
-                size += bytes.len() as u64;
-                done.fetch_add(bytes.len() as u64, Ordering::Relaxed);
+                restarted = true;
+                if sent == Sent::Unclear {
+                    continue;
+                }
+            }
+            // A frame ends with its answer, the next one begins where the file ends.
+            let mut unzstd = match sent {
+                Sent::Compressed => Some(Unzstd::new().map_err(|e| damaged(&e))?),
+                _ => None,
+            };
+            let before = failures;
+            while let Ok(Some(bytes)) = response.chunk().await {
+                let mut input = &bytes[..];
+                let there = size;
+                let decoded = loop {
+                    let (piece, decoded) = match &mut unzstd {
+                        Some(unzstd) => unzstd.decode(&mut input),
+                        None => (std::mem::take(&mut input), Decoded::All),
+                    };
+                    if piece.len() as u64 > file.size - size {
+                        return Err(CHANGED.into());
+                    }
+                    output.write_all(piece).map_err(|e| not_written(&e))?;
+                    size += piece.len() as u64;
+                    done.fetch_add(piece.len() as u64, Ordering::Relaxed);
+                    if decoded != Decoded::Some {
+                        break decoded;
+                    }
+                };
                 // Otherwise a connection that always breaks would be tried forever.
-                if !restarted {
+                if !restarted && size > there {
                     failures = 0;
                 }
                 if shown.elapsed() > Duration::from_millis(250) {
                     shown = Instant::now();
                     (self.changed)();
                 }
+                match decoded {
+                    Decoded::Invalid => {
+                        failures = before;
+                        break;
+                    }
+                    Decoded::End => break,
+                    _ => {}
+                }
             }
         }
         Ok(())
+    }
+}
+
+/// What the body of an answer for a file holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Sent {
+    /// The file from where it was asked for.
+    Rest,
+    /// The same, compressed with zstd.
+    Compressed,
+    /// The file from the start.
+    Whole,
+    /// It cannot be told, so it is of no use.
+    Unclear,
+}
+
+fn what_was_sent(response: &Response, size: u64, file_size: u64, compress: bool) -> Sent {
+    let encoding = response.headers().get(header::CONTENT_ENCODING);
+    if response.status() == StatusCode::PARTIAL_CONTENT {
+        Sent::Rest
+    } else if compress && encoding.is_some_and(|e| e == "zstd") {
+        Sent::Compressed
+    } else if size == 0 || !compress {
+        Sent::Whole
+    } else {
+        // A server that compresses sends the plain rest where that is not worth it.
+        match response.content_length() {
+            Some(length) if length == file_size - size => Sent::Rest,
+            Some(length) if length == file_size => Sent::Whole,
+            _ => Sent::Unclear,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Decoded {
+    /// A piece came out, and there may be more.
+    Some,
+    /// Everything that was there is decoded.
+    All,
+    /// The frame is complete.
+    End,
+    Invalid,
+}
+
+/// Decodes one zstd frame piece by piece.
+struct Unzstd {
+    decoder: Decoder<'static>,
+    buffer: Vec<u8>,
+}
+
+impl Unzstd {
+    fn new() -> io::Result<Self> {
+        let mut decoder = Decoder::new()?;
+        decoder.set_parameter(DParameter::WindowLogMax(LARGEST_WINDOW))?;
+        Ok(Self {
+            decoder,
+            buffer: vec![0; 128 << 10],
+        })
+    }
+
+    /// Takes from `input`, and gives the next piece.
+    fn decode(&mut self, input: &mut &[u8]) -> (&[u8], Decoded) {
+        let Ok(status) = self.decoder.run_on_buffers(input, &mut self.buffer) else {
+            return (&[], Decoded::Invalid);
+        };
+        *input = &input[status.bytes_read..];
+        let decoded = if status.remaining == 0 {
+            Decoded::End
+        } else if input.is_empty() && status.bytes_written < self.buffer.len() {
+            Decoded::All
+        } else {
+            Decoded::Some
+        };
+        (&self.buffer[..status.bytes_written], decoded)
     }
 }
 
@@ -1189,6 +1307,152 @@ mod tests {
         });
         assert!(setup.shown(ID).is_none());
         assert!(!setup.workshop().exists());
+    }
+
+    /// Shrinks to about half, and takes several blocks of zstd.
+    fn text() -> Vec<u8> {
+        noise(3, 1_000_000).iter().map(|b| b'a' + b % 16).collect()
+    }
+
+    /// A server that compresses, with one unpacked package of one file.
+    async fn compressing(bytes: &[u8]) -> Setup {
+        let mut setup = Setup::new().await;
+        setup.package("v1", false, &[("a.bin", bytes)]);
+        setup.remote.lock().unwrap().zstd = true;
+        hurry(&mut setup);
+        setup
+    }
+
+    fn hurry(setup: &mut Setup) {
+        Arc::get_mut(&mut setup.games).unwrap().pause = Duration::from_millis(1);
+    }
+
+    fn installed(setup: &Setup) -> Vec<u8> {
+        fs::read(setup.folder.join("Spiel/a.bin")).unwrap()
+    }
+
+    fn asked_from(setup: &Setup) -> Vec<u64> {
+        let remote = setup.remote.lock().unwrap();
+        remote.compressed.iter().map(|(_, from)| *from).collect()
+    }
+
+    #[tokio::test]
+    async fn an_unpacked_file_is_sent_compressed() {
+        // The second one comes out of few bytes in many pieces.
+        for bytes in [text(), vec![0; 5_000_000]] {
+            let setup = compressing(&bytes).await;
+            setup.install(ID, "Spiel").await;
+            setup.assert_ready(ID);
+            assert!(installed(&setup) == bytes);
+            assert_eq!(asked_from(&setup), [0]);
+            let sent = setup.remote.lock().unwrap().sent;
+            assert!(sent < bytes.len() * 3 / 4, "{sent}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_broken_compressed_answer_goes_on_from_what_is_on_disk() {
+        let bytes = text();
+        let setup = compressing(&bytes).await;
+        setup.remote.lock().unwrap().break_at = Some(200_000);
+        setup.install(ID, "Spiel").await;
+        setup.assert_ready(ID);
+        assert!(installed(&setup) == bytes);
+        let from = asked_from(&setup);
+        assert_eq!(from.len(), 2, "{from:?}");
+        assert!(from[1] > 0 && from[1] < bytes.len() as u64, "{from:?}");
+        assert_eq!(
+            setup.asked()[1].1.as_deref(),
+            Some(&*format!("bytes={}-", from[1]))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_compressed_download_goes_on_after_a_restart() {
+        let bytes = text();
+        let mut setup = compressing(&bytes).await;
+        {
+            let mut remote = setup.remote.lock().unwrap();
+            remote.break_at = Some(200_000);
+            remote.then = Some(404);
+        }
+        setup.install(ID, "Spiel").await;
+        setup.error();
+        let there = size_of(&setup.workshop().join("load/0/a.bin"));
+        assert!(there > 0 && there < bytes.len() as u64, "{there}");
+        setup.remote.lock().unwrap().compressed.clear();
+        go_on(&mut setup).await;
+        assert_eq!(asked_from(&setup), [there]);
+        assert!(installed(&setup) == bytes);
+    }
+
+    #[tokio::test]
+    async fn what_does_not_shrink_comes_as_the_plain_rest() {
+        let bytes = noise(4, 100_000);
+        let setup = compressing(&bytes).await;
+        setup.remote.lock().unwrap().break_at = Some(30_000);
+        setup.install(ID, "Spiel").await;
+        setup.assert_ready(ID);
+        assert!(installed(&setup) == bytes);
+        assert_eq!(asked_from(&setup), [0, 30_000]);
+        assert_eq!(setup.remote.lock().unwrap().sent, bytes.len());
+    }
+
+    #[tokio::test]
+    async fn an_older_server_sends_ranges_or_the_whole_file() {
+        let bytes = text();
+        for whole in [false, true] {
+            let setup = compressing(&bytes).await;
+            {
+                let mut remote = setup.remote.lock().unwrap();
+                remote.zstd = false;
+                remote.whole = whole;
+                remote.break_at = Some(30_000);
+            }
+            setup.install(ID, "Spiel").await;
+            setup.assert_ready(ID);
+            assert!(installed(&setup) == bytes, "{whole}");
+            assert_eq!(asked_from(&setup), [0, 30_000]);
+            assert_eq!(setup.asked()[1].1.as_deref(), Some("bytes=30000-"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_that_changes_is_refused_by_a_compressing_server() {
+        let setup = compressing(&text()).await;
+        {
+            let mut remote = setup.remote.lock().unwrap();
+            remote.break_at = Some(200_000);
+            remote.change_to = Some(vec![7; 50_000]);
+        }
+        setup.install(ID, "Spiel").await;
+        assert_eq!(setup.error(), CHANGED);
+        assert_eq!(asked_from(&setup).len(), 2);
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_is_not_zstd_is_given_up_on() {
+        let setup = compressing(&text()).await;
+        setup.remote.lock().unwrap().garbage = true;
+        setup.install(ID, "Spiel").await;
+        assert_eq!(setup.error(), UNREACHABLE);
+        assert_eq!(asked_from(&setup), [0; 6]);
+    }
+
+    #[tokio::test]
+    async fn archives_are_not_asked_for_compressed() {
+        // The second time the archive is stored first.
+        for whole in [false, true] {
+            let setup = serving(&[("v1.zip", &large_zip())]).await;
+            {
+                let mut remote = setup.remote.lock().unwrap();
+                remote.zstd = true;
+                remote.whole = whole;
+            }
+            setup.install(ID, "Spiel").await;
+            setup.assert_ready(ID);
+            assert_eq!(asked_from(&setup), [0; 0]);
+        }
     }
 
     #[test]

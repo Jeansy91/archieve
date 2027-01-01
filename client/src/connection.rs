@@ -12,7 +12,7 @@ use reqwest::{Client, Method, RequestBuilder, Response, StatusCode, header, redi
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use url::Url;
 
-use crate::unpack::is_device;
+use crate::{remote::CHANGED, unpack::is_device};
 
 const COOKIE: &str = "archieve_session";
 pub const UNREACHABLE: &str = "Der Server ist nicht erreichbar.";
@@ -240,17 +240,28 @@ impl Connection {
 
     /// Asks for a file from `begin` on. If it is no longer the given version, it comes from the start.
     /// Fails with None if the server cannot be reached, and otherwise with a text for the user.
+    ///
+    /// With `compress`, the server is asked to send the rest of the file compressed. An older
+    /// server ignores that and answers as without it.
     pub async fn file(
         &self,
         path: &str,
         begin: u64,
         version: &str,
+        compress: bool,
     ) -> Result<Response, Option<String>> {
-        let mut request = self.prepare(Method::GET, path).ok_or(None)?;
+        let tag = format!("\"{version}\"");
+        let mut request = if compress {
+            let path = format!("{path}&compress=zstd&from={begin}");
+            let request = self.prepare(Method::GET, &path).ok_or(None)?;
+            request.header(header::IF_MATCH, &tag)
+        } else {
+            self.prepare(Method::GET, path).ok_or(None)?
+        };
         if begin > 0 {
             request = request
                 .header(header::RANGE, format!("bytes={begin}-"))
-                .header(header::IF_RANGE, format!("\"{version}\""));
+                .header(header::IF_RANGE, tag);
         }
         send(request).await
     }
@@ -323,6 +334,10 @@ async fn send(request: RequestBuilder) -> Result<Response, Option<String>> {
     // The server, or what stands in front of it, may be back soon.
     if status.is_server_error() {
         return Err(None);
+    }
+    // The answer to "If-Match".
+    if status == StatusCode::PRECONDITION_FAILED {
+        return Err(Some(CHANGED.into()));
     }
     let text = response.text().await.unwrap_or_default();
     Err(Some(problem(status.as_u16(), &text)))

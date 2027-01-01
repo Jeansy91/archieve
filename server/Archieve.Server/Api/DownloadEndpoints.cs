@@ -69,8 +69,14 @@ public static class DownloadEndpoints
         }
     }
 
-    /// <summary>Answers range requests, so an interrupted download can go on where it stopped.</summary>
-    private static async Task<IResult> GetFile(Guid id, ArchieveDb db, GameFiles files, string package = "", string path = "")
+    /// <summary>
+    /// Answers range requests, so an interrupted download can go on where it stopped. With "compress=zstd" it goes
+    /// on from the byte "from" instead, see <see cref="FileRest"/>.
+    /// </summary>
+    /// <param name="from">Counts bytes of the file, not of the compressed answer.</param>
+    private static async Task<IResult> GetFile(
+        Guid id, ArchieveDb db, GameFiles files, HttpRequest request, CancellationToken ct,
+        string package = "", string path = "", string compress = "", long from = 0)
     {
         if (await FolderOfAsync(db, id) is not { } folder)
             return UnknownGame();
@@ -78,11 +84,22 @@ public static class DownloadEndpoints
         {
             if (files.Find(folder, package, path) is not { } file)
                 return Problems.NotFound("Diese Datei gibt es nicht.");
+            var entityTag = new EntityTagHeaderValue($"\"{GameFiles.VersionOf(file)}\"");
+            if (compress == "zstd")
+            {
+                // With "If-Match" the client never glues the parts of two versions together.
+                if (request.Headers.IfMatch.Count > 0 && !request.GetTypedHeaders().IfMatch.Any(
+                        wanted => wanted.Equals(EntityTagHeaderValue.Any) || wanted.Compare(entityTag, useStrongComparison: true)))
+                    return Problems.Changed("Diese Datei hat sich geändert. Versuche es noch einmal.");
+                if (from < 0 || from > file.Length)
+                    return Problems.Invalid("Diese Stelle gibt es in der Datei nicht.");
+                return await FileRest.OpenAsync(file, from, file.Length, entityTag.ToString(), ct);
+            }
             // With "If-Range" a file that has changed in the meantime is sent from the start.
             return Results.File(
                 new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, useAsync: true),
                 "application/octet-stream",
-                entityTag: new EntityTagHeaderValue($"\"{GameFiles.VersionOf(file)}\""),
+                entityTag: entityTag,
                 enableRangeProcessing: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

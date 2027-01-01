@@ -138,6 +138,8 @@ pub struct Games {
     changed: Box<dyn Fn() + Send + Sync>,
     /// How much is free on the drive of a folder.
     free_space: fn(&Path) -> io::Result<u64>,
+    /// The first wait before loading a file is tried again, halved.
+    pause: Duration,
 }
 
 impl Games {
@@ -178,6 +180,7 @@ impl Games {
             turn: tokio::sync::Mutex::default(),
             changed: Box::new(changed),
             free_space: |folder| fs4::available_space(folder),
+            pause: Duration::from_secs(1),
         }
     }
 
@@ -888,12 +891,20 @@ mod tests {
         /// Ignores Range, like a server that cannot send parts of a file.
         pub(super) whole: bool,
         /// Replaces the first file when the connection breaks.
-        change_to: Option<Vec<u8>>,
+        pub(super) change_to: Option<Vec<u8>>,
         /// After a break, files are answered with this status.
         pub(super) then: Option<u16>,
         broken: bool,
         /// The path of each file that was asked for, and the Range.
         pub(super) asked: Vec<(String, Option<String>)>,
+        /// Knows "compress" and "from". Otherwise it is an older server, which ignores them.
+        pub(super) zstd: bool,
+        /// Answers with something that is not the zstd it says it is.
+        pub(super) garbage: bool,
+        /// The path and "from" of each file that was asked for compressed.
+        pub(super) compressed: Vec<(String, u64)>,
+        /// How many bytes of files were sent.
+        pub(super) sent: usize,
     }
 
     fn version(bytes: &[u8]) -> String {
@@ -975,6 +986,15 @@ mod tests {
         }
         let range = header("range");
         remote.asked.push((query["path"].clone(), range.clone()));
+        let from = query
+            .get("from")
+            .and_then(|from| from.parse::<usize>().ok());
+        let compress = query.get("compress").is_some_and(|c| c == "zstd");
+        if compress {
+            let asked = (query["path"].clone(), from.unwrap_or(0) as u64);
+            remote.compressed.push(asked);
+        }
+        let compress = compress && remote.zstd;
         if remote.broken
             && let Some(status) = remote.then
         {
@@ -990,9 +1010,12 @@ mod tests {
             .clone();
         let tag = format!("\"{}\"", version(&bytes));
         let all = bytes.len();
+        if compress && header("if-match").is_some_and(|wanted| wanted != tag) {
+            return answer("412 Precondition Failed", "", b"", 0);
+        }
         let part = range
             .as_ref()
-            .filter(|_| !remote.whole && header("if-range").as_ref() == Some(&tag))
+            .filter(|_| !compress && !remote.whole && header("if-range").as_ref() == Some(&tag))
             .and_then(|r| {
                 let (begin, last) = r.strip_prefix("bytes=")?.split_once('-')?;
                 let end = last.parse().map_or(all, |last: usize| all.min(last + 1));
@@ -1019,16 +1042,28 @@ mod tests {
             }
         }
         let send = send.unwrap_or(usize::MAX);
-        match part {
+        let (status, headers, body) = match part {
             Some((begin, end)) => {
-                let headers = format!(
-                    "{headers}Content-Range: bytes {begin}-{}/{all}\r\n",
-                    end - 1
-                );
-                answer("206 Partial Content", &headers, &bytes[begin..end], send)
+                let range = format!("Content-Range: bytes {begin}-{}/{all}\r\n", end - 1);
+                let body = bytes[begin..end].to_vec();
+                ("206 Partial Content", headers + &range, body)
             }
-            None => answer("200 OK", &headers, &bytes, send),
-        }
+            None if compress => {
+                let rest = &bytes[from.unwrap_or(0)..];
+                let packed = zstd::encode_all(rest, 1).unwrap();
+                let encoded = headers.clone() + "Content-Encoding: zstd\r\n";
+                if remote.garbage {
+                    ("200 OK", encoded, b"no zstd at all".to_vec())
+                } else if rest.len() >= 1024 && packed.len() * 100 <= rest.len() * 95 {
+                    ("200 OK", encoded, packed)
+                } else {
+                    ("200 OK", headers, rest.to_vec())
+                }
+            }
+            None => ("200 OK", headers, bytes),
+        };
+        remote.sent += send.min(body.len());
+        answer(status, &headers, &body, send)
     }
 
     pub(super) struct Setup {

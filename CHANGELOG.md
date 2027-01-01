@@ -24,6 +24,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - Logo no longer shows a small notch above the tip of the star.
+- The list of AI models also opens when a model is already entered, for example on Android phones
 
 ## [0.1.0] - 2027-01-01
 

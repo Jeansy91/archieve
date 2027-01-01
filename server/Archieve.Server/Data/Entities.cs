@@ -44,7 +44,7 @@ public class Game
     /// <summary>For example "Gold Edition". Admins can change it, a scan does not.</summary>
     public string? Edition { get; set; }
 
-    /// <summary>Name of the subfolder. A scan recognises the game by it.</summary>
+    /// <summary>Name of the subfolder or archive. A scan recognises the game by it.</summary>
     public required string Folder { get; init; }
 
     public long Size { get; set; }

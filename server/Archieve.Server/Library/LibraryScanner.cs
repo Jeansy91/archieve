@@ -6,8 +6,9 @@ namespace Archieve.Server.Library;
 
 public record GamesFolder(string Path);
 
-/// <param name="Cover">A picture the admin put into the game's folder.</param>
-public record FoundGame(long Size, FileInfo? Cover);
+/// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
+/// <param name="Cover">A picture the admin put into the game's folder or next to its archive.</param>
+public record FoundGame(string Name, long Size, FileInfo? Cover);
 
 public record ScanResult(int Added, int Missing, int Total);
 
@@ -22,9 +23,12 @@ public partial class LibraryScanner(
         "@eaDir", "#recycle", "#snapshot", "$RECYCLE.BIN", "System Volume Information", "lost+found",
     };
 
+    private static readonly string[] ArchiveExtensions = [".zip", ".7z"];
+    private static readonly string[] PictureExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+
     private static readonly HashSet<string> CoverNames = new(
         from name in (string[])["cover", "folder"]
-        from extension in (string[])[".jpg", ".jpeg", ".png", ".webp"]
+        from extension in PictureExtensions
         select name + extension, StringComparer.OrdinalIgnoreCase);
 
     // Links inside a game are not followed: they could lead in circles.
@@ -63,12 +67,32 @@ public partial class LibraryScanner(
         }
     }
 
-    private Dictionary<string, FoundGame> ReadFolder() =>
-        new DirectoryInfo(folder.Path).EnumerateDirectories()
+    /// <summary>The games by the name of their folder or archive.</summary>
+    private Dictionary<string, FoundGame> ReadFolder()
+    {
+        var root = new DirectoryInfo(folder.Path);
+        var found = root.EnumerateDirectories()
             .Where(d => !d.Name.StartsWith('.') && !SystemFolders.Contains(d.Name))
             .ToDictionary(d => d.Name, d => new FoundGame(
+                d.Name,
                 d.EnumerateFiles("*", AllFiles).Sum(f => f.Length),
                 d.EnumerateFiles("*", OwnFiles).Where(f => CoverNames.Contains(f.Name)).MinBy(f => f.Name)));
+
+        var files = root.EnumerateFiles("*", OwnFiles).Where(f => !f.Name.StartsWith('.')).ToList();
+        var pictures = files.Where(f => HasExtension(f, PictureExtensions))
+            .OrderBy(f => f.Name).ToLookup(NameWithoutExtension, StringComparer.OrdinalIgnoreCase);
+        foreach (var archive in files.Where(f => HasExtension(f, ArchiveExtensions)))
+        {
+            var name = NameWithoutExtension(archive);
+            found.Add(archive.Name, new FoundGame(name, archive.Length, pictures[name].FirstOrDefault()));
+        }
+        return found;
+    }
+
+    private static bool HasExtension(FileInfo file, string[] extensions) =>
+        extensions.Contains(file.Extension, StringComparer.OrdinalIgnoreCase);
+
+    private static string NameWithoutExtension(FileInfo file) => Path.GetFileNameWithoutExtension(file.Name);
 
     private async Task<ScanResult> SaveAsync(Dictionary<string, FoundGame> found)
     {
@@ -78,12 +102,12 @@ public partial class LibraryScanner(
         var now = time.GetUtcNow().UtcDateTime;
         int added = 0, missing = 0;
 
-        foreach (var (name, entry) in found)
+        foreach (var (key, entry) in found)
         {
-            if (!known.TryGetValue(name, out var game))
+            if (!known.TryGetValue(key, out var game))
             {
-                var (title, edition) = NamesFor(name);
-                game = new Game { Title = title, Edition = edition, Folder = name, AddedAt = now };
+                var (title, edition) = NamesFor(entry.Name);
+                game = new Game { Title = title, Edition = edition, Folder = key, AddedAt = now };
                 db.Games.Add(game);
                 added++;
             }

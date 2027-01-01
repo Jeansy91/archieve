@@ -18,7 +18,7 @@ docker compose up -d --build
 
 ## Spiele hinzufügen
 
-Lege deine Spiele in den Ordner `games` neben der `compose.yaml`, jedes Spiel in einen eigenen Unterordner. Der Name des Unterordners wird zum Titel. Klicke dann in der Bibliothek auf **Ordner einlesen**.
+Lege deine Spiele in den Ordner `games` neben der `compose.yaml`, jedes Spiel als eigenen Unterordner oder als ZIP- oder 7z-Datei. Der Name des Unterordners oder der Datei wird zum Titel. Klicke dann in der Bibliothek auf **Ordner einlesen**.
 
 Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `compose.yaml` und starte mit `docker compose up -d` neu:
 
@@ -26,17 +26,17 @@ Liegen deine Spiele woanders, schreibe den Pfad in eine Datei `.env` neben der `
 ARCHIEVE_GAMES_PATH=/mnt/user/spiele
 ```
 
-Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Ordner beim nächsten Einlesen, verschwindet das Spiel aus der Bibliothek. Ist er wieder da, taucht es wieder auf.
+Archieve liest den Ordner nur und ändert nichts darin. Der Nutzer 1654 muss ihn lesen dürfen. Fehlt ein Spiel beim nächsten Einlesen, verschwindet es aus der Bibliothek. Ist es wieder da, taucht es wieder auf.
 
 ### Editionen
 
-Steht die Edition am Ende des Ordnernamens in Klammern, etwa `Gothic II (Gold Edition)`, erkennt Archieve sie beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
+Steht die Edition am Ende des Namens in Klammern, etwa `Gothic II (Gold Edition)`, erkennt Archieve sie beim ersten Einlesen. Admins können sie auf der Seite des Spiels angeben, ändern und entfernen.
 
 ### Cover
 
 Jedes Spiel hat ein Bild. Archieve nimmt das erste, das es findet:
 
-1. ein Bild namens `cover` oder `folder` (`.jpg`, `.png` oder `.webp`, bis 10 MB) im Unterordner des Spiels
+1. ein Bild namens `cover` oder `folder` (`.jpg`, `.png` oder `.webp`, bis 10 MB) im Unterordner des Spiels, bei einer ZIP- oder 7z-Datei ein Bild mit demselben Namen daneben, etwa `Portal.jpg` zu `Portal.zip`
 2. SteamGridDB, wenn du einen Schlüssel einträgst
 3. den Katalog von GOG
 4. den Steam-Shop
@@ -48,7 +48,7 @@ SteamGridDB hat die größte Auswahl, auch für alte Konsolenspiele. Der Schlüs
 ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
 ```
 
-Passt ein Cover nicht, lege ein eigenes Bild in den Unterordner und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten.
+Passt ein Cover nicht, lege ein eigenes Bild dazu und lies den Ordner neu ein. Für die Suche schickt dein Server die Titel der Spiele an diese Seiten.
 
 ### Beschreibung und Bilder
 

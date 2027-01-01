@@ -42,4 +42,4 @@ If you use a folder of your own for `/data`, it must belong to user 1654.
 
 ## In the web app
 
-The [AI](ai-texts.md) is set up under **KI**. Everything about a single game is on its page or in its [`game.nfo`](metadata.md#gamenfo).
+The [AI](ai-texts.md) is set up under **Verwaltung** > **KI**. Everything about a single game is under **Verwaltung** > **Spiele** or in its [`game.nfo`](metadata.md#gamenfo).

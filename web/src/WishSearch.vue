@@ -66,7 +66,7 @@ function wishOf(hit: WishHit) {
 
 /** What a hit offers. Only the server knows whether a done wish can be opened again without its game. */
 function offer(hit: WishHit) {
-  if (hit.inLibrary === "yes") return "library";
+  if (hit.inLibrary === "yes") return hit.game?.isReady === false ? "preparing" : "library";
   const wish = wishOf(hit);
   if (!wish) return "wish";
   if (wish.state === "declined") return "declined";
@@ -129,10 +129,11 @@ async function add(hit: WishHit) {
           <div>
             <strong>{{ hit.title }}</strong>
             <small>{{ [hit.year, hit.shop].filter(Boolean).join(", ") }}</small>
-            <small v-if="hit.inLibrary === 'maybe' && hit.game">
+            <small v-if="hit.inLibrary === 'maybe' && hit.game && hit.game.isReady !== false">
               Vielleicht schon da:
               <RouterLink :to="{ name: 'game', params: { id: hit.game.id } }">{{ hit.game.title }}</RouterLink>
             </small>
+            <p v-if="hit.game?.isReady === false">Liegt schon auf dem Server, wird noch vorbereitet</p>
             <p v-if="offer(hit) === 'mine'"><span class="tag">Schon gewünscht</span></p>
             <p v-else-if="offer(hit) === 'declined'">
               Abgelehnt<template v-if="wishOf(hit)?.reason">: {{ wishOf(hit)!.reason }}</template>

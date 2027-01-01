@@ -38,7 +38,21 @@ It is UTF-8 text with paths relative to the game's folder. Write files only: no 
 
 Archieve sorts by number, so `v1.10` is newer than `v1.9`. If the numbers do not fit together, such as `b7` and `v2.1`, the version that the updates lead to is the newest, otherwise the one with the latest file date.
 
-Admins can set the order themselves on the game's page with **Versionen sortieren**.
+Admins can set the order themselves: under **Verwaltung**, open the game and its tab **Versionen**, then drag the versions or use the arrows. **Automatisch sortieren** (sort automatically) gives the order back to Archieve. Versions without a number cannot be moved.
+
+## Which versions are offered
+
+The same list has a box for each version and system. Untick a version and nobody is offered it any more. The newest one is then the first offered. A game without any offered version leaves the library.
+
+The files stay. Archieve notes the choice in the game's `game.nfo`:
+
+```xml
+<hiddenversions>
+  <version system="windows">v1.3</version>
+</hiddenversions>
+```
+
+![Versions of a game in the Verwaltung](../screenshots/edit-versions-light.webp)
 
 ## What does not belong to the game
 

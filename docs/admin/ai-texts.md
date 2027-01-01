@@ -6,7 +6,7 @@ This is optional. An AI can turn the texts from Steam, GOG and Wikipedia into de
 
 ## Set it up
 
-1. Open **KI** (AI) in the top bar as an admin, in the browser.
+1. Open **Verwaltung** > **KI** (AI) as an admin, in the browser.
 2. Choose the provider: Gemini, Claude, OpenAI or **Andere** (other).
 3. Enter your API key. A free one for Gemini is at [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 4. Choose a model. **Modelle laden** lists those of the provider. Then pick one in the field, or type a name.
@@ -16,7 +16,7 @@ It runs in the background, one game after another. If the provider's limit is re
 
 ## What the AI may write
 
-- It writes only for games whose [match](metadata.md#matching) is certain or chosen by you. The page shows how many are left out because of that. **Von der KI neu schreiben** on the game's page confirms the entry and writes the text. The button shows that the AI is at work, and the new text appears by itself.
+- It writes only for games whose [match](metadata.md#matching) is certain or chosen by you. The page shows how many are left out because of that. **Von der KI neu schreiben** on the tab **Metadaten** of a game in the **Verwaltung** confirms the entry and writes the text. The button shows that the AI is at work, and the new text appears by itself.
 - It gets the collected texts and is told to use nothing else. A second step compares every text with its sources and corrects it. That at least doubles the number of requests, and mistakes are still possible.
 - Your own text always comes first and is never overwritten.
 

@@ -103,11 +103,15 @@ public class WishTests
         await TestServer.WaitForBackgroundAsync(admin);
     }
 
+    /// <summary>Scans a game that has everything to be ready once it is assigned.</summary>
     private static async Task<Guid> ScanFolderAsync(TestServer server, HttpClient admin, string folder)
     {
         Directory.CreateDirectory(Path.Combine(server.Games, folder));
+        await File.WriteAllBytesAsync(Path.Combine(server.Games, folder, "v1.0.zip"), [], Ct);
         await RescanAsync(admin);
-        return (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games.Single().Id;
+        var id = (await TestServer.AllGamesAsync(admin)).Games.Single().Id;
+        await TestServer.ReleaseAsync(admin, id);
+        return id;
     }
 
     private static async Task PricesAsync(HttpClient admin) =>

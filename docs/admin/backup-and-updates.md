@@ -4,7 +4,7 @@
 
 | | Where | Comes back by itself |
 |---|---|---|
-| Titles, texts, covers, order of versions | in the games folders | yes, from the folders |
+| Titles, texts, covers, order and choice of versions, start files | in the games folders | yes, from the folders |
 | Accounts, invitations and [wishes](wishes.md) | in the database | from the daily copy |
 | Provider and key of the AI | `/data/ai.json` | no, enter it again |
 | Your games | in the games folders | no, back them up yourself |
@@ -66,6 +66,10 @@ The database is brought up to date at the start. That goes in one direction only
 ```sh
 docker compose cp archieve:/data/backups ./archieve-backups
 ```
+
+### The library is shorter after updating from 0.1.0
+
+This is expected. The library now shows only [games that are ready to install](games-folder.md#from-folder-to-library), and that needs a start file that an admin has confirmed. Games that had one set before stay visible. For the others, open **Verwaltung** > **Spiele** > **Ohne Installation** and click **Alle N freigeben** (release all N). Then go through what is left there and under **Nicht zugeordnet**. Right after the update Archieve first has to look into the games, so the list fills little by little. Installed games keep working in the client meanwhile.
 
 If you build the image yourself, use `docker compose up -d --build` instead of `pull` and `up`.
 

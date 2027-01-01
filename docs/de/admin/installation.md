@@ -36,7 +36,7 @@ sudo setfacl -R -m u:1654:rwX,d:u:1654:rwX games
 
 Das gilt auch für Spiele, die du später in den Ordner kopierst. Fehlt `setfacl` oder wird es nicht unterstützt, siehe [Schreibrecht](games-folder.md#schreibrecht).
 
-Klicke dann in der Bibliothek auf **Ordner einlesen**.
+Öffne dann oben die **Verwaltung** und klicke unter **Übersicht** auf **Ordner einlesen**. In der Bibliothek erscheinen die Spiele noch nicht sofort: [Gib sie zuerst frei](games-folder.md#vom-ordner-in-die-bibliothek).
 
 ## Vorhandenen Ordner verwenden
 
@@ -89,7 +89,7 @@ Das baut das Image aus den Dateien im Ordner, statt es herunterzuladen.
 
 ## Wie es weitergeht
 
-- [Ordner benennen](games-folder.md) und einlesen
+- [Ordner benennen](games-folder.md), einlesen und Spiele freigeben
 - [Andere einladen](users.md)
 - [Windows-Client installieren](../user/windows-client.md)
 - [Sicherungen auf ein anderes Laufwerk legen](backup-and-updates.md#sicherungen-auf-ein-anderes-laufwerk-legen)

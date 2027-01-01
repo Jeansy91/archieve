@@ -6,17 +6,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
-/// <summary>What is open about the matching of the library.</summary>
-/// <param name="Open">The games that are "unsure".</param>
-/// <param name="Pending">Games nobody has looked up yet.</param>
-public record MatchList(List<MatchItem> Open, int Pending, string? Problem);
-
-/// <summary>A game whose entry an admin should check.</summary>
-/// <param name="Suggestion">Name of the guessed entry, null if nothing was found.</param>
-/// <param name="Folder">See <see cref="Game.Folder"/>: with the name of the games folder in front, unless it is the main one.</param>
-public record MatchItem(
-    Guid Id, string Title, string Folder, string? Edition, int? Year, string? Cover, string? Source, string? Suggestion);
-
 /// <summary>What an admin can choose for a game, and what it has now.</summary>
 /// <param name="UnknownPictures">Pictures in the folder of which nobody knows whether the user put them there.</param>
 /// <param name="Texts">All entries of the texts, the leading one first.</param>
@@ -56,6 +45,7 @@ public record MatchChange(
 /// <param name="De">Markdown, null if the entry has no German text.</param>
 public record EntryPreview(string? De, string? En, List<PreviewPicture> Pictures, string? Problem);
 
+/// <summary>A picture that an entry offers.</summary>
 /// <param name="Id">The same for the same picture, whichever entry shows it.</param>
 /// <param name="Shop">"Steam", "GOG" or "SteamGridDB".</param>
 /// <param name="Title">What the entry is called.</param>
@@ -71,24 +61,12 @@ public static class MatchEndpoints
     public static void Map(RouteGroupBuilder api)
     {
         var admin = api.MapGroup("").RequireAuthorization(SessionAuth.AdminPolicy);
-        admin.MapGet("/matches", List);
         admin.MapGet("/games/{id:guid}/match", Get);
         admin.MapGet("/games/{id:guid}/match/search", Search);
         admin.MapPut("/games/{id:guid}/match", Put);
         admin.MapGet("/games/{id:guid}/match/preview/{source}", Preview);
         // The search of the wish list shows them too.
         api.MapGet("/match/picture/{source}", Picture).RequireAuthorization();
-    }
-
-    private static async Task<MatchList> List(ArchieveDb db, GameMatcher matcher)
-    {
-        var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
-        return new MatchList(
-            [.. games.Where(g => g.MatchState == "unsure").OrderBy(g => g.Title, StringComparer.OrdinalIgnoreCase)
-                .Select(g => new MatchItem(g.Id, g.Title, g.Folder, g.Edition, g.Year, LibraryEndpoints.CoverAddress(g), g.DetailsSource,
-                    g.DetailsSource is null ? null : g.MatchName ?? g.DetailsSource))],
-            games.Count(g => g.MatchState is null),
-            matcher.Problem);
     }
 
     private static async Task<IResult> Get(Guid id, ArchieveDb db, GameMatcher matcher, GameMedia media, CancellationToken ct)

@@ -13,6 +13,7 @@ One Docker image contains the server, the built web app and the installer of the
 ## Principles
 
 - **The folder is the truth.** What is known about a game lies next to it, in `game.nfo` and as pictures. The database is a cache for speed and can be built again from the folders. Only accounts, invitations and wishes exist nowhere else, which is why it is copied every day.
+- **The library shows only what can be installed.** A game is in it once it is matched and has a confirmed start file for an offered version. Nothing else is stored as released, so this too is in `game.nfo`.
 - **Game files are never changed.** Neither are pictures of the user and NFO files of other programs.
 - **Only what surely belongs to a game.** Each game is matched with an entry at Steam, GOG or Wikidata. Covers, details and texts follow it, and an admin can choose several entries, and from them the text and each picture. If the match is uncertain, an admin decides.
 
@@ -21,12 +22,13 @@ One Docker image contains the server, the built web app and the installer of the
 - `Library/LibraryScanner.cs` reads the folders, `GamePackages.cs` finds versions and updates.
 - `Library/GameMatcher.cs` finds the entry of a game. `DetailsFetcher.cs` and `CoverFetcher.cs` load what belongs to it in the background, slowly enough for the limits of the shops.
 - `Library/GameMedia.cs` and `GameNfo.cs` write into the games folders. Every change goes through them.
-- `Library/WishList.cs` keeps the wishes of users and ticks them off when the game is there.
+- `Library/StartGuesser.cs` looks for the start file of games in the background, so that admins only have to confirm it. `Api/ManageEndpoints.cs` tells the Verwaltung what is still to do.
+- `Library/WishList.cs` keeps the wishes of users and ticks them off when the game is in the library.
 - `Library/AiWriter.cs` lets a language model write a description and compares it with the sources before it is saved.
 - `Api/DeviceEndpoints.cs` and `Library/DeviceHub.cs` let users install on their own PCs. A PC belongs to one session and asks for its orders with long polling, so it needs no open port. An order is only a game and one of the folders that the PC has named.
 - `Auth/SessionAuth.cs`: a random session token, as a cookie for the browser and in a header for the client. Only its hash is stored.
 
-Archives are not opened on the server, except for a look into ZIP files to recognize games from GOG. Unpacked games are compressed with zstd while they are sent.
+Archives are not unpacked on the server. It only reads their lists of files, to find start files and to recognize games from GOG in ZIP files. Unpacked games are compressed with zstd while they are sent.
 
 ## Client
 

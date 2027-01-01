@@ -50,11 +50,11 @@ If the connection breaks or you close the client, click **Fortsetzen** (continue
 
 If a game has more to start, such as an expansion or a map editor, the arrow next to **Spielen** (**Anderes starten**) shows it. Admins [set these entries](../admin/metadata.md#which-files-start-the-game) on the server. The client takes over changes when you open the game's page.
 
-The bar on the left shows all games on this computer. You can start them there even if the server cannot be reached.
+The bar on the left shows all games on this computer. You can start them there even if the server cannot be reached. Installed games also keep working if they are no longer in the library.
 
 ## Update a game
 
-If the server has a newer version, the game's page and the bar say **Update verfügbar**. Click **Aktualisieren**. The newest version is the first one in the [order on the server](../admin/versions.md#order), even if an admin has set it.
+If the server has a newer version, the game's page and the bar say **Update verfügbar**. Click **Aktualisieren**. The newest version is the first offered one in the [order on the server](../admin/versions.md#order), even if an admin has set it.
 
 The client takes the updates in between or the whole new version, whichever is the smaller download. It writes only the files that have changed, so it needs only the space for those. You can go on playing until the new files are put in place. If something goes wrong before that, the old version stays playable, and **Fortsetzen** goes on.
 
@@ -77,7 +77,7 @@ The client deletes only folders that it has created. It recognizes them by the f
 
 ## What it cannot do yet
 
-- Run installers, for example those from GOG.
+- Run installers, for example those from GOG. Games that only have one are not in the library yet.
 - Install what a game needs, such as Visual C++ or DirectX. If a game reports that something is missing, install it from Microsoft.
 
 ## If something does not work

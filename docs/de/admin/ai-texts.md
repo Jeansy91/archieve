@@ -6,7 +6,7 @@ Das ist freiwillig. Eine KI kann aus den Texten von Steam, GOG und Wikipedia Bes
 
 ## Einrichten
 
-1. Öffne als Admin im Browser **KI** in der oberen Leiste.
+1. Öffne als Admin im Browser **Verwaltung** > **KI**.
 2. Wähle den Anbieter: Gemini, Claude, OpenAI oder **Andere**.
 3. Trage deinen API-Schlüssel ein. Einen kostenlosen für Gemini gibt es unter [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 4. Wähle ein Modell. **Modelle laden** zeigt die des Anbieters. Wähle danach eines im Feld aus oder tippe einen Namen ein.
@@ -16,7 +16,7 @@ Das läuft im Hintergrund, ein Spiel nach dem anderen. Ist das Limit des Anbiete
 
 ## Was die KI schreiben darf
 
-- Sie schreibt nur für Spiele, deren [Zuordnung](metadata.md#zuordnung) sicher ist oder von dir stammt. Die Seite zeigt, wie viele deshalb fehlen. **Von der KI neu schreiben** auf der Seite des Spiels bestätigt den Eintrag und schreibt den Text. Der Knopf zeigt, dass die KI arbeitet, und der neue Text erscheint von selbst.
+- Sie schreibt nur für Spiele, deren [Zuordnung](metadata.md#zuordnung) sicher ist oder von dir stammt. Die Seite zeigt, wie viele deshalb fehlen. **Von der KI neu schreiben** auf dem Reiter **Metadaten** eines Spiels in der **Verwaltung** bestätigt den Eintrag und schreibt den Text. Der Knopf zeigt, dass die KI arbeitet, und der neue Text erscheint von selbst.
 - Sie bekommt die gesammelten Texte und die Anweisung, nichts anderes zu verwenden. In einem zweiten Schritt wird jeder Text mit seinen Quellen verglichen und nachgebessert. Das verdoppelt die Anfragen mindestens, und Fehler sind trotzdem möglich.
 - Dein eigener Text geht immer vor und wird nie überschrieben.
 

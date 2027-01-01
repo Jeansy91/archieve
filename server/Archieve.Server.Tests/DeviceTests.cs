@@ -35,8 +35,13 @@ public class DeviceTests
         var admin = await server.CreateAdminAsync();
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         await TestServer.WaitForBackgroundAsync(admin);
-        var games = (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games;
-        return new Library(admin, games.Single(g => g.Title == "Portal").Id, games.Single(g => g.Title == "Tux").Id);
+        var games = (await TestServer.AllGamesAsync(admin)).Games;
+        var library = new Library(admin, games.Single(g => g.Title == "Portal").Id, games.Single(g => g.Title == "Tux").Id);
+        foreach (var id in new[] { library.Portal, library.Tux })
+            (await admin.PutAsJsonAsync($"/api/games/{id}/match", new MatchChange(null, "none"), Ct)).EnsureSuccessStatusCode();
+        (await admin.PostAsJsonAsync("/api/manage/releases", new ReleaseRequest(
+            [new(library.Portal, "windows", "portal.exe"), new(library.Tux, "linux", "tux.sh")]), Ct)).EnsureSuccessStatusCode();
+        return library;
     }
 
     /// <summary>A further session of a user, sent the way the client sends it.</summary>
@@ -409,6 +414,30 @@ public class DeviceTests
         (await library.Admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         await AssertProblemAsync(await Post(library.Portal, id), HttpStatusCode.NotFound, "Spiel");
         Assert.Equal(0, Count(server).Orders);
+    }
+
+    [Fact]
+    public async Task Only_released_games_can_be_ordered()
+    {
+        await using var server = new TestServer();
+        var library = await LibraryAsync(server);
+        var (pc, id) = await PcAsync(server);
+        Task<HttpResponseMessage> Post() =>
+            library.Admin.PostAsJsonAsync("/api/installs", new InstallRequest(library.Portal, id, null), Ct);
+        async Task ReleaseAsync(bool isReleased) =>
+            (await library.Admin.PostAsJsonAsync(
+                isReleased ? "/api/manage/releases" : "/api/manage/releases/undo",
+                new ReleaseRequest([new(library.Portal, "windows", "portal.exe")]), Ct)).EnsureSuccessStatusCode();
+
+        await ReleaseAsync(false);
+        await AssertProblemAsync(await Post(), HttpStatusCode.Conflict, "nicht freigegeben");
+
+        await ReleaseAsync(true);
+        var order = await InstallAsync(library.Admin, library.Portal, id);
+        (await ReportAsync(pc, order.Id, "failed", error: "Kaputt")).EnsureSuccessStatusCode();
+        await ReleaseAsync(false);
+        await AssertProblemAsync(
+            await library.Admin.PostAsync($"/api/installs/{order.Id}/retry", null, Ct), HttpStatusCode.Conflict, "nicht freigegeben");
     }
 
     [Fact]

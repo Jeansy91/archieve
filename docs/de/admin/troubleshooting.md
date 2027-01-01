@@ -16,10 +16,15 @@ Nimm das letzte im Protokoll, denn jeder Neustart ohne Konto erzeugt ein neues: 
 
 ## Es erscheinen keine Spiele
 
-- Hast du auf **Ordner einlesen** geklickt? Von selbst schaut Archieve nicht nach.
+- Hast du unter **Verwaltung** > **Übersicht** auf **Ordner einlesen** geklickt? Von selbst schaut Archieve nicht nach.
+- Hast du sie freigegeben? Siehe unten.
 - Sieht der Container sie? `docker compose exec archieve ls /games`
 - Gehört der Ordner jemand anderem? Der Nutzer 1654 muss ihn lesen dürfen, siehe [Schreibrecht](games-folder.md#schreibrecht).
 - Namen, die mit `_` oder `.` beginnen, überspringt Archieve.
+
+## Die Bibliothek ist leer oder Spiele fehlen
+
+Die Bibliothek zeigt nur [Spiele, die sich installieren lassen](games-folder.md#vom-ordner-in-die-bibliothek). Nach einem Update von 0.1.0 ist sie leer oder kürzer, bis ein Admin sie freigegeben hat: **Verwaltung** > **Spiele** > **Ohne Installation** > **Alle N freigeben**. Die Seite eines einzelnen Spiels in der **Verwaltung** sagt, was noch fehlt.
 
 ## Archieve kann in Ordner nicht schreiben
 
@@ -27,7 +32,7 @@ Cover und Texte liegen dann nur in `/data` und nicht in den Spieleordnern. Gib d
 
 ## Falsches Cover oder falscher Text
 
-Das Spiel ist dem falschen Eintrag zugeordnet. Wähle den richtigen mit **Texte und Bilder auswählen** auf der Seite des Spiels, siehe [Zuordnung](metadata.md#zuordnung). Es hilft, das Jahr in den Ordnernamen zu schreiben.
+Das Spiel ist dem falschen Eintrag zugeordnet. Öffne das Spiel unter **Verwaltung** > **Spiele** und wähle den richtigen mit **Ändern** unter **Zuordnung und Bilder**, siehe [Zuordnung](metadata.md#zuordnung). Es hilft, das Jahr in den Ordnernamen zu schreiben.
 
 ## Kein Cover
 
@@ -35,11 +40,11 @@ Gleich nach dem Hinzufügen vieler Spiele: abwarten, Steam erlaubt nur wenige An
 
 ## Die KI schreibt nichts
 
-Die Seite **KI** zeigt Probleme und Pausen. Spiele mit unsicherer Zuordnung lässt sie aus, siehe [was die KI schreiben darf](ai-texts.md#was-die-ki-schreiben-darf).
+Die Seite **Verwaltung** > **KI** zeigt Probleme und Pausen. Spiele mit unsicherer Zuordnung lässt sie aus, siehe [was die KI schreiben darf](ai-texts.md#was-die-ki-schreiben-darf).
 
-## „Installieren: Noch nicht möglich“
+## „Nicht unterstützt“ oder „Wartet auf die GOG-Installation“
 
-Im Ordner liegt nur ein Installer, ein Disc-Abbild oder ein unbekanntes Archiv. Archieve braucht eine portable Version als 7z, ZIP oder entpackt.
+Im Ordner liegt nur ein Installer, ein Disc-Abbild oder ein unbekanntes Archiv. Archieve braucht eine portable Version als 7z, ZIP oder entpackt. Spiele mit einem Installer von GOG erscheinen von selbst, sobald der Client ihn ausführen kann.
 
 ## Zu viele Anmeldeversuche
 
@@ -60,7 +65,7 @@ docker compose run --rm --entrypoint sh archieve -c \
 docker compose up -d
 ```
 
-Lege danach das Admin-Konto mit dem [Token aus dem Protokoll](installation.md#starten) an und klicke auf **Ordner einlesen**.
+Lege danach das Admin-Konto mit dem [Token aus dem Protokoll](installation.md#starten) an und klicke unter **Verwaltung** > **Übersicht** auf **Ordner einlesen**.
 
 ## Einen Fehler melden
 

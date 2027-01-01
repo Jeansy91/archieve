@@ -9,10 +9,9 @@ import { api, type Game, type Library } from "../lib/api";
 import { countGames, countGenres, genreOf, genresOf, groupGames, searchGames, sharedTitles, tilesOf } from "../lib/games";
 import { manages } from "../lib/session";
 
-const { busy, error, run } = useAction();
+const { error, run } = useAction();
 const library = ref<Library | null>(null);
 const query = ref("");
-const message = ref("");
 
 const games = computed(() => library.value?.games ?? []);
 const searching = computed(() => !!query.value.trim());
@@ -36,21 +35,7 @@ async function refresh() {
   if (library.value.coversLoading) timer = window.setTimeout(() => refresh().catch(() => {}), 3000);
 }
 onActivated(() => run(refresh));
-onDeactivated(() => {
-  clearTimeout(timer);
-  message.value = "";
-});
-
-const scan = () => {
-  message.value = "";
-  return run(async () => {
-    const { added, missing, total } = await api.scanLibrary();
-    await refresh();
-    const changes = [added && `${countGames(added)} dazugekommen`, missing && `${countGames(missing)} nicht mehr da`];
-    if (total || missing) message.value = `${changes.filter(Boolean).join(", ") || "Alles aktuell"}.`;
-    else message.value = "Im Spieleordner liegt noch kein Spiel.";
-  });
-};
+onDeactivated(() => clearTimeout(timer));
 
 const router = useRouter();
 function openBest() {
@@ -71,15 +56,8 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
         <h1>Alle Spiele</h1>
         <small role="status">{{ searching || genre ? `${found.length} von ${games.length}` : countGames(games.length) }}</small>
         <input v-model="query" type="search" aria-label="Spiel suchen" placeholder="Spiel suchen" />
-        <button v-if="manages && !searching" type="button" class="quiet" :disabled="busy" @click="scan">
-          {{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}
-        </button>
       </form>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <p v-if="message" class="success" role="status">
-        {{ message }} <template v-if="library?.coversLoading">Cover werden geladen …</template>
-      </p>
-      <p v-if="message && library?.coverProblem" class="error" role="alert">{{ library.coverProblem }}</p>
 
       <GenreRow v-if="genres.length > 1" :genres="genres" :counts="genreCounts" :all="matches.length" :chosen="genre" @choose="chosenGenre = $event" />
       <p v-if="genre && matches.length && !found.length" class="no-match">
@@ -116,10 +94,11 @@ const jumpTo = (letter: string) => document.getElementById(`buchstabe-${letter}`
             <div>
               <h2>Hier ist noch nichts</h2>
               <template v-if="manages">
-                <p>Lege jedes Spiel als eigenen Unterordner oder als ZIP- oder 7z-Datei in deinen Spieleordner und lies ihn dann ein.</p>
-                <p v-if="error" class="error" role="alert">{{ error }}</p>
-                <p v-if="message" role="status">{{ message }}</p>
-                <button :disabled="busy" @click="scan">{{ busy ? "Wird eingelesen …" : "Ordner einlesen" }}</button>
+                <p>
+                  Spiele erscheinen hier, sobald sie zugeordnet sind und eine Startdatei haben. Beides erledigst du in der
+                  Verwaltung.
+                </p>
+                <RouterLink class="button" to="/verwaltung">Zur Verwaltung</RouterLink>
               </template>
               <p v-else>Sobald ein Admin Spiele hinzufügt, siehst du sie hier.</p>
             </div>

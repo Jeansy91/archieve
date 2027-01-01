@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Archieve.Server.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Library;
 
@@ -21,7 +22,9 @@ public enum PictureState { Free, Unknown, Own }
 /// Keeps the details and pictures of a game in its folder, so that the database and the data folder can be built again
 /// from there. What lies in the folder counts. Files that others put there are never replaced.
 /// </summary>
-public partial class GameMedia(GamesFolder folder, PictureStore store, TimeProvider time, ILogger<GameMedia> logger)
+public partial class GameMedia(
+    GamesFolder folder, PictureStore store, GamePackages packages, StartGuessSignal guesses, TimeProvider time,
+    ILogger<GameMedia> logger)
 {
     public const string NfoName = "game.nfo";
     private const string Screenshots = "Screenshots";
@@ -252,6 +255,7 @@ public partial class GameMedia(GamesFolder folder, PictureStore store, TimeProvi
         try
         {
             await db.Entry(game).ReloadAsync(ct);
+            var (order, hidden, start) = (game.VersionOrder, game.HiddenVersions, game.StartEntries);
             MediaFiles? files = null;
             try
             {
@@ -264,14 +268,47 @@ public partial class GameMedia(GamesFolder folder, PictureStore store, TimeProvi
             }
             if (change is not null)
                 await change();
+            if (!Same(order, game.VersionOrder) || !Same(hidden, game.HiddenVersions))
+                RememberPackages(db, game);
+            var startChanged = !Same(start, game.StartEntries) || !Same(hidden, game.HiddenVersions);
             var written = files is not null && await WriteAsync(game, files);
             await db.SaveChangesAsync(ct);
+            if (startChanged)
+                guesses.Wake();
             return written;
         }
         finally
         {
             _lock.Release();
         }
+
+        static bool Same<T>(List<T>? a, List<T>? b) => (a ?? []).SequenceEqual(b ?? []);
+    }
+
+    /// <summary>
+    /// Refreshes what the database knows about the packages. If the folder cannot be read for the moment, it stays
+    /// as it was.
+    /// </summary>
+    public void RememberPackages(ArchieveDb db, Game game)
+    {
+        try
+        {
+            Remember(db, game, packages.PackagesOf(game.Folder));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "The folder of {Game} cannot be read.", game.Title);
+        }
+    }
+
+    /// <summary>See <see cref="GamePackages.Remember"/>.</summary>
+    public static void Remember(ArchieveDb db, Game game, List<GamePackage> found)
+    {
+        if (!GamePackages.Remember(game, found) || db.Entry(game).State != EntityState.Modified)
+            return;
+        // The guess may have been written since the game was loaded, so it is cleared even if it looked empty.
+        db.Entry(game).Property(g => g.StartGuess).IsModified = true;
+        db.Entry(game).Property(g => g.StartGuessState).IsModified = true;
     }
 
     private MediaFiles Find(string key)

@@ -4,8 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+**After the update the library is empty or shorter** until an admin releases the games: **Verwaltung** > **Spiele** > **Ohne Installation** > **Alle N freigeben**. Games with a start file set before stay visible. [Why](docs/admin/backup-and-updates.md#the-library-is-shorter-after-updating-from-010)
+
 ### Server
 
+- The library shows only [games that are ready to install](docs/admin/games-folder.md#from-folder-to-library): matched, with a 7z, ZIP or unpacked version whose start file an admin has confirmed. Games with only an installer from GOG wait until the client can run it.
+- Everything admins do is in an area of its own, **Verwaltung**: an overview of what is to do, games, wishes, users and AI. The library and the pages of games have no buttons for editing any more, only one link for admins.
+- Admins release games one by one or all with a clear start file at once, and can [hide versions](docs/admin/versions.md#which-versions-are-offered). The order of versions is changed by dragging or with arrows.
+- A wish is ticked off once the game is in the library, not already when its files are there
 - The large view of gameplay pictures shows all of them as small pictures below, to jump to one
 - Creating the first account needs a [token from the server's log](docs/admin/installation.md#start), so that nobody else can take over a new server
 - The log no longer lists every request and database command, so that messages are easy to find
@@ -14,7 +20,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The library and the search results show covers upright and as a whole
 - The genres stay on one line that scrolls sideways
 - The logo on the pages for setup and sign-in is no longer cut off in large windows
-- Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them on the game's page.
+- Games can have [several start files](docs/admin/metadata.md#which-files-start-the-game) with names and start parameters, for example for an expansion or a map editor. Admins edit them in the **Verwaltung**.
 - Everyone signed in can [download the Windows client](docs/user/windows-client.md#install-it) from the server, in the version that belongs to it. The image brings the installer along.
 - Users can [wish for games](docs/user/wishes.md) that are missing and join the wishes of others. Admins [accept or decline](docs/admin/wishes.md) them, with price and link to Steam or GOG. Archieve ticks a wish off once the game is in a games folder.
 - Admins [match a game on a page of its own](docs/admin/metadata.md#matching): they mark all entries that are right, also from several shops, and choose the text among them. The list of uncertain games names the folder of each.

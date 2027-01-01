@@ -96,6 +96,10 @@ export interface GamePage extends Omit<Game, "picture"> {
   logo: string | null;
   /** Its files come from GOG. */
   isGog: boolean;
+  /** In the library: assigned, and it has a start file. */
+  isReady: boolean;
+  /** Only for admins. */
+  folder: string | null;
   /** Nobody has looked up the details yet. */
   detailsPending: boolean;
   /** The entry online that the game belongs to. */
@@ -123,25 +127,55 @@ export interface MatchLink {
 /** Null: not looked up yet. "unsure": a guess, or nothing found. "none": an admin said that there is no entry. */
 export type MatchState = "sure" | "unsure" | "manual" | "none" | null;
 
-/** A game whose entry is not sure. */
-export interface MatchItem {
+/** What is still missing until a game is in the library, or "ready". */
+export type ManageState =
+  | "pending"
+  | "match"
+  | "checking"
+  | "clear"
+  | "choose"
+  | "gog"
+  | "unsupported"
+  | "hidden"
+  | "ready";
+
+export interface ManagedGame {
   id: string;
   title: string;
-  /** With the name of the games folder in front, unless it is the main one. */
-  folder: string;
   edition: string | null;
   year: number | null;
   cover: string | null;
-  source: string | null;
-  /** Name of the guessed entry, null if nothing was found. */
+  folder: string;
+  state: ManageState;
+  /** State "match": name of the guessed entry. */
   suggestion: string | null;
+  suggestionSource: string | null;
+  suggestionAddress: string | null;
+  /** The newest offered package of `system`. */
+  package: string | null;
+  /** The system that the start file is about. */
+  system: System | null;
+  /** "ready": the default one. "clear": the guess. Otherwise null. */
+  startFile: string | null;
+  /** State "choose": why there is no guess. */
+  startProblem: "several" | "none" | "unreadable" | null;
 }
 
-export interface Matches {
-  open: MatchItem[];
-  /** Games that are still looked up. */
-  pending: number;
+export interface ManageGames {
+  games: ManagedGame[];
+  /** The games folders as the server sees them. */
+  folders: string[];
+  /** Null if the folders were not read since the server started. */
+  lastScan: string | null;
   problem: string | null;
+  coverProblem: string | null;
+}
+
+/** A start file to save for a game that has none for this system. */
+export interface Release {
+  id: string;
+  system: System;
+  path: string;
 }
 
 export interface Candidate {
@@ -252,8 +286,14 @@ export interface GameVersion {
   /** Null if the name of the file does not tell. */
   version: string | null;
   system: System;
-  /** The newest one for its system. */
+  /** The newest offered one of its system. */
   isNewest: boolean;
+  /** No admin has hidden it. */
+  isOffered: boolean;
+  /** In bytes. */
+  size: number;
+  /** Names of the files, the complete one first, then updates. "" for files directly in the game's folder. */
+  packages: string[];
 }
 
 export interface GameVersions {
@@ -306,6 +346,8 @@ export type WishShop = "Steam" | "GOG";
 export interface WishGame {
   id: string;
   title: string;
+  /** False for a game that is not in the library yet. */
+  isReady?: boolean;
 }
 
 /** A game at a shop that can be wished for. */
@@ -360,7 +402,7 @@ export interface Wish {
   /** Null: the shop never answered. */
   price: WishPrice | null;
   /** A game that may be the wished one. */
-  suggestion: (WishGame & { year: number | null }) | null;
+  suggestion: (WishGame & { year: number | null; isWaiting: boolean }) | null;
 }
 
 export interface WishNews {
@@ -489,9 +531,9 @@ async function matchPreview(id: string, source: string): Promise<MatchPreview> {
   return { ...found, pictures: found.pictures.map((p) => ({ ...p, preview: fileAddress(p.preview) })) };
 }
 
-async function matches(): Promise<Matches> {
-  const found = await request<Matches>("GET", "/matches");
-  return { ...found, open: found.open.map((g) => ({ ...g, cover: pictureOrNull(g.cover) })) };
+async function manageGames(): Promise<ManageGames> {
+  const found = await request<ManageGames>("GET", "/manage/games");
+  return { ...found, games: found.games.map((g) => ({ ...g, cover: pictureOrNull(g.cover) })) };
 }
 
 const withCover = (wish: Wish): Wish => ({ ...wish, cover: fileAddress(wish.cover) });
@@ -548,10 +590,17 @@ export const api = {
     request<void>("PUT", "/account/password", { current, new: next }),
   library,
   game: (id: string) => page("GET", `/games/${id}`),
-  versions: (id: string) => request<GameVersions>("GET", `/games/${id}/versions`),
+  /** With `all`, admins also get the hidden ones. */
+  versions: (id: string, all = false) => request<GameVersions>("GET", `/games/${id}/versions${all ? "?all=true" : ""}`),
   /** Null lets the server sort again. */
   sortVersions: (id: string, versions: string[] | null) =>
     request<GameVersions>("PUT", `/games/${id}/versions/order`, { versions }),
+  /** Replaces the list of versions that nobody is offered. */
+  hideVersions: (id: string, hidden: { system: System; version: string | null }[]) =>
+    request<GameVersions>("PUT", `/games/${id}/versions/hidden`, { hidden }),
+  manageGames,
+  release: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases", { games }),
+  undoRelease: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases/undo", { games }),
   startCandidates: (id: string, system: System) =>
     request<StartCandidates>("GET", `/games/${id}/start-files/${system}/candidates`),
   /** Replaces the list of one system. Empty removes it. */
@@ -560,7 +609,6 @@ export const api = {
   extras: (id: string) => request<GameExtra[]>("GET", `/games/${id}/extras`),
   songs: (id: string) => request<Song[]>("GET", `/games/${id}/extras/songs`),
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),
-  matches,
   match: gameMatch,
   matchPreview,
   searchMatch: async (id: string, query: string) =>

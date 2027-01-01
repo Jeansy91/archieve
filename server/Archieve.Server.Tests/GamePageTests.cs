@@ -42,7 +42,7 @@ public class GamePageTests
     private static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title)
     {
         var admin = await AddGamesAsync(server, title);
-        return (admin, Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id);
+        return (admin, Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id);
     }
 
     private static async Task<HttpClient> AddGamesAsync(TestServer server, params string[] titles)
@@ -75,7 +75,7 @@ public class GamePageTests
         Assert.Equal(2, page.Pictures.Count);
         Assert.Equal(FakeWeb.Picture, await admin.GetByteArrayAsync(page.Pictures[1], Ct));
 
-        var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
+        var library = await TestServer.AllGamesAsync(admin);
         Assert.Equal(page.Pictures[0], Assert.Single(library!.Games).Picture);
         Assert.Equivalent(page, await admin.GetFromJsonAsync<GamePage>($"/api/games/{id}", Ct));
     }
@@ -118,7 +118,7 @@ public class GamePageTests
             Assert.True(await fetcher.FetchNextAsync(Ct));
         Assert.False(await fetcher.FetchNextAsync(Ct));
 
-        var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
+        var library = await TestServer.AllGamesAsync(admin);
         Assert.Equal(
             [("Gothic", "Rollenspiel"), ("Niemand kennt das", null), ("Portal", "Action")],
             library!.Games.OrderBy(g => g.Title).Select(g => (g.Title, g.Genre)));
@@ -137,7 +137,7 @@ public class GamePageTests
         Assert.False(await fetcher.FetchNextAsync(Ct));
         server.Clock.Advance(SourcePauses.Length);
         Assert.True(await fetcher.FetchNextAsync(Ct));
-        var library = await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct);
+        var library = await TestServer.AllGamesAsync(admin);
         Assert.Equal([null, "Action"], library!.Games.OrderBy(g => g.Title).Select(g => g.Genre));
     }
 

@@ -55,7 +55,7 @@ public class SameGameTests
         await Fetcher(server).WriteNextAsync(Ct) || await Fetcher(server).WriteNextAsync(Ct);
 
     private static async Task<List<(Guid, string)>> UnsureAsync(HttpClient admin) =>
-        [.. (await admin.GetFromJsonAsync<MatchList>("/api/matches", Ct))!.Open.Select(m => (m.Id, m.Title))];
+        [.. MatchList.Of(await TestServer.ManageAsync(admin)).Open.Select(m => (m.Id, m.Title))];
 
     [Theory]
     // A German title that only Wikidata knows.

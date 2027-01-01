@@ -13,7 +13,7 @@ public record StartCandidate(string Path, bool IsHelper);
 public record StartCandidateList(List<StartCandidate> Files, bool IsComplete);
 
 /// <summary>
-/// The programs in the newest version of a game, likely ones first. Archives are not unpacked, only their lists of
+/// The programs in the newest offered version of a game, or in the newest at all if none is offered, likely ones first. Archives are not unpacked, only their lists of
 /// files are read. The rules for helpers are those of the client, see "programs.rs".
 /// </summary>
 public class StartCandidates(GamePackages packages, GameFiles files, ILogger<StartCandidates> logger)
@@ -29,8 +29,9 @@ public class StartCandidates(GamePackages packages, GameFiles files, ILogger<Sta
     /// <exception cref="IOException">The game is not there at the moment.</exception>
     public StartCandidateList Find(Game game, string system)
     {
-        var content = packages.Read(game.Folder, game.VersionOrder);
-        var version = content.Versions.FirstOrDefault(v => v.System == system && v.IsNewest);
+        var content = packages.Read(game.Folder, game.VersionOrder, game.HiddenVersions);
+        var version = content.Versions.FirstOrDefault(v => v.System == system && v.IsNewest)
+            ?? content.Versions.FirstOrDefault(v => v.System == system);
         // Windows does not tell "Game.exe" from "game.exe". A later package replaces the file of an earlier one.
         var found = new Dictionary<string, string>(
             system == "windows" ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -102,6 +103,20 @@ public class StartCandidates(GamePackages packages, GameFiles files, ILogger<Sta
                 && macOs.Equals("MacOS", StringComparison.OrdinalIgnoreCase);
         var ending = Path.GetExtension(path).ToLowerInvariant();
         return system == "windows" ? ending == ".exe" : ending is ".sh" or ".x86_64" or ".x86" or ".appimage";
+    }
+
+    /// <summary>
+    /// The program that is clearly the right one, or null if somebody has to choose. Helpers never count. The client
+    /// decides the same way, see "obvious" in "programs.rs".
+    /// </summary>
+    /// <param name="found">Best first, as <see cref="Find"/> returns them.</param>
+    public static string? Obvious(List<StartCandidate> found, string title)
+    {
+        var programs = found.Where(f => !f.IsHelper).Select(f => f.Path).ToList();
+        if (programs.Count < 2)
+            return programs.FirstOrDefault();
+        var best = RankOf(programs[0], title);
+        return best.Fit < 2 && best != RankOf(programs[1], title) ? programs[0] : null;
     }
 
     /// <summary>How well the name fits, then how deep it lies.</summary>

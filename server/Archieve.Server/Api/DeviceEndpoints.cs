@@ -249,12 +249,15 @@ public static class DeviceEndpoints
             return UnknownDevice();
         if (await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == body.GameId && !g.IsMissing) is not { } game)
             return Problems.NotFound("Dieses Spiel gibt es nicht mehr.");
+        if (!game.IsReady)
+            return NotReleased();
 
         // Read before the transaction, which should not hold up others while a drive wakes up.
         bool? isAvailable;
         try
         {
-            isAvailable = packages.Read(game.Folder, game.VersionOrder).Versions.Any(v => v.System == system);
+            isAvailable = packages.Read(game.Folder, game.VersionOrder, game.HiddenVersions).Versions
+                .Any(v => v.System == system && v.IsOffered);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -306,6 +309,9 @@ public static class DeviceEndpoints
         return Results.Ok(InstallOf(order, game, hub));
     }
 
+    private static IResult NotReleased() =>
+        Problems.Conflict("Dieses Spiel ist noch nicht freigegeben und lässt sich deshalb nicht installieren.");
+
     private static async Task<IResult> Retry(
         Guid id, ClaimsPrincipal principal, ArchieveDb db, DeviceHub hub, TimeProvider time)
     {
@@ -316,6 +322,8 @@ public static class DeviceEndpoints
             return UnknownOrder();
         if (order.State != InstallOrder.Failed)
             return Problems.Conflict("Nur eine fehlgeschlagene Installation lässt sich noch einmal versuchen.");
+        if (!order.Game.IsReady)
+            return NotReleased();
         order.State = InstallOrder.Waiting;
         order.Error = null;
         order.FinishedAt = null;

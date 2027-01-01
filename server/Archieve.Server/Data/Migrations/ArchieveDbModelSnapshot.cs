@@ -114,6 +114,13 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("Genre")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("HasHidden")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HiddenVersions")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsGog")
                         .HasColumnType("INTEGER");
 
@@ -139,10 +146,17 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<string>("NfoVersion")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Offered")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OwnDescription")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OwnDescriptionEn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PackagesKey")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Picks")
@@ -176,6 +190,12 @@ namespace Archieve.Server.Data.Migrations
 
                     b.Property<string>("StartEntries")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartGuess")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StartGuessState")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("TextsCheckedAt")

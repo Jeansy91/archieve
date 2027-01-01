@@ -23,7 +23,7 @@ public class ExtraTests
         }
         var admin = await server.CreateAdminAsync();
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
-        return (admin, $"/api/games/{Assert.Single((await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games).Id}");
+        return (admin, $"/api/games/{Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id}");
     }
 
     private static async Task<List<GameExtra>> ExtrasAsync(HttpClient client, string url) =>

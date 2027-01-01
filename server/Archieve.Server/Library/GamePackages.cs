@@ -1,6 +1,10 @@
 using System.Globalization;
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using Archieve.Server.Data;
 
 namespace Archieve.Server.Library;
 
@@ -13,7 +17,10 @@ public record GamePackage(
     string Name, string? Version, string? From, string System, bool IsArchive, long Size, DateTime ChangedAt);
 
 /// <param name="Packages">What has to be installed in this order: a complete version, then perhaps updates.</param>
-public record GameVersion(string? Version, string System, bool IsNewest, long Size, List<string> Packages);
+/// <param name="IsNewest">The newest of the offered versions of its system.</param>
+/// <param name="IsOffered">No admin has hidden it.</param>
+public record GameVersion(
+    string? Version, string System, bool IsNewest, long Size, List<string> Packages, bool IsOffered = true);
 
 /// <param name="Versions">Empty if there is nothing that can be installed, for example only a disc image.</param>
 public record GameContent(List<GameVersion> Versions, List<GamePackage> Packages, bool IsSortedByHand);
@@ -26,19 +33,47 @@ public partial class GamePackages(GamesFolder folder)
 {
     public static readonly string[] Systems = ["windows", "linux", "mac"];
 
+    // Only for the game's folder itself. One that cannot be read must not look like one without versions.
     private static readonly EnumerationOptions OwnEntries = new()
     {
-        IgnoreInaccessible = true,
+        IgnoreInaccessible = false,
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
     /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
     /// <param name="order">See <see cref="Data.Game.VersionOrder"/>.</param>
+    /// <param name="hidden">See <see cref="Data.Game.HiddenVersions"/>.</param>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
-    public GameContent Read(string game, List<string>? order)
+    /// <exception cref="UnauthorizedAccessException">See above.</exception>
+    public GameContent Read(string game, List<string>? order, List<HiddenVersion>? hidden = null) =>
+        ContentOf(PackagesOf(game), order, hidden);
+
+    /// <summary>Arranges the packages of a game into versions.</summary>
+    public static GameContent ContentOf(List<GamePackage> packages, List<string>? order, List<HiddenVersion>? hidden = null) =>
+        new(VersionsOf(packages, order, hidden ?? []), packages, order is not null);
+
+    /// <summary>
+    /// Notes in the game what the library needs to know about its packages. A guess about what to start is dropped
+    /// once the packages, their order or what is hidden changed.
+    /// </summary>
+    /// <returns>True if something changed.</returns>
+    public static bool Remember(Game game, List<GamePackage> packages)
     {
-        var packages = PackagesOf(game);
-        return new GameContent(VersionsOf(packages, order), packages, order is not null);
+        var described = JsonSerializer.Serialize(new
+        {
+            Packages = packages.Select(p => new { p.Name, p.Size, p.ChangedAt.Ticks }),
+            Order = game.VersionOrder ?? [],
+            game.HiddenVersions,
+        });
+        var key = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(described)))[..16];
+        if (key == game.PackagesKey)
+            return false;
+        var versions = ContentOf(packages, game.VersionOrder, game.HiddenVersions).Versions;
+        game.Offered = [.. versions.Where(v => v.IsNewest).Select(v => new OfferedSystem(v.System, v.Packages[^1]))];
+        game.HasHidden = versions.Any(v => !v.IsOffered);
+        game.PackagesKey = key;
+        (game.StartGuess, game.StartGuessState) = (null, null);
+        return true;
     }
 
     /// <summary>Soundtracks, manuals and the like, which are not needed to play.</summary>
@@ -48,7 +83,9 @@ public partial class GamePackages(GamesFolder folder)
     public static bool IsArchive(string name) =>
         Path.GetExtension(name).ToLowerInvariant() is ".7z" or ".zip";
 
-    private List<GamePackage> PackagesOf(string game)
+    /// <exception cref="IOException">The game is not there at the moment.</exception>
+    /// <exception cref="UnauthorizedAccessException">See above.</exception>
+    public List<GamePackage> PackagesOf(string game)
     {
         var path = folder.PathOf(game);
         if (new FileInfo(path) is { Exists: true } single)
@@ -86,10 +123,13 @@ public partial class GamePackages(GamesFolder folder)
         !files.Any(f => f.Extension.ToLowerInvariant() is ".iso" or ".mdf" or ".nrg")
         && files.Any(f => f.Extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) && !Setup().IsMatch(f.Name));
 
-    private static List<GameVersion> VersionsOf(List<GamePackage> packages, List<string>? order) =>
-        [.. packages.GroupBy(p => p.System).OrderBy(g => Array.IndexOf(Systems, g.Key)).SelectMany(g => VersionsForSystem(g, order))];
+    private static List<GameVersion> VersionsOf(List<GamePackage> packages, List<string>? order, List<HiddenVersion> hidden) =>
+        [.. packages.GroupBy(p => p.System).OrderBy(g => Array.IndexOf(Systems, g.Key))
+            .SelectMany(g => VersionsForSystem(g, order, hidden))];
 
-    private static List<GameVersion> VersionsForSystem(IEnumerable<GamePackage> packages, List<string>? order)
+    // A hidden version stays a possible base of updates, it is only not offered itself.
+    private static List<GameVersion> VersionsForSystem(
+        IEnumerable<GamePackage> packages, List<string>? order, List<HiddenVersion> hidden)
     {
         var plans = new Dictionary<string, List<GamePackage>>(StringComparer.OrdinalIgnoreCase);
         var open = new Queue<string>();
@@ -107,8 +147,13 @@ public partial class GamePackages(GamesFolder folder)
         }
 
         var sorted = Arrange([.. plans.Keys.Order(AgeOf(plans, outdated))], AgeOf(plans, outdated), order);
-        return [.. sorted.Select((version, i) => (Plan: plans[version], IsNewest: i == 0)).Select(v => new GameVersion(
-            v.Plan[^1].Version, v.Plan[^1].System, v.IsNewest, v.Plan.Sum(step => step.Size), [.. v.Plan.Select(step => step.Name)]))];
+        var newest = sorted.FirstOrDefault(version => IsOffered(plans[version][^1]));
+        return [.. sorted.Select(version => (Plan: plans[version], IsNewest: version == newest)).Select(v => new GameVersion(
+            v.Plan[^1].Version, v.Plan[^1].System, v.IsNewest, v.Plan.Sum(step => step.Size), [.. v.Plan.Select(step => step.Name)],
+            IsOffered(v.Plan[^1])))];
+
+        bool IsOffered(GamePackage last) => !hidden.Any(h => h.System == last.System
+            && string.Equals(h.Version ?? "", last.Version ?? "", StringComparison.OrdinalIgnoreCase));
 
         void Add(string version, List<GamePackage> plan)
         {

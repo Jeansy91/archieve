@@ -38,7 +38,21 @@ Sie ist ein UTF-8-Text mit Pfaden ab dem Ordner des Spiels. Nenne nur Dateien, k
 
 Archieve sortiert nach der Nummer, `v1.10` ist also neuer als `v1.9`. Passen die Nummern nicht zusammen, etwa `b7` und `v2.1`, gilt die Version als neu, zu der die Updates führen, sonst die mit dem jüngsten Dateidatum.
 
-Admins können die Reihenfolge auf der Seite des Spiels mit **Versionen sortieren** selbst festlegen.
+Admins können die Reihenfolge selbst festlegen: Öffne in der **Verwaltung** das Spiel und seinen Reiter **Versionen**, dann ziehe die Versionen oder nimm die Pfeile. **Automatisch sortieren** überlässt die Reihenfolge wieder Archieve. Versionen ohne Nummer lassen sich nicht verschieben.
+
+## Welche Versionen angeboten werden
+
+In derselben Liste hat jede Version je System ein Häkchen. Nimm es weg, und niemand bekommt sie mehr angeboten. Die neueste ist dann die erste angebotene. Ein Spiel ohne angebotene Version verlässt die Bibliothek.
+
+Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
+
+```xml
+<hiddenversions>
+  <version system="windows">v1.3</version>
+</hiddenversions>
+```
+
+![Versionen eines Spiels in der Verwaltung](../../screenshots/edit-versions-light.webp)
 
 ## Was nicht zum Spiel gehört
 

@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, useTemplateRef } from "vue";
 import { api, ApiError, type Wish } from "../lib/api";
-import { manages, session } from "../lib/session";
+import { session } from "../lib/session";
 import { loadWishNews } from "../lib/wishes";
 import WishRow from "../WishRow.vue";
 import WishSearch from "../WishSearch.vue";
+
+const props = defineProps<{
+  /** In the administration: here wishes are decided. Otherwise everybody sees the same page. */
+  admin?: boolean;
+}>();
 
 const wishes = ref<Wish[] | null>(null);
 const error = ref("");
@@ -20,7 +25,8 @@ async function refresh() {
     if (number !== loads) return;
     wishes.value = list;
     error.value = "";
-    const unseen = list.filter((w) => w.isNew);
+    // The own news stay on the page for everybody.
+    const unseen = props.admin ? [] : list.filter((w) => w.isNew);
     if (!unseen.length) return;
     unseen.forEach((w) => fresh.add(w.id));
     await api.seeWishes();
@@ -34,7 +40,7 @@ async function refresh() {
 
 onMounted(async () => {
   await refresh();
-  if (!manages.value || !wishes.value) return;
+  if (!props.admin || !wishes.value) return;
   try {
     await api.loadWishPrices();
   } catch (e) {
@@ -48,10 +54,12 @@ onMounted(async () => {
 
 const sections = computed(() => {
   const list = wishes.value ?? [];
-  const decided = (state: Wish["state"]) => list.filter((w) => w.state === state && !w.suggestion);
-  const all = manages.value
+  // A game that is only waiting to be released asks for no decision about the wish.
+  const doubtful = (w: Wish) => !!w.suggestion && !w.suggestion.isWaiting;
+  const decided = (state: Wish["state"]) => list.filter((w) => w.state === state && !doubtful(w));
+  const all = props.admin
     ? [
-        { title: "Zu entscheiden", wishes: list.filter((w) => w.state === "open" || w.suggestion) },
+        { title: "Zu entscheiden", wishes: list.filter((w) => w.state === "open" || doubtful(w)) },
         { title: "Angenommen", wishes: decided("accepted") },
         { title: "Abgelehnt", wishes: decided("declined") },
         { title: "Erledigt", wishes: decided("done") },
@@ -101,15 +109,25 @@ async function changed(id: string, result?: Wish | null) {
 <template>
   <main class="page">
     <h1 ref="heading" tabindex="-1">Wünsche</h1>
-    <p>Dir fehlt ein Spiel? Such es bei Steam oder GOG und wünsch es dir.</p>
-    <WishSearch :wishes="wishes" :added="added" />
+    <p v-if="admin">Hier entscheidest du. Wünschen können sich alle weiterhin über „Wünsche“ neben der Bibliothek etwas.</p>
+    <template v-else>
+      <p>Dir fehlt ein Spiel? Such es bei Steam oder GOG und wünsch es dir.</p>
+      <WishSearch :wishes="wishes" :added="added" />
+    </template>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-else-if="!wishes" role="status">Wird geladen …</p>
     <template v-else>
       <section v-for="section in sections" :key="section.title">
         <h2>{{ section.title }}</h2>
         <ul class="matches">
-          <WishRow v-for="wish in section.wishes" :key="wish.id" :wish="wish" :fresh="fresh.has(wish.id)" :changed="changed" />
+          <WishRow
+            v-for="wish in section.wishes"
+            :key="wish.id"
+            :wish="wish"
+            :admin="admin"
+            :fresh="fresh.has(wish.id)"
+            :changed="changed"
+          />
         </ul>
       </section>
       <p v-if="!sections.length">Noch keine Wünsche.</p>

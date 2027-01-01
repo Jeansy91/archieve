@@ -5,6 +5,7 @@ import MatchEntries from "../MatchEntries.vue";
 import MatchParts from "../MatchParts.vue";
 import { useAction } from "../lib/action";
 import { api, type Candidate, type Candidates, type GameMatch, type GamePage, type MatchChange, type PictureKind } from "../lib/api";
+import { loadManage } from "../lib/manage";
 import {
   assignmentFor, entryOf, initialEntries, matchVisit, maxEntries, pictureKindList, picturesOf, sameList, type PictureOffer,
 } from "../lib/matching";
@@ -155,10 +156,10 @@ let isGone = false;
 onUnmounted(() => (isGone = true));
 function leave() {
   if (window.history.state?.back) router.back();
-  else router.replace({ name: "game", params: { id: props.id } });
+  else router.replace({ name: "admin-game", params: { id: props.id } });
 }
 onBeforeRouteLeave((to) => {
-  if (to.name !== "matches" && to.name !== "game") matchVisit.value = null;
+  if (to.name !== "admin-games" && to.name !== "admin-game") matchVisit.value = null;
 });
 
 const asked = ref(false);
@@ -175,6 +176,8 @@ function done() {
 async function send(body: MatchChange) {
   await saving.run(async () => {
     await api.setMatch(props.id, body);
+    // The page one goes back to shows the new state at once.
+    await loadManage();
     if (!isGone) done();
   });
   // Disabling the buttons took the focus away.

@@ -158,11 +158,15 @@ public static class AiEndpoints
         return Results.Ok(status);
     }
 
-    private static async Task<IResult> Rewrite(Guid id, DetailsFetcher fetcher, IDescriptionWriter writer)
+    private static async Task<IResult> Rewrite(Guid id, DetailsFetcher fetcher, IDescriptionWriter writer, WishList wishes)
     {
         if (!writer.IsConfigured)
             return Problems.Conflict("Richte zuerst eine KI ein, die die Texte schreibt.");
-        return await fetcher.RequestWritingAsync(id) switch
+        var requested = await fetcher.RequestWritingAsync(id);
+        // Asking confirms a guessed entry, which may make the game ready.
+        if (requested == WritingRequest.Accepted)
+            await wishes.CheckAsync(CancellationToken.None);
+        return requested switch
         {
             WritingRequest.Accepted => Results.Accepted(),
             WritingRequest.NoEntry => Problems.Conflict(

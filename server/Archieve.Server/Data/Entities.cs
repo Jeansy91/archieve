@@ -59,6 +59,15 @@ public record GameLink(string Source, string? Name, string? Address);
 /// <param name="Id">See <see cref="Library.PictureOffer"/>.</param>
 public record PicturePick(string Kind, string Id);
 
+/// <summary>A version that an admin does not offer, see <see cref="Library.GameVersion"/>.</summary>
+/// <param name="System">"windows", "linux" or "mac".</param>
+/// <param name="Version">Null for the version whose name tells none.</param>
+public record HiddenVersion(string System, string? Version);
+
+/// <summary>A system with an offered version, and the package that its newest one ends with.</summary>
+/// <param name="Package">See <see cref="Library.GamePackage.Name"/>.</param>
+public record OfferedSystem(string System, string Package);
+
 /// <summary>A game in one of the games folders. Each subfolder is one game.</summary>
 public class Game
 {
@@ -79,6 +88,37 @@ public class Game
     /// changed in place.
     /// </summary>
     public List<StartEntry> StartEntries { get; set; } = [];
+
+    /// <summary>The versions that are not offered. Always replaced as a whole.</summary>
+    public List<HiddenVersion> HiddenVersions { get; set; } = [];
+
+    /// <summary>
+    /// The systems with an offered version, windows first. Only a cache of the folder, like <see cref="HasHidden"/>,
+    /// see <see cref="Library.GamePackages.Remember"/>.
+    /// </summary>
+    public List<OfferedSystem> Offered { get; set; } = [];
+
+    /// <summary>At least one of the versions that are there is hidden.</summary>
+    public bool HasHidden { get; set; }
+
+    /// <summary>
+    /// Changes with the packages, their order and what is hidden. Null: nobody has looked into the folder yet.
+    /// </summary>
+    public string? PackagesKey { get; set; }
+
+    /// <summary>The program that is clearly the right one to start, see <see cref="Library.StartGuesser"/>.</summary>
+    public string? StartGuess { get; set; }
+
+    /// <summary>Null not looked for yet, "clear", or why there is no guess: "several", "none" or "unreadable".</summary>
+    public string? StartGuessState { get; set; }
+
+    /// <summary>An entry online was found or chosen, or an admin said that there is none.</summary>
+    public bool IsAssigned => MatchState is "sure" or "manual" or "none";
+
+    /// <summary>
+    /// The library shows the game: it is assigned and there is something to start in a version that is offered.
+    /// </summary>
+    public bool IsReady => IsAssigned && StartEntries.Any(e => Offered.Any(o => o.System == e.System));
 
     public long Size { get; set; }
 

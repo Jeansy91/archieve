@@ -13,6 +13,8 @@ const props = defineProps<{
   size: number;
   /** Null as long as they are not loaded. */
   versions: GameVersions | null;
+  /** In the library. A game that is not cannot be ordered, but what was ordered stays. */
+  isReady: boolean;
 }>();
 
 watchInstalls();
@@ -115,7 +117,7 @@ async function install() {
 </script>
 
 <template>
-  <section v-if="versions?.versions.length && (remote.loaded || remote.error)" ref="section" class="remote" aria-label="Installation">
+  <section v-if="versions && (isReady ? versions.versions.length : jobs.length) && (remote.loaded || remote.error)" ref="section" class="remote" aria-label="Installation">
     <p v-if="remote.error" class="error" role="alert">{{ remote.error }}</p>
     <template v-else>
       <template v-if="jobs.length">
@@ -125,7 +127,7 @@ async function install() {
         </ul>
       </template>
       <div class="actions">
-        <button v-if="!jobs.length || usable.length" data-open :class="{ quiet: jobs.length }" @click="open">
+        <button v-if="isReady && (!jobs.length || usable.length)" data-open :class="{ quiet: jobs.length }" @click="open">
           {{ jobs.length ? "Auf weiterem PC installieren" : "Installieren" }}
         </button>
         <RouterLink v-if="jobs.length" to="/installationen">Alle Installationen</RouterLink>

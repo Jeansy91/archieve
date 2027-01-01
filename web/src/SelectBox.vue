@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
 import MediaIcon from "./MediaIcon.vue";
 
 /** A drop-down of our own. Editable, it also takes any text and the options are only suggestions. */
@@ -9,8 +9,12 @@ const props = defineProps<{
   editable?: boolean;
   required?: boolean;
   placeholder?: string;
+  /** For a box without a label element. */
+  name?: string;
 }>();
 const model = defineModel<string>({ required: true });
+/** The options are about to be used: they can be loaded now, and may then still be empty. */
+const emit = defineEmits<{ need: [] }>();
 
 const uid = useId();
 const root = useTemplateRef("root");
@@ -21,7 +25,9 @@ const open = ref(false);
 /** Only typing filters, a value that is already there does not. */
 const typed = ref(false);
 const active = ref(-1);
-const name = ref("");
+const labelText = ref("");
+/** Opened before there were options. */
+let wanted = false;
 
 const shown = computed(() => {
   if (!typed.value) return props.options;
@@ -55,17 +61,30 @@ async function activate(index: number) {
 const reveal = () => list.value?.scrollIntoView({ block: "nearest" });
 
 async function show() {
-  if (!props.options.length) return;
+  emit("need");
+  wanted = !props.options.length;
+  if (wanted) return;
   typed.value = false;
   open.value = true;
-  name.value = trigger.value?.labels?.[0]?.textContent?.trim() ?? "";
+  labelText.value = props.name ?? trigger.value?.labels?.[0]?.textContent?.trim() ?? "";
   await activate(props.options.findIndex((option) => option.value === model.value));
   reveal();
 }
-const close = () => (open.value = false);
+function close() {
+  open.value = false;
+  wanted = false;
+}
 watch(
-  () => props.options.length,
-  (count) => count || close(),
+  () => props.options,
+  (now, before) => {
+    if (!now.length) {
+      open.value = false;
+    } else if (wanted && root.value?.contains(document.activeElement)) {
+      show();
+    } else if (open.value && !typed.value && String(now.map((o) => o.value)) !== String(before.map((o) => o.value))) {
+      activate(now.findIndex((option) => option.value === model.value));
+    }
+  },
 );
 
 function set(value: string) {
@@ -118,7 +137,11 @@ function keys(event: KeyboardEvent) {
     } else if (key === " ") show();
     else return void close();
   } else if (key === "ArrowDown" || key === "ArrowUp") {
-    if (!count || (props.editable && event.shiftKey)) return;
+    if (props.editable && event.shiftKey) return;
+    if (!count) {
+      show();
+      return void event.preventDefault();
+    }
     const step = key === "ArrowDown" ? 1 : -1;
     const edge = step === 1 ? 0 : -1;
     if (!expanded.value) {
@@ -150,14 +173,14 @@ function left(event: FocusEvent) {
 function outside(event: PointerEvent) {
   if (!root.value?.contains(event.target as Node)) close();
 }
-onMounted(() => {
-  document.addEventListener("pointerdown", outside);
-  window.visualViewport?.addEventListener("resize", reveal);
-});
-onUnmounted(() => {
-  document.removeEventListener("pointerdown", outside);
-  window.visualViewport?.removeEventListener("resize", reveal);
-});
+// Only while open, because a list can have hundreds of these boxes.
+function listen(on: boolean) {
+  const change = on ? "addEventListener" : "removeEventListener";
+  document[change]("pointerdown", outside as EventListener);
+  window.visualViewport?.[change]("resize", reveal);
+}
+watch(open, listen);
+onUnmounted(() => listen(false));
 </script>
 
 <template>
@@ -169,6 +192,7 @@ onUnmounted(() => {
         v-bind="aria"
         :value="model"
         :required="required"
+        :aria-label="name"
         :placeholder="placeholder"
         autocapitalize="off"
         aria-autocomplete="list"
@@ -199,15 +223,17 @@ onUnmounted(() => {
       type="button"
       class="trigger"
       :aria-required="required || undefined"
+      :aria-label="name"
+      @focus="emit('need')"
       @mousedown.prevent
       @click="clickTrigger"
       @keyup.space.prevent
     >
-      <span>{{ label }}</span>
+      <span>{{ label || placeholder }}</span>
       <MediaIcon name="chevron" />
     </button>
     <!-- A click must not take the focus away before it counts. -->
-    <ul v-if="expanded" :id="`${uid}-list`" ref="list" role="listbox" tabindex="-1" :aria-label="name" @mousedown.prevent>
+    <ul v-if="expanded" :id="`${uid}-list`" ref="list" role="listbox" tabindex="-1" :aria-label="labelText" @mousedown.prevent>
       <li
         v-for="(option, i) in shown"
         :id="`${uid}-${i}`"

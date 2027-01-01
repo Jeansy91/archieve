@@ -12,7 +12,7 @@ games/
   Halbmast (2017).zip
 ```
 
-After you have added or changed something, click **Ordner einlesen** in the library. Archieve does not look by itself.
+After you have added or changed something, click **Ordner einlesen** under **Verwaltung** > **Übersicht**. Archieve does not look by itself.
 
 ## Names
 
@@ -32,9 +32,27 @@ Folders whose name starts with `_` or `.` are skipped.
 
 - **Archives:** `.7z` and `.zip`. RAR and split archives (`.7z.001`) are not recognized.
 - **Unpacked:** the files of a portable game, directly in the game's folder or in a [version folder](versions.md).
-- **Installers and disc images:** Archieve shows the game, but cannot install it yet.
+- **Installers and disc images:** Archieve lists the game in the **Verwaltung**, but not in the library.
 
 Games from GOG are recognized by their files, wherever they are. Only 7z archives are not searched for that.
+
+## From folder to library
+
+The library shows only games that are
+
+1. **matched**: Archieve is [certain](metadata.md#matching) which game it is, or an admin has decided, also that there is no entry for it, and
+2. **installable**: there is a version as 7z, ZIP or unpacked, and an admin has confirmed the file that starts it.
+
+Everything else waits under **Verwaltung** > **Spiele**, where only admins see it:
+
+- **Nicht zugeordnet** (not matched): if the guess is right, click **Stimmt**, otherwise **Auswählen** (choose).
+- **Ohne Installation** (without installation): Archieve looks into the games for the start file. Where exactly one fits, check the list and click **Alle N freigeben** (release all N). Otherwise choose the file and click **Freigeben** (release). **Rückgängig** takes it back, **Öffnen** leads to [versions and start files](metadata.md#which-files-start-the-game).
+
+![Games waiting for their release, with the start files that were found](../screenshots/install-light.webp)
+
+Games with only an installer from GOG wait there too, because the client cannot run those yet. There is nothing to do for them: they appear by themselves once it can. Disc images and other installers are not supported. Add a 7z or ZIP file or an unpacked folder to such a game.
+
+Releasing is nothing but saving the start file, so it is kept in the game's `game.nfo`. A game leaves the library again if you remove its start files or offer [none of its versions](versions.md#which-versions-are-offered). Installed games keep working in the client.
 
 ## More folders
 
@@ -48,7 +66,7 @@ services:
       - /mnt/user/games-old:/more-games/old
 ```
 
-On the left is the path on your server, after `/more-games/` a name of your choice. Do not change that name later, otherwise Archieve takes the games in it for new ones. Run `docker compose up -d` and read the folders in. If you remove a line, its games disappear from the library the next time you do that.
+On the left is the path on your server, after `/more-games/` a name of your choice. Do not change that name later, otherwise Archieve takes the games in it for new ones. Run `docker compose up -d` and read the folders in. If you remove a line, its games disappear the next time you do that.
 
 ## Write permission
 

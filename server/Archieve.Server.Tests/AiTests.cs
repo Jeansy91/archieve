@@ -775,7 +775,7 @@ public class AiTests
         Directory.CreateDirectory(Path.Combine(server.Games, "Quake"));
         await ScanAsync(admin);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct));
-        var quake = (await admin.GetFromJsonAsync<LibraryInfo>("/api/library", Ct))!.Games.Single(g => g.Title == "Quake");
+        var quake = (await TestServer.AllGamesAsync(admin)).Games.Single(g => g.Title == "Quake");
         await LoadAsync(admin, quake.Id).WaitAsync(TimeSpan.FromSeconds(30), Ct);
         Assert.False(writing.IsCompleted);
 

@@ -4,7 +4,7 @@
 
 | | Wo | Kommt von selbst zurück |
 |---|---|---|
-| Titel, Texte, Cover, Reihenfolge der Versionen | in den Spieleordnern | ja, aus den Ordnern |
+| Titel, Texte, Cover, Reihenfolge und Auswahl der Versionen, Startdateien | in den Spieleordnern | ja, aus den Ordnern |
 | Konten, Einladungen und [Wünsche](wishes.md) | in der Datenbank | aus der täglichen Sicherung |
 | Anbieter und Schlüssel der KI | `/data/ai.json` | nein, neu eingeben |
 | Deine Spiele | in den Spieleordnern | nein, sichere sie selbst |
@@ -66,6 +66,10 @@ Die Datenbank wird beim Start auf den neuen Stand gebracht. Das geht nur in eine
 ```sh
 docker compose cp archieve:/data/backups ./archieve-backups
 ```
+
+### Nach dem Update von 0.1.0 ist die Bibliothek kürzer
+
+Das ist richtig so. Die Bibliothek zeigt jetzt nur [Spiele, die sich installieren lassen](games-folder.md#vom-ordner-in-die-bibliothek), und dafür braucht es eine Startdatei, die ein Admin bestätigt hat. Spiele, bei denen schon vorher eine festgelegt war, bleiben sichtbar. Für die anderen öffne **Verwaltung** > **Spiele** > **Ohne Installation** und klicke auf **Alle N freigeben**. Geh danach durch, was dort und unter **Nicht zugeordnet** übrig ist. Gleich nach dem Update muss Archieve erst in die Spiele sehen, die Liste füllt sich also nach und nach. Installierte Spiele funktionieren im Client währenddessen weiter.
 
 Baust du das Image selbst, nimm `docker compose up -d --build` statt `pull` und `up`.
 

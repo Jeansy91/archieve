@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Archieve.Server.Auth;
 using Archieve.Server.Data;
 using Archieve.Server.Library;
@@ -9,6 +10,9 @@ namespace Archieve.Server.Api;
 /// <param name="Versions">All versions, newest first. Null lets Archieve sort again.</param>
 public record VersionOrderChange(List<string>? Versions);
 
+/// <param name="Hidden">All versions that are not offered.</param>
+public record HiddenVersionsChange(List<HiddenVersion?>? Hidden);
+
 public record GameFileList(long Size, List<GameFile> Files);
 
 /// <summary>What the desktop client needs to install a game. Everyone signed in may download.</summary>
@@ -19,17 +23,24 @@ public static class DownloadEndpoints
         api.MapGet("/games/{id:guid}/versions", GetVersions).RequireAuthorization();
         api.MapGet("/games/{id:guid}/files", GetFiles).RequireAuthorization();
         api.MapPut("/games/{id:guid}/versions/order", ChangeOrder).RequireAuthorization(SessionAuth.AdminPolicy);
+        api.MapPut("/games/{id:guid}/versions/hidden", ChangeHidden).RequireAuthorization(SessionAuth.AdminPolicy);
         // Package and path are parameters, because "#", "%" and ".." do not survive in an address unharmed.
         api.MapGet("/games/{id:guid}/file", GetFile).RequireAuthorization();
     }
 
-    private static async Task<IResult> GetVersions(Guid id, ArchieveDb db, GamePackages packages)
+    /// <param name="all">Also the hidden versions, for admins only.</param>
+    private static Task<IResult> GetVersions(
+        Guid id, ClaimsPrincipal principal, ArchieveDb db, GamePackages packages, bool all = false) =>
+        VersionsAsync(id, db, packages, all && principal.IsInRole(SessionAuth.AdminPolicy));
+
+    private static async Task<IResult> VersionsAsync(Guid id, ArchieveDb db, GamePackages packages, bool all)
     {
         if (await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
             return UnknownGame();
         try
         {
-            return Results.Ok(packages.Read(game.Folder, game.VersionOrder));
+            var content = packages.Read(game.Folder, game.VersionOrder, game.HiddenVersions);
+            return Results.Ok(all ? content : Offered(content));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -49,7 +60,36 @@ public static class DownloadEndpoints
             game.VersionOrder = body.Versions;
             return Task.CompletedTask;
         });
-        return await GetVersions(id, db, packages);
+        return await VersionsAsync(id, db, packages, all: true);
+    }
+
+    private static async Task<IResult> ChangeHidden(
+        Guid id, HiddenVersionsChange? body, ArchieveDb db, GamePackages packages, GameMedia media, WishList wishes)
+    {
+        if (body?.Hidden is not { Count: <= 1000 } hidden || hidden.Any(h => h is null
+                || !GamePackages.Systems.Contains(h.System) || h.Version is { Length: > 255 }))
+            return Problems.Invalid("Diese Liste der ausgeblendeten Versionen ist ungültig.");
+        if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return UnknownGame();
+        await media.UpdateAsync(db, game, () =>
+        {
+            game.HiddenVersions = [.. hidden
+                .Select(h => new HiddenVersion(h!.System, string.IsNullOrWhiteSpace(h.Version) ? null : h.Version.Trim()))
+                .Distinct()];
+            return Task.CompletedTask;
+        });
+        // The game may be ready now.
+        await wishes.CheckAsync(CancellationToken.None);
+        return await VersionsAsync(id, db, packages, all: true);
+    }
+
+    // Without the packages that only lead to hidden versions.
+    private static GameContent Offered(GameContent content)
+    {
+        var offered = content.Versions.Where(v => v.IsOffered).ToList();
+        var only = content.Versions.Where(v => !v.IsOffered).SelectMany(v => v.Packages.Select(p => (v.System, p)))
+            .Except(offered.SelectMany(v => v.Packages.Select(p => (v.System, p)))).ToHashSet();
+        return content with { Versions = offered, Packages = [.. content.Packages.Where(p => !only.Contains((p.System, p.Name)))] };
     }
 
     /// <param name="package">See <see cref="GamePackage.Name"/>.</param>

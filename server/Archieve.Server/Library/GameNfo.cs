@@ -100,6 +100,8 @@ public class GameNfo
             var order = versions.Elements("version").Select(v => v.Value.Trim()).Where(v => v != "").ToList();
             game.VersionOrder = order.Count > 0 ? order : null;
         }
+        if (_document.Root!.Element("hiddenversions") is { } hidden)
+            game.HiddenVersions = HiddenVersions(hidden, game.HiddenVersions);
         if (_document.Root!.Element("startfiles") is { } start)
         {
             game.StartEntries = [.. GamePackages.Systems.SelectMany(system =>
@@ -191,6 +193,8 @@ public class GameNfo
         if (game.TextsCheckedAt is not null)
             Set("descriptionsources", game.DescriptionSources);
         Set("versions", null).Add(game.VersionOrder?.Select(v => new XElement("version", Clean(v))));
+        Set("hiddenversions", null).Add(game.HiddenVersions.Select(h => new XElement(
+            "version", new XAttribute("system", h.System), h.Version is { } version ? Clean(version) : null)));
         var start = Child(_document.Root!, "startfiles");
         foreach (var system in GamePackages.Systems)
             SetStartEntries(start, system, game.StartEntries.Where(e => e.System == system));
@@ -310,6 +314,17 @@ public class GameNfo
     {
         var line = Value(name) is { } value ? string.Join(' ', value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) : null;
         return line?.Length > max ? line[..max] : line;
+    }
+
+    // Entries that name no system are left out. If only such ones remain, the element says nothing.
+    private static List<HiddenVersion> HiddenVersions(XElement parent, List<HiddenVersion> known)
+    {
+        var elements = parent.Elements("version").ToList();
+        var valid = elements
+            .Select(e => new HiddenVersion(
+                e.Attribute("system")?.Value.Trim().ToLowerInvariant() ?? "", NullIfEmpty(e.Value.Trim())))
+            .Where(h => GamePackages.Systems.Contains(h.System)).Distinct().ToList();
+        return elements.Count > 0 && valid.Count == 0 ? known : valid;
     }
 
     // One element per entry. Entries that are not allowed are left out. If only such ones remain, the elements say

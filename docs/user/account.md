@@ -12,4 +12,4 @@ Enter the current and the new one, with at least 10 characters. All other device
 
 ## Delete your account
 
-Only an admin can do that, under **Nutzer**. Installed games stay on your computer.
+Only an admin can do that, under **Verwaltung** > **Nutzer**. Installed games stay on your computer.

@@ -285,10 +285,12 @@ form.toolbar {
 .filters button {
   flex: none;
 }
-.filters button[aria-pressed="true"] {
+.filters button[aria-pressed="true"],
+.choice button[aria-pressed="true"] {
   color: var(--on-fold);
 }
-.filters button[aria-pressed="true"]::before {
+.filters button[aria-pressed="true"]::before,
+.choice button[aria-pressed="true"]::before {
   background: var(--fold);
   border-color: var(--fold) !important;
 }
@@ -743,6 +745,16 @@ form.toolbar {
   padding: 0.4rem 1rem 0.4rem 0;
   text-align: left;
   border-bottom: 1px solid var(--line);
+}
+.description {
+  display: grid;
+  gap: 0.75rem;
+}
+.origin {
+  max-width: 42rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .describe {
   max-width: 42rem;
@@ -1638,6 +1650,17 @@ button.danger::before {
 button.quiet:hover:not(:disabled)::before,
 button.danger::before {
   border-color: currentColor;
+}
+
+/* Settings of the AI: names of models can be long. */
+.ai {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.problem {
+  padding-left: 1rem;
+  font-weight: 700;
+  border-left: 5px solid var(--deep);
 }
 
 .error {

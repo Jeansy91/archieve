@@ -1,10 +1,17 @@
 import { client, inClient, fileAddress } from "./client";
 
+/** Of a description. */
+export type Language = "de" | "en";
+
+export const languageNames: Record<Language, string> = { de: "Deutsch", en: "Englisch" };
+
 export interface User {
   id: string;
   name: string;
   isAdmin: boolean;
   createdAt: string;
+  /** The language this account reads descriptions in. */
+  descriptionLanguage: Language;
 }
 
 export interface Status {
@@ -49,10 +56,17 @@ export interface Library {
 
 /** Everything a game's own page shows. */
 export interface GamePage extends Omit<Game, "picture"> {
-  /** Markdown. */
+  /** Markdown, in the user's language, or in the other one if that is missing. */
   description: string | null;
   /** An admin wrote it. */
   hasOwnDescription: boolean;
+  /** Of `description`. */
+  descriptionLanguage: Language | null;
+  /** The model that wrote the found texts, or null. */
+  descriptionBy: string | null;
+  /** Separated by spaces, for example "steam:400 wikipedia:de:Portal_(Computerspiel)". */
+  descriptionSources: string | null;
+  descriptions: Record<Language, { text: string | null; isOwn: boolean }>;
   developer: string | null;
   /** Addresses. The first one is the large picture. */
   pictures: string[];
@@ -62,6 +76,31 @@ export interface GamePage extends Omit<Game, "picture"> {
   isGog: boolean;
   /** Nobody has looked up the details yet. */
   detailsPending: boolean;
+}
+
+export type AiProvider = "claude" | "openai" | "gemini" | "other";
+
+export interface AiSettings {
+  /** Null if no AI writes. */
+  provider: AiProvider | null;
+  model: string | null;
+  /** Only for "other". */
+  address: string | null;
+  hasKey: boolean;
+  /** Games with a written description, and those that still wait for one. */
+  written: number;
+  waiting: number;
+  pausedUntil: string | null;
+  /** German, shown as it is. */
+  problem: string | null;
+}
+
+export interface AiChange {
+  provider: AiProvider | null;
+  address: string | null;
+  model: string;
+  /** Null keeps the stored one, as long as provider and address stay the same. */
+  key: string | null;
 }
 
 export interface GameVersion {
@@ -196,8 +235,17 @@ export const api = {
   loadDetails: (id: string) => page("POST", `/games/${id}/details`),
   setEdition: (id: string, edition: string) => page("PUT", `/games/${id}/edition`, { edition }),
   /** Empty brings back the description that was found online. */
-  setDescription: (id: string, description: string) =>
-    page("PUT", `/games/${id}/description`, { description }),
+  setDescription: (id: string, description: string, language: Language) =>
+    page("PUT", `/games/${id}/description`, { description, language }),
+  /** The new text is written in the background. */
+  rewriteDescription: (id: string) => request<void>("POST", `/games/${id}/description/rewrite`),
+  setDescriptionLanguage: (language: Language) =>
+    request<void>("PUT", "/account/description-language", { language }),
+  ai: () => request<AiSettings>("GET", "/ai"),
+  /** May answer without content. */
+  setAi: (change: AiChange) => request<AiSettings | undefined>("PUT", "/ai", change),
+  aiModels: (provider: AiProvider, address: string | null, key: string | null) =>
+    request<string[]>("POST", "/ai/models", { provider, address, key }),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),

@@ -57,6 +57,12 @@ Mit `docker compose up -d` gilt die Änderung. Der Nutzer 1654 muss den Ordner l
 
 `ARCHIEVE_VERSION` in der `.env` wählt den Tag. Das Image heißt `ghcr.io/jeansy91/archieve`.
 
+### Den neuesten Stand ausprobieren
+
+`edge` entsteht aus jeder Änderung auf `main`, die die Tests besteht, noch vor der nächsten Version. Schreibe `ARCHIEVE_VERSION=edge` in die `.env` und führe `docker compose pull` und `docker compose up -d` aus, auch für jedes spätere Update.
+
+Zurück zu `latest` geht es unter Umständen erst mit der nächsten Version, weil eine ältere Version eine neuere Datenbank nicht lesen kann. [Sichere deshalb eine Kopie](backup-and-updates.md#aktualisieren), bevor du wechselst.
+
 ## Anderer Port
 
 Der Port ist die erste Zahl unter `ports` in der `compose.yaml`. Damit deine Änderungen nicht in dieser Datei stehen, lege eine `compose.override.yaml` an:

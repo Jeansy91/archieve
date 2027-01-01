@@ -671,6 +671,29 @@ form.toolbar {
 .facts {
   margin: 0;
 }
+.order {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.order li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.order span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.order button {
+  flex: none;
+  width: 2.75rem;
+  padding: 0;
+}
 .facts div {
   display: flex;
   justify-content: space-between;

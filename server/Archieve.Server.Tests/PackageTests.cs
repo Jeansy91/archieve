@@ -50,13 +50,56 @@ public class PackageTests
     }
 
     [Fact]
-    public async Task Updates_lead_to_the_newest_version_even_if_an_older_file_is_dated_later()
+    public async Task Updates_are_added_to_the_complete_version_they_need()
     {
         var versions = (await ReadAsync("v1.1-to-v1.2.7z", "V1.2-to-v1.3.7z", "v1.1.7z", "v9-to-v10.7z")).Versions;
 
-        Assert.Equal(["v1.3", "v1.1", "v1.2"], versions.Select(v => v.Version));
+        Assert.Equal(["v1.3", "v1.2", "v1.1"], versions.Select(v => v.Version));
         Assert.Equal([true, false, false], versions.Select(v => v.IsNewest));
         Assert.Equal(["v1.1.7z", "v1.1-to-v1.2.7z", "V1.2-to-v1.3.7z"], versions[0].Packages);
+    }
+
+    [Theory]
+    [InlineData("v1.10 v1.9.3 v1.9", "v1.10", "v1.9", "v1.9.3")]
+    [InlineData("b434572 b25839", "b434572", "b25839")]
+    [InlineData("v1.0.1o v1.0.1n v1.0", "v1.0.1o", "v1.0", "v1.0.1n")]
+    // Not comparable: the newer file wins, unless an update leads away from it.
+    [InlineData("gog-5 v2.1 b7", "b7", "v2.1", "gog-5")]
+    [InlineData("b9 v2.1", "b9", "v2.1", "v2.1-to-b9", "v2.1")]
+    public async Task Versions_are_sorted_by_number_or_else_by_updates_and_date(string expected, params string[] files)
+    {
+        var versions = (await ReadAsync([.. files.Distinct().Select(f => f + ".7z")])).Versions;
+        Assert.Equal(expected.Split(' '), versions.Select(v => v.Version));
+    }
+
+    [Fact]
+    public async Task Admins_sort_the_versions_and_a_new_one_finds_its_place()
+    {
+        await using var server = new TestServer();
+        var (admin, url) = await AddGameAsync(server, "v2.1.7z", "v2.3.7z", "b7.7z", "v2.1-linux.7z");
+
+        async Task<string> OrderAsync(HttpResponseMessage response)
+        {
+            response.EnsureSuccessStatusCode();
+            var content = (await response.Content.ReadFromJsonAsync<GameContent>(Ct))!;
+            Assert.Equal(1, content.Versions.Count(v => v.IsNewest && v.System == "windows"));
+            return string.Join(' ', content.Versions.Where(v => v.System == "windows").Select(v => v.Version));
+        }
+        Task<HttpResponseMessage> SortAsync(HttpClient client, params string[]? versions) =>
+            client.PutAsJsonAsync($"{url}/versions/order", new VersionOrderChange(versions is null ? null : [.. versions]), Ct);
+
+        Assert.Equal("b7 v2.3 v2.1", await OrderAsync(await admin.GetAsync($"{url}/versions", Ct)));
+        Assert.Equal("v2.3 v2.1 b7", await OrderAsync(await SortAsync(admin, "v2.3", "V2.1", "b7", "gibt es nicht")));
+
+        File.WriteAllText(Path.Combine(server.Games, "Balatro (2024)", "v2.4.7z"), "neu");
+        (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
+        Assert.Equal("v2.4 v2.3 v2.1 b7", await OrderAsync(await admin.GetAsync($"{url}/versions", Ct)));
+        Assert.Equal("v2.4 b7 v2.3 v2.1", await OrderAsync(await SortAsync(admin, null)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await SortAsync(admin, [])).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SortAsync(admin, "")).StatusCode);
+        var (member, _) = await server.CreateMemberAsync(admin, "Mia");
+        Assert.Equal(HttpStatusCode.Forbidden, (await SortAsync(member, "b7")).StatusCode);
     }
 
     [Fact]

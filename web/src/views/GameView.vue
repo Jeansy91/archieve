@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import GamePicture from "../GamePicture.vue";
+import VersionOrder from "../VersionOrder.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, type GamePage, type GameVersion } from "../lib/api";
+import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
 import { formatSize } from "../lib/games";
 import { session } from "../lib/session";
 
@@ -11,7 +12,11 @@ const props = defineProps<{ id: string }>();
 const { busy, error, run } = useAction();
 const game = ref<GamePage | null>(null);
 const searching = ref(false);
-const versions = ref<GameVersion[] | null>(null);
+const content = ref<GameVersions | null>(null);
+const versions = computed(() => content.value?.versions);
+// Systems share the names, so each one is sorted once.
+const versionNames = computed(() => [...new Set(versions.value?.flatMap((v) => v.version ?? []))]);
+const sorting = ref(false);
 
 const systems = { windows: "Windows", linux: "Linux", mac: "Mac" };
 const namesOf = (list: GameVersion[]) => {
@@ -55,7 +60,7 @@ onMounted(() =>
   run(async () => {
     game.value = await api.game(props.id);
     // The page is complete without them, for example while the drive is not connected.
-    api.versions(props.id).then((found) => (versions.value = found), () => {});
+    api.versions(props.id).then((found) => (content.value = found), () => {});
     if (!game.value.detailsPending) return;
     // What is known already shows at once, the rest follows.
     searching.value = true;
@@ -117,9 +122,20 @@ onMounted(() =>
               <button type="button" class="quiet" @click="editing = false">Abbrechen</button>
             </div>
           </form>
-          <button v-else-if="session.user?.isAdmin" class="quiet" @click="edit">
-            {{ game.edition ? "Edition ändern" : "Edition angeben" }}
-          </button>
+          <VersionOrder
+            v-else-if="sorting"
+            :id="id"
+            :versions="versionNames"
+            :sorted-by-hand="content!.isSortedByHand"
+            @saved="(saved) => ((content = saved), (sorting = false))"
+            @cancel="sorting = false"
+          />
+          <div v-else-if="session.user?.isAdmin" class="actions">
+            <button class="quiet" @click="edit">
+              {{ game.edition ? "Edition ändern" : "Edition angeben" }}
+            </button>
+            <button v-if="versionNames.length > 1" class="quiet" @click="sorting = true">Versionen sortieren</button>
+          </div>
         </aside>
       </div>
     </template>

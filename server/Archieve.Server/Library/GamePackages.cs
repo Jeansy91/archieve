@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace Archieve.Server.Library;
@@ -14,7 +16,7 @@ public record GamePackage(
 public record GameVersion(string? Version, string System, bool IsNewest, long Size, List<string> Packages);
 
 /// <param name="Versions">Empty if there is nothing that can be installed, for example only a disc image.</param>
-public record GameContent(List<GameVersion> Versions, List<GamePackage> Packages);
+public record GameContent(List<GameVersion> Versions, List<GamePackage> Packages, bool IsSortedByHand);
 
 /// <summary>
 /// Finds out what is in a game's folder. "v1.2.7z" is complete, "v1.1-to-v1.2.7z" an update, and
@@ -31,11 +33,12 @@ public partial class GamePackages(GamesFolder folder)
     };
 
     /// <param name="game">Name of the game's folder or archive.</param>
+    /// <param name="order">See <see cref="Data.Game.VersionOrder"/>.</param>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
-    public GameContent Read(string game)
+    public GameContent Read(string game, List<string>? order)
     {
         var packages = PackagesOf(game);
-        return new GameContent(VersionsOf(packages), packages);
+        return new GameContent(VersionsOf(packages, order), packages, order is not null);
     }
 
     /// <summary>Soundtracks, manuals and the like, which are not needed to play.</summary>
@@ -82,10 +85,10 @@ public partial class GamePackages(GamesFolder folder)
         !files.Any(f => f.Extension.ToLowerInvariant() is ".iso" or ".mdf" or ".nrg")
         && files.Any(f => f.Extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) && !Setup().IsMatch(f.Name));
 
-    private static List<GameVersion> VersionsOf(List<GamePackage> packages) =>
-        [.. packages.GroupBy(p => p.System).OrderBy(g => Array.IndexOf(Systems, g.Key)).SelectMany(VersionsForSystem)];
+    private static List<GameVersion> VersionsOf(List<GamePackage> packages, List<string>? order) =>
+        [.. packages.GroupBy(p => p.System).OrderBy(g => Array.IndexOf(Systems, g.Key)).SelectMany(g => VersionsForSystem(g, order))];
 
-    private static List<GameVersion> VersionsForSystem(IEnumerable<GamePackage> packages)
+    private static List<GameVersion> VersionsForSystem(IEnumerable<GamePackage> packages, List<string>? order)
     {
         var plans = new Dictionary<string, List<GamePackage>>(StringComparer.OrdinalIgnoreCase);
         var open = new Queue<string>();
@@ -102,11 +105,9 @@ public partial class GamePackages(GamesFolder folder)
             }
         }
 
-        // Names such as "b434572" and "v1.0.1o" have no order. What an update leads away from is older,
-        // and otherwise the date of the file decides.
-        var byAge = plans.OrderBy(p => outdated.Contains(p.Key)).ThenByDescending(p => p.Value[^1].ChangedAt).ToList();
-        return [.. byAge.Select((p, i) => new GameVersion(
-            p.Value[^1].Version, p.Value[^1].System, i == 0, p.Value.Sum(step => step.Size), [.. p.Value.Select(step => step.Name)]))];
+        var sorted = Arrange([.. plans.Keys.Order(AgeOf(plans, outdated))], AgeOf(plans, outdated), order);
+        return [.. sorted.Select((version, i) => (Plan: plans[version], IsNewest: i == 0)).Select(v => new GameVersion(
+            v.Plan[^1].Version, v.Plan[^1].System, v.IsNewest, v.Plan.Sum(step => step.Size), [.. v.Plan.Select(step => step.Name)]))];
 
         void Add(string version, List<GamePackage> plan)
         {
@@ -114,6 +115,53 @@ public partial class GamePackages(GamesFolder folder)
                 open.Enqueue(version);
         }
     }
+
+    /// <summary>Compares two versions, the newer one comes first.</summary>
+    private static Comparer<string> AgeOf(Dictionary<string, List<GamePackage>> plans, HashSet<string> outdated)
+    {
+        // "v1.9" and "v1.10" can be compared, "b434572" and "v1.0.1o" cannot. Then what an update leads
+        // away from is older, and otherwise the date of the file decides.
+        var numbers = plans.Keys.ToDictionary(v => v, v => Number().Match(v), StringComparer.OrdinalIgnoreCase);
+        if (numbers.Values.All(m => m.Success)
+            && numbers.Values.Select(m => m.Groups["prefix"].Value.ToLowerInvariant()).Distinct().Count() == 1)
+            return Comparer<string>.Create((a, b) => CompareNumbers(numbers[b], numbers[a]));
+        return Comparer<string>.Create((a, b) => outdated.Contains(a) != outdated.Contains(b)
+            ? outdated.Contains(a).CompareTo(outdated.Contains(b))
+            : plans[b][^1].ChangedAt.CompareTo(plans[a][^1].ChangedAt));
+    }
+
+    private static int CompareNumbers(Match a, Match b)
+    {
+        var (left, right) = (Parts(a), Parts(b));
+        for (var i = 0; i < Math.Max(left.Length, right.Length); i++)
+        {
+            var difference = left.ElementAtOrDefault(i).CompareTo(right.ElementAtOrDefault(i));
+            if (difference != 0)
+                return difference;
+        }
+        return string.Compare(a.Groups["suffix"].Value, b.Groups["suffix"].Value, StringComparison.OrdinalIgnoreCase);
+
+        static BigInteger[] Parts(Match m) =>
+            [.. m.Groups["numbers"].Value.Split('.').Select(n => BigInteger.Parse(n, CultureInfo.InvariantCulture))];
+    }
+
+    /// <summary>The order of the admin, with versions that came later put in where they belong by their age.</summary>
+    private static List<string> Arrange(List<string> versions, Comparer<string> age, List<string>? order)
+    {
+        if (order is null)
+            return versions;
+        var result = order.SelectMany(o => versions.Where(v => v.Equals(o, StringComparison.OrdinalIgnoreCase))).Distinct().ToList();
+        foreach (var version in versions.Except(result).ToList())
+        {
+            var older = result.FindIndex(r => age.Compare(version, r) < 0);
+            result.Insert(older < 0 ? result.Count : older, version);
+        }
+        return result;
+    }
+
+    // "v1.0.1o" or "b25839": a prefix, numbers and perhaps a letter.
+    [GeneratedRegex(@"^(?<prefix>[a-z]*[-_ .]?)(?<numbers>\d+(?:\.\d+)*)(?<suffix>[a-z]?)$", RegexOptions.IgnoreCase)]
+    private static partial Regex Number();
 
     // Both sides of "-to-" need a digit, so that a title such as "Way-to-Go" is no update.
     [GeneratedRegex(@"^(?:(?<from>.*\d.*?)-to-(?=.*\d))?(?<version>.+?)(?:-(?<system>linux|mac))?$", RegexOptions.IgnoreCase)]

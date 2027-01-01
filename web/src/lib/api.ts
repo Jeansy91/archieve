@@ -63,6 +63,12 @@ export interface GameVersion {
   isNewest: boolean;
 }
 
+export interface GameVersions {
+  /** Newest first. Empty if the game cannot be installed yet. */
+  versions: GameVersion[];
+  isSortedByHand: boolean;
+}
+
 export interface ScanResult {
   added: number;
   missing: number;
@@ -113,8 +119,10 @@ export const api = {
     request<void>("PUT", "/account/password", { current, new: next }),
   library: () => request<Library>("GET", "/library"),
   game: (id: string) => request<GamePage>("GET", `/games/${id}`),
-  /** Empty if the game cannot be installed yet. */
-  versions: async (id: string) => (await request<{ versions: GameVersion[] }>("GET", `/games/${id}/versions`)).versions,
+  versions: (id: string) => request<GameVersions>("GET", `/games/${id}/versions`),
+  /** Null lets the server sort again. */
+  sortVersions: (id: string, versions: string[] | null) =>
+    request<GameVersions>("PUT", `/games/${id}/versions/order`, { versions }),
   loadDetails: (id: string) => request<GamePage>("POST", `/games/${id}/details`),
   setEdition: (id: string, edition: string) => request<GamePage>("PUT", `/games/${id}/edition`, { edition }),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),

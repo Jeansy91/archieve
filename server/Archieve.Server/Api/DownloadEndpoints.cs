@@ -1,9 +1,13 @@
+using Archieve.Server.Auth;
 using Archieve.Server.Data;
 using Archieve.Server.Library;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 
 namespace Archieve.Server.Api;
+
+/// <param name="Versions">All versions, newest first. Null lets Archieve sort again.</param>
+public record VersionOrderChange(List<string>? Versions);
 
 public record GameFileList(long Size, List<GameFile> Files);
 
@@ -14,22 +18,34 @@ public static class DownloadEndpoints
     {
         api.MapGet("/games/{id:guid}/versions", GetVersions).RequireAuthorization();
         api.MapGet("/games/{id:guid}/files", GetFiles).RequireAuthorization();
+        api.MapPut("/games/{id:guid}/versions/order", ChangeOrder).RequireAuthorization(SessionAuth.AdminPolicy);
         // Package and path are parameters, because "#", "%" and ".." do not survive in an address unharmed.
         api.MapGet("/games/{id:guid}/file", GetFile).RequireAuthorization();
     }
 
     private static async Task<IResult> GetVersions(Guid id, ArchieveDb db, GamePackages packages)
     {
-        if (await FolderOfAsync(db, id) is not { } folder)
+        if (await db.Games.AsNoTracking().SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
             return UnknownGame();
         try
         {
-            return Results.Ok(packages.Read(folder));
+            return Results.Ok(packages.Read(game.Folder, game.VersionOrder));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return Unreadable();
         }
+    }
+
+    private static async Task<IResult> ChangeOrder(Guid id, VersionOrderChange body, ArchieveDb db, GamePackages packages)
+    {
+        if (body.Versions is { } order && (order.Count is 0 or > 1000 || order.Any(v => string.IsNullOrEmpty(v) || v.Length > 255)))
+            return Problems.Invalid("Diese Reihenfolge ist ungültig.");
+        if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
+            return UnknownGame();
+        game.VersionOrder = body.Versions;
+        await db.SaveChangesAsync();
+        return await GetVersions(id, db, packages);
     }
 
     /// <param name="package">See <see cref="GamePackage.Name"/>.</param>

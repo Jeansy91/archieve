@@ -40,7 +40,7 @@ Im Ordner eines Spiels liegt jede Version als 7z, als ZIP oder entpackt in einem
 | `v1.1-to-v1.2.7z` | Update, das nur die Änderungen von 1.1 zu 1.2 enthält |
 | `v1.2-linux.7z`, `v1.2-mac.7z` | Version für Linux oder Mac, sonst gilt Windows |
 
-Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Neu ist die Version, zu der die Updates führen, sonst entscheidet das Datum der Datei. Unterordner wie `Portal - Soundtrack`, `Installer` und `Crack` gehören nicht zum Spiel. Liegt nur ein ISO oder ein Installer im Ordner, zeigt Archieve das Spiel an, kann es aber noch nicht installieren.
+Ein entpacktes Spiel darf auch direkt im Ordner des Spiels liegen. Archieve sortiert die Versionen nach ihrer Nummer. Passen die Nummern nicht zusammen, etwa `b7` und `v2.1`, gilt die Version als neu, zu der die Updates führen, sonst die mit dem jüngsten Dateidatum. Admins können die Reihenfolge auf der Seite des Spiels jederzeit selbst festlegen. Unterordner wie `Portal - Soundtrack`, `Installer` und `Crack` gehören nicht zum Spiel. Liegt nur ein ISO oder ein Installer im Ordner, zeigt Archieve das Spiel an, kann es aber noch nicht installieren.
 
 ### Namen und Editionen
 

@@ -47,6 +47,9 @@ public class Game
     /// <summary>Name of the subfolder or archive. A scan recognises the game by it.</summary>
     public required string Folder { get; init; }
 
+    /// <summary>The versions as an admin sorted them, newest first. Null: Archieve sorts.</summary>
+    public List<string>? VersionOrder { get; set; }
+
     public long Size { get; set; }
     public DateTime AddedAt { get; init; }
 

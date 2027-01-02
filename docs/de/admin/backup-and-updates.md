@@ -30,7 +30,7 @@ sudo chown 1654:1654 /mnt/backup/archieve
 docker compose up -d
 ```
 
-Die Kopien enthalten die Prüfwerte der Passwörter, gib sie nicht weiter.
+Die Kopien enthalten die Prüfwerte der Passwörter und die Schlüssel der Zwei-Faktor-Anmeldung, gib sie nicht weiter.
 
 ## Wiederherstellen
 

@@ -79,7 +79,7 @@ public class Backups(string database, string folder, TimeProvider time, ILogger<
                 command.Parameters.AddWithValue("$target", draft);
                 command.ExecuteNonQuery();
             }
-            // It contains the hashes of the passwords.
+            // It contains the hashes of the passwords and the secrets of the two-factor sign-in.
             if (!OperatingSystem.IsWindows())
                 File.SetUnixFileMode(draft, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             File.Move(draft, target);

@@ -52,6 +52,8 @@ Im Ordner liegt nur ein Installer, ein Disc-Abbild oder ein unbekanntes Archiv. 
 
 Erlaubt sind zehn pro Minute und Adresse. Trifft es alle gleichzeitig, ist dein [Reverse Proxy](reverse-proxy.md#archieve-den-proxy-nennen) nicht eingetragen.
 
+Nach fünf falschen Codes der [Zwei-Faktor-Anmeldung](../user/account.md#zwei-faktor-anmeldung) nimmt dieses Konto 15 Minuten lang keine Codes aus der App an. Wiederherstellungscodes gehen weiter. Im Protokoll steht dann der Name des Kontos. War es nicht der Besitzer, kennt jemand das Passwort, und es sollte geändert werden.
+
 ## Der Client
 
 Siehe [Windows-Client](../user/windows-client.md#wenn-etwas-nicht-klappt).
@@ -68,6 +70,16 @@ docker compose up -d
 ```
 
 Lege danach das Admin-Konto mit dem [Token aus dem Protokoll](installation.md#starten) an und klicke unter **Verwaltung** > **Übersicht** auf **Ordner einlesen**.
+
+## Der einzige Admin hat sein Handy verloren
+
+Das schaltet die Zwei-Faktor-Anmeldung eines Kontos aus, hier `Alex`. Sonst ändert sich nichts, und der Server läuft weiter.
+
+```sh
+docker compose exec archieve dotnet Archieve.Server.dll --reset-two-factor "Alex"
+```
+
+Melde dich danach mit deinem Passwort an und richte sie neu ein. Das klappt für jedes Konto, und zwar für alle, die auf dem Server Befehle ausführen können.
 
 ## Einen Fehler melden
 

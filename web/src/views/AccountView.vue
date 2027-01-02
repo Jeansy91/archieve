@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import LanguageCard from "../LanguageCard.vue";
+import TwoFactorCard from "../TwoFactorCard.vue";
 import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api } from "../lib/api";
@@ -48,5 +49,6 @@ const submit = () => {
         <button :disabled="busy">Passwort ändern</button>
       </form>
     </section>
+    <TwoFactorCard />
   </main>
 </template>

@@ -6,12 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
-public record Credentials(string? Name, string? Password);
+/// <param name="Code">Time-based or recovery code, for accounts with two-factor sign-in.</param>
+public record Credentials(string? Name, string? Password, string? Code = null);
 public record RegisterRequest(string? Token, string? Name, string? Password);
 public record PasswordChange(string? Current, string? New);
-public record UserInfo(Guid Id, string Name, bool IsAdmin, DateTime CreatedAt, string DescriptionLanguage)
+public record UserInfo(Guid Id, string Name, bool IsAdmin, DateTime CreatedAt, string DescriptionLanguage, bool TwoFactor)
 {
-    public static UserInfo From(User u) => new(u.Id, u.Name, u.IsAdmin, u.CreatedAt, u.DescriptionLanguage);
+    public static UserInfo From(User u) =>
+        new(u.Id, u.Name, u.IsAdmin, u.CreatedAt, u.DescriptionLanguage, u.TotpSecret is not null);
 }
 /// <param name="Language">"de" or "en".</param>
 public record LanguageChange(string? Language);
@@ -82,13 +84,29 @@ public static class AccountEndpoints
     }
 
     private static async Task<IResult> Login(
-        Credentials body, HttpContext http, ArchieveDb db, IPasswordHasher<User> hasher, TimeProvider time)
+        Credentials body, HttpContext http, ArchieveDb db, IPasswordHasher<User> hasher, TwoFactor twoFactor,
+        TimeProvider time)
     {
         var key = User.KeyFor(body.Name ?? "");
         var user = await db.Users.SingleOrDefaultAsync(u => u.NameKey == key);
         var result = hasher.VerifyHashedPassword(user!, user?.PasswordHash ?? DummyHash, body.Password ?? "");
         if (user is null || result == PasswordVerificationResult.Failed)
             return Problems.Unauthorized("Name oder Passwort ist falsch.");
+
+        if (user.TotpSecret is not null)
+        {
+            // Only old clients show this one, the others ask for the code.
+            if (string.IsNullOrWhiteSpace(body.Code))
+                return Problems.SecondFactor(StatusCodes.Status401Unauthorized,
+                    "Dieses Konto braucht zusätzlich einen Code. Aktualisiere den Client, damit du ihn eingeben kannst.");
+            switch (await twoFactor.UseAsync(user, body.Code))
+            {
+                case CodeResult.Wrong:
+                    return Problems.SecondFactor(StatusCodes.Status401Unauthorized, TwoFactorEndpoints.WrongCode);
+                case CodeResult.Locked:
+                    return Problems.SecondFactor(StatusCodes.Status429TooManyRequests, TwoFactorEndpoints.Locked);
+            }
+        }
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
             user.PasswordHash = hasher.HashPassword(user, body.Password!);

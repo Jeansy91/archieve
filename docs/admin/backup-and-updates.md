@@ -30,7 +30,7 @@ sudo chown 1654:1654 /mnt/backup/archieve
 docker compose up -d
 ```
 
-The copies contain the hashes of the passwords, so do not pass them on.
+The copies contain the hashes of the passwords and the keys of the two-factor sign-in, so do not pass them on.
 
 ## Restore
 

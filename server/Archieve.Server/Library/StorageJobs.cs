@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Archieve.Server.Library;
 
@@ -18,16 +19,21 @@ public record StorageJob(
     public const string Failed = "failed";
     public const string Cancelled = "cancelled";
 
+    /// <summary>How often the server ended while this job ran, without being stopped.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Interrupted { get; init; }
+
     public bool IsFinished => State is Done or Failed or Cancelled;
 }
 
 /// <summary>
 /// The queue of conversions. Waiting and running ones are kept in "storage-jobs.json" in the data folder and start
-/// again from the beginning after a restart.
+/// again from the beginning after a restart. One that the server did not survive twice fails.
 /// </summary>
 public class StorageJobs
 {
     private const int MaxListed = 200;
+    private const int MaxInterrupted = 2;
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
@@ -44,15 +50,33 @@ public class StorageJobs
         (_file, _logger) = (file, logger);
         try
         {
-            if (File.Exists(file))
-                _jobs.AddRange((JsonSerializer.Deserialize<List<StorageJob>>(File.ReadAllText(file), Json) ?? [])
+            if (!File.Exists(file))
+                return;
+            _jobs.AddRange((JsonSerializer.Deserialize<List<StorageJob>>(File.ReadAllText(file), Json) ?? [])
                     .Where(j => j is { Current: not null, Target: not null, Title: not null })
-                    .Select(j => j with { State = StorageJob.Waiting, Step = null, Progress = null }));
+                    .Select(Loaded));
+            // At once, so that no interruption is counted twice.
+            Save();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
             logger.LogError(e, "{File} cannot be read. The conversions in it are not run.", file);
         }
+    }
+
+    // What is stored as running was cut off: by a crash, or because it needed too much memory.
+    private static StorageJob Loaded(StorageJob job)
+    {
+        var interrupted = job.Interrupted + (job.State == StorageJob.Running ? 1 : 0);
+        var isGivenUp = interrupted >= MaxInterrupted;
+        return job with
+        {
+            State = isGivenUp ? StorageJob.Failed : StorageJob.Waiting, Step = null, Progress = null,
+            Message = isGivenUp
+                ? "Der Server wurde während dieses Auftrags zweimal beendet. Versuche es noch einmal, wenn genug Arbeitsspeicher frei ist."
+                : null,
+            Interrupted = interrupted,
+        };
     }
 
     public List<StorageJob> Snapshot()
@@ -118,6 +142,16 @@ public class StorageJobs
 
     public void Progress(Guid id, string step, double? progress) =>
         Change(id, j => j with { Step = step, Progress = progress }, save: false);
+
+    /// <summary>Puts the running job back, because the server stops.</summary>
+    public void Requeue(Guid id)
+    {
+        lock (_lock)
+        {
+            _running = null;
+            Change(id, j => j with { State = StorageJob.Waiting, Step = null, Progress = null }, save: true);
+        }
+    }
 
     public void Finish(Guid id, string state, string? message = null, long? newSize = null)
     {

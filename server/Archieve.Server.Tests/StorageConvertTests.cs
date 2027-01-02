@@ -503,6 +503,182 @@ public class StorageConvertTests
     }
 
     [Fact]
+    public async Task A_download_that_never_ends_is_given_up_after_hours()
+    {
+        await using var server = new TestServer();
+        var (admin, finding) = await WaitingForDownloadAsync(server);
+        using var download = server.Services.GetRequiredService<DownloadTracker>().Begin(finding.GameId, "v1.2.7z");
+
+        StorageReport report;
+        do
+        {
+            server.Clock.Advance(TimeSpan.FromHours(6));
+            await Task.Delay(20, Ct);
+            report = await GetAsync(admin);
+        } while (!report.Jobs.All(j => j.IsFinished));
+
+        Assert.Contains("heruntergeladen", Assert.Single(report.Jobs).Message);
+        Assert.True(File.Exists(GamePath(server, "v1.2.7z")));
+        Assert.False(Directory.Exists(GamePath(server, ".archieve")));
+    }
+
+    [Fact]
+    public async Task A_job_that_was_cut_off_twice_fails()
+    {
+        var data = Directory.CreateTempSubdirectory("archieve-jobs-");
+        var file = Path.Join(data.FullName, "storage-jobs.json");
+        // As an older server left it, without a count.
+        await File.WriteAllTextAsync(file, $$"""
+            [{"id":"{{Guid.NewGuid()}}","gameId":"{{Guid.NewGuid()}}","title":"Nordlicht","kind":"convert",
+            "current":"v2.7z","target":"v1-to-v2.7z","state":"waiting","size":1}]
+            """, Ct);
+        StorageJobs Start() => new(file, NullLogger<StorageJobs>.Instance);
+
+        // A normal stop does not count.
+        var jobs = Start();
+        var (job, _) = await jobs.TakeAsync(Ct);
+        jobs.Requeue(job.Id);
+        jobs = Start();
+        Assert.Equal(("waiting", 0), (jobs.Snapshot()[0].State, jobs.Snapshot()[0].Interrupted));
+
+        await jobs.TakeAsync(Ct);
+        jobs = Start();
+        Assert.Equal(("waiting", 1), (jobs.Snapshot()[0].State, jobs.Snapshot()[0].Interrupted));
+        // Another restart before it runs again adds nothing.
+        jobs = Start();
+        Assert.Equal(1, jobs.Snapshot()[0].Interrupted);
+
+        await jobs.TakeAsync(Ct);
+        jobs = Start();
+        Assert.Equal("failed", jobs.Snapshot()[0].State);
+        Assert.Contains("zweimal", jobs.Snapshot()[0].Message);
+        Assert.Empty(Start().Snapshot());
+        data.Delete(recursive: true);
+    }
+
+    [Theory]
+    [InlineData(".archieve")]
+    [InlineData(".archieve/originals")]
+    public async Task Originals_behind_a_link_are_left_alone(string link)
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Skip("Needs a symbolic link.");
+        await using var server = new TestServer();
+        Put(server, "v1.1", "zip", Old());
+        Put(server, "v1.2", "zip", New(), day: 2);
+        var admin = await ScanAsync(server);
+        var finding = Assert.Single(await ProposeAsync(admin));
+        await ConvertAsync(admin, finding);
+        await FinishedAsync(admin);
+        var listed = Assert.Single(await OriginalsAsync(admin));
+        var elsewhere = Path.Join(Directory.CreateTempSubdirectory("archieve-elsewhere-").FullName, "moved");
+        Directory.Move(GamePath(server, link), elsewhere);
+        Directory.CreateSymbolicLink(GamePath(server, link), elsewhere);
+
+        Assert.Empty(await OriginalsAsync(admin));
+        Assert.Equal(HttpStatusCode.NotFound, (await RestoreAsync(admin, listed)).StatusCode);
+        var deleted = await DeleteAsync(admin, new OriginalItem(listed.GameId, listed.Name));
+
+        Assert.Single(deleted.Failed);
+        Assert.Single(Directory.GetFiles(elsewhere, "v1.2.zip", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task A_restore_removes_only_a_package_of_the_game()
+    {
+        await using var server = new TestServer();
+        Put(server, "v1.1", "zip", Old());
+        Put(server, "v1.2", "zip", New(), day: 2);
+        var admin = await ScanAsync(server);
+        await ConvertAsync(admin, Assert.Single(await ProposeAsync(admin)));
+        await FinishedAsync(admin);
+        var foreign = GamePath(server, "notizen.txt");
+        await File.WriteAllTextAsync(foreign, "meins", Ct);
+        StorageOriginals.Write(GamePath(server), "v1.2.zip", new OriginalManifest(
+            DateTime.UtcNow, 1, "notizen.txt", StorageOriginals.StampsOf(foreign)));
+
+        var refused = await RestoreAsync(admin, Assert.Single(await OriginalsAsync(admin)));
+
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Contains("kein Paket", await refused.Content.ReadAsStringAsync(Ct));
+        Assert.True(File.Exists(foreign));
+        Assert.False(File.Exists(GamePath(server, "v1.2.zip")));
+    }
+
+    [Theory]
+    [InlineData("7z", DeletionList)]
+    [InlineData("zip", ".Archieve-Deleted.TXT")]
+    [InlineData("folder", ".ARCHIEVE-DELETED.TXT")]
+    public async Task A_version_with_its_own_list_of_deleted_files_is_not_converted(string format, string name)
+    {
+        await using var server = new TestServer();
+        var after = New();
+        after[name] = Text("meins");
+        Put(server, "v1.1", format, Old());
+        // Files in folders are told apart by size and time, so what stays the same keeps its time.
+        var second = Put(server, "v1.2", format, after, day: format == "folder" ? 1 : 2);
+        var admin = await ScanAsync(server);
+
+        await ConvertAsync(admin, Assert.Single(await ProposeAsync(admin)));
+        var report = await FinishedAsync(admin);
+
+        var job = Assert.Single(report.Jobs);
+        Assert.Equal("failed", job.State);
+        Assert.Contains("enthält selbst", job.Message);
+        Assert.True(Path.Exists(GamePath(server, second)));
+        Assert.False(Directory.Exists(GamePath(server, ".archieve")));
+    }
+
+    [Fact]
+    public async Task An_unknown_packing_method_is_refused()
+    {
+        await using var server = new TestServer();
+        Put(server, "v1.1", "zip", Old());
+        var source = Directory.CreateTempSubdirectory("archieve-source-");
+        WriteFiles(source.FullName, New(), 2);
+        Run(source.FullName, "a", "-tzip", "-mm=xz", GamePath(server, "v1.2.zip"), ".");
+        source.Delete(recursive: true);
+        var admin = await ScanAsync(server);
+
+        await ConvertAsync(admin, Assert.Single(await ProposeAsync(admin)));
+        var report = await FinishedAsync(admin);
+
+        Assert.Contains("„xz“", Assert.Single(report.Jobs).Message);
+        Assert.True(File.Exists(GamePath(server, "v1.2.zip")));
+    }
+
+    [Theory]
+    [InlineData("a.7z", "-m0=PPMd:mem=3000k", 3000L << 10)]
+    [InlineData("a.7z", "-m0=PPMd", 1L << 24)]
+    [InlineData("a.zip", "-mm=PPMd", 256L << 20)]
+    [InlineData("a.zip", "-mm=Deflate", 0L)]
+    public async Task The_memory_of_ppmd_counts(string name, string method, long memory)
+    {
+        var folder = Directory.CreateTempSubdirectory("archieve-list-");
+        // Large enough that 7-Zip does not cut the memory down.
+        await File.WriteAllBytesAsync(Path.Join(folder.FullName, "gross.bin"), new byte[20_000_000], Ct);
+        Run(folder.FullName, "a", method, name, "gross.bin");
+
+        var list = await new SevenZip(null).ListAsync(Path.Join(folder.FullName, name), Ct);
+
+        Assert.Equal((memory, null), (list.Dictionary, list.UnknownMethod));
+        folder.Delete(recursive: true);
+    }
+
+    [Fact]
+    public async Task A_listing_that_is_too_large_is_refused()
+    {
+        var folder = Directory.CreateTempSubdirectory("archieve-list-");
+        WriteFiles(folder.FullName, Old(), 1);
+        Run(folder.FullName, "a", "a.7z", ".");
+        var archive = Path.Join(folder.FullName, "a.7z");
+
+        await Assert.ThrowsAsync<ArchiveTooLargeException>(() => new SevenZip(null, maxEntries: 3).ListAsync(archive, Ct));
+        await Assert.ThrowsAsync<ArchiveTooLargeException>(() => new SevenZip(null, maxListing: 100).ListAsync(archive, Ct));
+        folder.Delete(recursive: true);
+    }
+
+    [Fact]
     public async Task Only_admins_may_convert()
     {
         await using var server = new TestServer();

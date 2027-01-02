@@ -72,6 +72,9 @@ public partial class StorageRenamer
                 throw new Refused($"„{replacedBy}“ wurde seit dem Umwandeln geändert. Archieve löscht es deshalb nicht. Verschiebe es selbst und versuche es noch einmal.");
 
             var before = packages.PackagesOf(game.Folder);
+            // The manifest is only a file, it must not have anything else deleted.
+            if (isThere && before.All(p => p.Name != replacedBy))
+                throw new Refused($"„{replacedBy}“ ist kein Paket dieses Spiels. Archieve löscht es deshalb nicht. Verschiebe es selbst und versuche es noch einmal.");
             var stamps = StorageOriginals.StampsOf(original);
             var isArchive = File.Exists(original);
             var returning = GamePackages.Renamed(

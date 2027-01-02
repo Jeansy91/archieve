@@ -19,6 +19,9 @@ public class StorageConverter(
     // Besides what the files themselves take.
     private const long DiskMargin = 256_000_000;
 
+    // For downloads of the version to pause.
+    private static readonly TimeSpan MaxWait = TimeSpan.FromHours(6);
+
     private const string Changed = "Der Ordner hat sich inzwischen geändert. Prüfe ihn noch einmal.";
 
     private sealed class Refused(string message) : Exception(message);
@@ -72,7 +75,8 @@ public class StorageConverter(
             }
             catch (Exception) when (stoppingToken.IsCancellationRequested)
             {
-                // It stays stored as running and starts again with the server.
+                // It starts again with the server, and this stop does not count against it.
+                jobs.Requeue(job.Id);
                 return;
             }
             catch (Exception) when (cancelled.IsCancellationRequested)
@@ -139,13 +143,28 @@ public class StorageConverter(
         var listings = new Dictionary<string, ArchiveList>();
         foreach (var source in sources.Where(s => s.Package.IsArchive))
         {
-            var list = listings[source.Path] = await sevenZip.ListAsync(source.Path, ct);
+            ArchiveList list;
+            try
+            {
+                list = listings[source.Path] = await sevenZip.ListAsync(source.Path, ct);
+            }
+            catch (ArchiveTooLargeException)
+            {
+                throw new Refused($"„{source.Package.Name}“ enthält zu viele Dateien, um es umzuwandeln.");
+            }
+            if (list.UnknownMethod is { } method)
+                throw new Refused($"„{source.Package.Name}“ ist mit „{method}“ gepackt, das kennt Archieve nicht. Packe die Version neu und versuche es noch einmal.");
+            if (source.Package == complete)
+                CheckNoDeletionList(complete.Name, list.Entries.Select(e => e.Name));
             // Old ZIPs do not say how names are encoded. If two programs read them differently, so may the client.
             if (!list.Entries.Where(e => !e.IsFolder && e.Name != PackageListing.DeletionList).Select(e => e.Name).ToHashSet()
                 .SetEquals(PackageListing.Read(new FileInfo(source.Path)).Files.Keys))
                 throw new Refused($"Archieve kann die Dateinamen in „{source.Package.Name}“ nicht sicher lesen. Packe die Version neu und versuche es noch einmal.");
             CheckMemory(list.Dictionary, $"Zum Entpacken von „{source.Package.Name}“", "");
         }
+
+        if (!complete.IsArchive)
+            CheckNoDeletionList(complete.Name, Directory.EnumerateFiles(sources[^1].Path).Select(f => Path.GetFileName(f)));
 
         var total = sources.Sum(s => listings.TryGetValue(s.Path, out var list)
             ? list.Entries.Sum(e => e.Size)
@@ -296,11 +315,14 @@ public class StorageConverter(
         var original = Path.Join(path, complete.Name);
         var manifest = StorageOriginals.ManifestOf(path, complete.Name);
         var moved = new List<(string From, string To)>();
+        var deadline = time.GetUtcNow() + MaxWait;
 
         while (true)
         {
             while (!downloads.IsIdle(job.GameId, complete.Name))
             {
+                if (time.GetUtcNow() >= deadline)
+                    throw new Refused($"„{complete.Name}“ wird die ganze Zeit heruntergeladen. Archieve hat nach {MaxWait.TotalHours} Stunden aufgegeben. Versuche es später noch einmal.");
                 jobs.Progress(job.Id, "downloads", null);
                 await Task.Delay(TimeSpan.FromMilliseconds(200), time, ct);
             }
@@ -370,6 +392,13 @@ public class StorageConverter(
             Directory.Move(from, to);
         else
             File.Move(from, to);
+    }
+
+    // The update would take it for its own list, and the file would be gone.
+    private static void CheckNoDeletionList(string version, IEnumerable<string> names)
+    {
+        if (names.Contains(PackageListing.DeletionList, StringComparer.OrdinalIgnoreCase))
+            throw new Refused($"„{version}“ enthält selbst eine Datei „{PackageListing.DeletionList}“. Diesen Namen braucht Archieve für Updates. Entferne die Datei aus der Version oder benenne sie um.");
     }
 
     private static void CheckMemory(long needed, string purpose, string advice)

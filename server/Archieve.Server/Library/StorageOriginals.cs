@@ -93,7 +93,9 @@ public class StorageOriginals(GamesFolder folder, IServiceScopeFactory scopes, I
         try
         {
             var root = new DirectoryInfo(FolderOf(game));
-            if (!root.Exists)
+            // A link could lead anywhere, and what lies there would be deleted.
+            if (!root.Exists || root.Attributes.HasFlag(FileAttributes.ReparsePoint)
+                || root.Parent!.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 return found;
             foreach (var file in root.EnumerateFiles("*" + Suffix, new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint }))
             {

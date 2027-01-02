@@ -46,9 +46,14 @@ public partial class DetailsFetcher(
         await _lock.WaitAsync(ct);
         try
         {
-            if (pauses.Paused.Any(name => name != GameMatcher.WikidataName && !IsForTextsOnly(name)))
-                return false;
             await using var scope = scopes.CreateAsyncScope();
+            var grid = scope.ServiceProvider.GetRequiredService<SteamGridDb>();
+            // SteamGridDB is asked before all shops. A short failure is waited for, a lasting one, such as a refused
+            // key, must not slow down the other games.
+            var gridArt = grid.Name + ArtOnly;
+            if (pauses.Paused.Any(name => name != GameMatcher.WikidataName && !IsForTextsOnly(name)
+                && (name != gridArt || pauses.Failures(name) < EnoughTries)))
+                return false;
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
             var textsPaused = pauses.Paused.Any(name => IsForTextsOnly(name) && !name.EndsWith(ArtOnly, StringComparison.Ordinal));
             var reopened = _reopened.ToList();
@@ -57,6 +62,13 @@ public partial class DetailsFetcher(
                     || g.DetailsCheckedAt == null
                     || g.ArtCheckedAt == null || !textsPaused && g.TextsCheckedAt == null))
                 .OrderBy(g => g.Title).Select(g => g.Id).ToListAsync(ct);
+            // After those that lack something, so that new games never wait for an exchange.
+            if (grid.IsConfigured && !pauses.IsPaused(gridArt))
+            {
+                var waiting = await db.Games.Where(g => !g.IsMissing && g.AwaitsGridPictures)
+                    .OrderBy(g => g.Title).Select(g => g.Id).ToListAsync(ct);
+                open.AddRange(waiting.Except(open).ToList());
+            }
             var next = open.Where(id => !_triedInBackground.Contains(id)).Take(1).ToList();
             if (next.Count == 0)
             {
@@ -207,7 +219,10 @@ public partial class DetailsFetcher(
         await media.UpdateAsync(db, game, ct: ct);
         await MatchAsync(db, game, ct);
         if (game.MatchState is not null)
+        {
             await LoadAsync(scope, db, game, ct);
+            await ExchangeForGridPicturesAsync(scope, db, game, ct);
+        }
     }
 
     /// <summary>Loads what is still missing for the entry of a game.</summary>
@@ -222,6 +237,7 @@ public partial class DetailsFetcher(
                 game.TextsCheckedAt ??= now;
                 game.ArtCheckedAt ??= now;
                 game.SmallPictures = false;
+                game.AwaitsGridPictures = false;
                 game.CoverCheckedAt ??= now;
                 game.WriterCheckedAt ??= now;
                 return Task.CompletedTask;

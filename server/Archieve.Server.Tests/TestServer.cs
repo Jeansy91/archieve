@@ -16,9 +16,11 @@ namespace Archieve.Server.Tests;
 /// <param name="web">Answers in place of the cover websites. Tests never reach the real ones.</param>
 /// <param name="network">Leaves the real HTTP handlers in place, only for tests with a server of their own.</param>
 /// <param name="environment">Null for the default, "Development".</param>
+/// <param name="gridKey">The key of SteamGridDB, empty for none.</param>
 public sealed class TestServer(
     int attemptsPerMinute = 1000, FakeWeb? web = null, IDescriptionWriter? writer = null, bool network = false,
-    ILoggerProvider? logs = null, string? environment = null)
+    ILoggerProvider? logs = null, string? environment = null,
+    string gridKey = FakeWeb.Key)
     : WebApplicationFactory<Program>
 {
     public const string Password = "ein gutes Passwort";
@@ -47,7 +49,7 @@ public sealed class TestServer(
         builder.UseSetting("ARCHIEVE_MORE_GAMES", MoreGames);
         builder.UseSetting("ARCHIEVE_CLIENT", Client);
         builder.UseSetting("ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE", attemptsPerMinute.ToString());
-        builder.UseSetting("ARCHIEVE_STEAMGRIDDB_KEY", FakeWeb.Key);
+        builder.UseSetting("ARCHIEVE_STEAMGRIDDB_KEY", gridKey);
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<TimeProvider>(Clock);

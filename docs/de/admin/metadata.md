@@ -4,7 +4,7 @@ Archieve sucht zu jedem Spiel ein Cover, Banner, Logo, Screenshots, Genre, Entwi
 
 ## Zuordnung
 
-Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Hast du [IGDB](#igdb) eingerichtet, hilft es bei Spielen, die danach noch unsicher sind. Alles, was aus dem Netz kommt, folgt diesem Eintrag, außer ein Admin [wählt Bilder von Hand](#bilder-von-hand-auswählen).
+Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG. Außerdem fragt es Wikidata, um Spiele zu finden, die dort anders heißen. Hast du [IGDB](#igdb) eingerichtet, hilft es bei Spielen, die danach noch unsicher sind. Alles, was aus dem Netz kommt, folgt diesem Eintrag, außer ein Admin [wählt Bilder von Hand](#bilder-von-hand-auswählen).
 
 Bei einer großen Bibliothek kann die erste Zuordnung eine Stunde oder länger dauern, weil Steam und Wikidata die Zahl der Anfragen begrenzen. Sie läuft von selbst im Hintergrund weiter.
 
@@ -15,7 +15,7 @@ Admins finden unsichere Spiele unter **Verwaltung** > **Spiele** > **Nicht zugeo
 
 ### Welche Einträge sind dieses Spiel
 
-Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zum Beispiel die von Steam und von GOG. Fehlt deiner, suche nach einem anderen Begriff oder füge die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata ein. Ist [IGDB](#igdb) eingerichtet, werden seine Einträge auch bei jedem Spiel angeboten, und Adressen wie `https://www.igdb.com/games/...` gehen ebenfalls. Titel und Ordner des Spiels bleiben.
+Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zum Beispiel die von Steam und von GOG. Fehlt deiner, suche nach einem anderen Begriff oder füge die Adresse einer Seite bei Steam oder GOG ein. Ist [IGDB](#igdb) eingerichtet, werden seine Einträge auch bei jedem Spiel angeboten, und Adressen wie `https://www.igdb.com/games/...` gehen ebenfalls. Titel und Ordner des Spiels bleiben.
 
 - Markierst du nichts, sucht Archieve für dieses Spiel nichts mehr. Es gilt als zugeordnet und lässt sich freigeben.
 - **Automatisch suchen** gibt ein Spiel, über das du entschieden hast, wieder an Archieve.
@@ -135,9 +135,17 @@ Der Pfad gilt ab dem Ordner des installierten Spiels. `linux` und `mac` gehen ge
 
 ## Beschreibungen
 
-Archieve sammelt deutsche und englische Texte von Steam, GOG und Wikipedia, dazu englische von [IGDB](#igdb), soweit sie zu den Einträgen gehören, und zeigt den ersten davon aufgeräumt an. Jeder Nutzer wählt eine [Sprache](../user/account.md#sprache-der-beschreibungen).
+Archieve sammelt deutsche und englische Texte von Steam und GOG, dazu englische von [IGDB](#igdb), soweit sie zu den Einträgen gehören, und zeigt den ersten davon aufgeräumt an. Jeder Nutzer wählt eine [Sprache](../user/account.md#sprache-der-beschreibungen).
 
 Mit **Beschreibung bearbeiten** auf dem Reiter **Metadaten** schreiben Admins einen eigenen Text in Markdown. Der gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Eine [KI](ai-texts.md) kann aus den Quellen einheitliche Texte schreiben.
+
+### Update von einer Version mit Wikipedia
+
+Wikipedia ist keine Quelle mehr. Für deine vorhandenen Spiele heißt das:
+
+- Einträge von Wikipedia und Wikidata fallen weg. Hat ein Spiel danach keinen Eintrag mehr, sucht Archieve neu. Findet es nichts Sicheres, fehlt das Spiel in der Bibliothek, bis du es unter **Nicht zugeordnet** zuordnest oder ohne Eintrag bestätigst.
+- Direkt aus Wikipedia übernommene Texte verschwinden oder werden durch Texte der Shops ersetzt.
+- Deine eigenen Texte und Texte der KI bleiben. Ein Text der KI, der Wikipedia genutzt hat, behält den Link zum Artikel, bis er neu geschrieben wird.
 
 ## Edition
 

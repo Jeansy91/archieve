@@ -7,17 +7,18 @@ namespace Archieve.Server.Library;
 /// </summary>
 public static class GameEvidence
 {
-    public static bool IsSure(Game game, Candidate entry) =>
-        entry.Names.Any(n => TitleMatch.IsSame(TitleOf(game), n)) && Near(game.Year is { } year ? [year] : [], entry.Years);
+    public static bool IsSure(Game game, Candidate entry) => IsSure(game, entry.Names, entry.Years);
+
+    public static bool IsSure(Game game, List<string> names, List<int> years) =>
+        names.Any(n => TitleMatch.IsSame(TitleOf(game), n)) && Near(game.Year is { } year ? [year] : [], years);
 
     public static string TitleOf(Game game) => TitleMatch.Versioned(game.Title, game.Edition);
 
-    /// <summary>Whether another shop or article is about the same game as the entry it belongs to.</summary>
-    public static bool FitsTo(Candidate entry, Game game, string? wikidata, IEnumerable<string> names, List<int> years)
+    /// <summary>Whether another shop's page is about the same game as the entry it belongs to.</summary>
+    public static bool FitsTo(Candidate entry, Game game, IEnumerable<string> names, List<int> years)
     {
         var known = entry.Names.Append(TitleOf(game)).ToList();
-        return wikidata is not null && wikidata == entry.Entity?.Id
-            || names.Any(n => known.Any(k => TitleMatch.IsSame(k, n))) && Near(entry.Years, years);
+        return names.Any(n => known.Any(k => TitleMatch.IsSame(k, n))) && Near(entry.Years, years);
     }
 
     // Without a known year on one side there is nothing that speaks against it.

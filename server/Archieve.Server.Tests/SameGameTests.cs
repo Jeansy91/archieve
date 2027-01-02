@@ -35,7 +35,6 @@ public class SameGameTests
                     {
                         P577 = (years ?? []).Select(year => new { mainsnak = new { datavalue = new { value = new { time = $"+{year}-01-01T00:00:00Z" } } } }),
                     },
-                    sitelinks = new { dewiki = new { title = "Portal (Computerspiel)" } },
                 },
             },
         });
@@ -81,7 +80,6 @@ public class SameGameTests
         if (used)
         {
             Assert.Contains(writer.Calls[0].Sources, s => s.Source == "steam:400");
-            Assert.Contains(writer.Calls[0].Sources, s => s.Source.StartsWith("wikipedia:de:", StringComparison.Ordinal));
             Assert.Empty(await UnsureAsync(admin));
         }
         else
@@ -111,7 +109,6 @@ public class SameGameTests
         Assert.True(await WriteAsync(server));
         var sources = Assert.Single(writer.Calls).Sources.Select(s => s.Source).Distinct().ToList();
         Assert.Contains("steam:400", sources);
-        Assert.Contains("wikipedia:de:Portal_(Computerspiel)", sources);
         Assert.DoesNotContain("gog:9", sources);
         // Only what the AI got is named.
         Assert.Equal(string.Join(' ', sources), (await PageAsync(admin, id)).DescriptionSources);

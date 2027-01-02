@@ -64,7 +64,7 @@ Covers, texts and a readable <code>game.nfo</code> lie next to each game. Game f
 <br><br>
 <b>A page for every game</b>
 <br><br>
-Pictures and descriptions from Steam, GOG and Wikipedia, in German or English, and from IGDB if you set it up. You correct what does not fit.
+Pictures and descriptions from Steam and GOG, in German or English, and from IGDB if you set it up. You correct what does not fit.
 <br><br>
 <a href="docs/admin/metadata.md">Covers, details and matching</a>
 <br><br>
@@ -276,7 +276,7 @@ Accounts are the only thing that exists solely in the database. It is copied eve
 
 ## Privacy
 
-There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG, Wikidata and Wikipedia, and to SteamGridDB if you set a key. If you set up IGDB, it gets titles and search texts, and Twitch the access data. An AI gets titles and the texts found only if you set one up. More: [privacy and security](docs/admin/privacy.md).
+There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG and Wikidata, and to SteamGridDB if you set a key. If you set up IGDB, it gets titles and search texts, and Twitch the access data. An AI gets titles and the texts found only if you set one up. More: [privacy and security](docs/admin/privacy.md).
 
 ## Planned
 

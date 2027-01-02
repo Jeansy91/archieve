@@ -9,11 +9,13 @@ There is no telemetry, no account with us and no cloud. Your browser and the cli
 | Steam, GOG | for each game | the title, to find covers, details and texts |
 | Steam, GOG, Wikidata | when somebody searches for a [wish](wishes.md) | the search text |
 | Steam, GOG | for prices of wishes, at most once a day | the number or title of the game |
-| Wikidata, Wikipedia | for each game | the title |
+| Wikidata | for each game | the title, to find games that are called differently at Steam or GOG |
 | SteamGridDB | only with your key | the title |
 | Twitch | only if you set up [IGDB](metadata.md#igdb) | its Client-ID and Client-Secret |
 | IGDB | only if you set it up | the title of uncertain games and of games whose texts are collected, and the search text on the matching page |
 | The AI provider you choose | only if you set it up | title, edition and the texts found |
+
+Wikipedia is not asked any more.
 
 These services also see the address of your internet connection. For a single game you can prevent the lookup by marking no entry in its [matching](metadata.md#matching), but the first lookup happens soon after the game is added. There is no switch for the whole library yet.
 

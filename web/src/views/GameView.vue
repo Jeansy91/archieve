@@ -10,13 +10,14 @@ import MediaViewer from "../MediaViewer.vue";
 import PictureStrip from "../PictureStrip.vue";
 import RemoteInstall from "../RemoteInstall.vue";
 import StatusNote from "../StatusNote.vue";
+import ShopIcon from "../ShopIcon.vue";
+import ShopLinks from "../ShopLinks.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, type GamePage, type GameVersion, type GameVersions, type MatchLink } from "../lib/api";
+import { api, type GamePage, type GameVersion, type GameVersions } from "../lib/api";
 import { inClient } from "../lib/client";
 import { originOf } from "../lib/description";
 import { formatSize } from "../lib/games";
-import { shopName } from "../lib/matching";
 import { manages, session } from "../lib/session";
 
 const props = defineProps<{ id: string }>();
@@ -47,7 +48,7 @@ const showOlder = ref(false);
 
 const matchRow = "Zuordnung";
 const picturesRow = "Bilder";
-const shopOf = (entry: MatchLink) => shopName(entry.source) ?? entry.name ?? "Eintrag";
+const originRow = "Herkunft";
 
 const facts = computed((): [string, string | number | GameVersion[]][] => {
   if (!game.value) return [];
@@ -57,7 +58,7 @@ const facts = computed((): [string, string | number | GameVersion[]][] => {
     ["Genre", genre],
     ["Erschienen", year],
     ["Entwickler", developer],
-    ["Herkunft", isGog ? "GOG" : ""],
+    [originRow, isGog ? "GOG" : ""],
     // The links themselves come from the game, the number only decides whether the row shows.
     [matchRow, match.texts.length],
     [picturesRow, match.pictures.length],
@@ -184,12 +185,9 @@ watch(
               </dt>
               <dt v-else>{{ name }}</dt>
               <dd v-if="name === matchRow || name === picturesRow">
-                <template v-for="(entry, i) in name === matchRow ? game.match.texts : game.match.pictures" :key="entry.source">
-                  <template v-if="i">, </template>
-                  <a v-if="entry.address" :href="entry.address" :title="entry.name ?? undefined" target="_blank" rel="noopener noreferrer">{{ shopOf(entry) }}</a>
-                  <span v-else :title="entry.name ?? undefined">{{ shopOf(entry) }}</span>
-                </template>
+                <ShopLinks :links="name === matchRow ? game.match.texts : game.match.pictures" />
               </dd>
+              <dd v-else-if="name === originRow"><ShopIcon name="GOG" labelled /></dd>
               <dd v-else-if="Array.isArray(value)" v-show="name !== olderVersions || showOlder">
                 <ul>
                   <li v-for="v in value" :key="`${v.system} ${v.version}`">{{ v.version }} <SystemIcon :system="v.system" /></li>

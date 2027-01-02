@@ -51,7 +51,7 @@ public sealed class SteamLimit(int permits, TimeSpan window, int reserve) : Requ
     }
 }
 
-/// <summary>Wikidata and Wikipedia refuse programs that ask too often. One limit for both.</summary>
+/// <summary>Wikidata refuses programs that ask too often.</summary>
 public sealed class WikimediaLimit(int permits, TimeSpan window, int reserve) : RequestLimit(permits, window, reserve)
 {
     // Measured: with a contact address in the User-Agent, 90 requests in two minutes were fine. Without one, Wikidata

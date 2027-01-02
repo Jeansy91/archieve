@@ -15,9 +15,10 @@ namespace Archieve.Server.Tests;
 /// <summary>The real server with its own empty database and a clock the test can move.</summary>
 /// <param name="web">Answers in place of the cover websites. Tests never reach the real ones.</param>
 /// <param name="network">Leaves the real HTTP handlers in place, only for tests with a server of their own.</param>
+/// <param name="environment">Null for the default, "Development".</param>
 public sealed class TestServer(
     int attemptsPerMinute = 1000, FakeWeb? web = null, IDescriptionWriter? writer = null, bool network = false,
-    ILoggerProvider? logs = null)
+    ILoggerProvider? logs = null, string? environment = null)
     : WebApplicationFactory<Program>
 {
     public const string Password = "ein gutes Passwort";
@@ -39,6 +40,8 @@ public sealed class TestServer(
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        if (environment is not null)
+            builder.UseEnvironment(environment);
         builder.UseSetting("ARCHIEVE_DATA", _data);
         builder.UseSetting("ARCHIEVE_GAMES", Games);
         builder.UseSetting("ARCHIEVE_MORE_GAMES", MoreGames);

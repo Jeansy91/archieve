@@ -5,6 +5,8 @@ import FoldArt from "../FoldArt.vue";
 import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
 import { api, ApiError, type User } from "../lib/api";
+import { inClient } from "../lib/client";
+import { getPasskey, passkeyProblem } from "../lib/passkeys";
 import { leaveServer, session, signedIn } from "../lib/session";
 
 const props = defineProps<{ mode: "setup" | "login" | "register" }>();
@@ -28,6 +30,7 @@ const wanted = props.mode === "login" && typeof state === "string" && state.star
 const text = computed(() => (wanted ? { ...texts.login, intro: "Danach geht es weiter zu der Seite, die du öffnen wolltest." } : texts[props.mode]));
 const isNew = computed(() => props.mode !== "login");
 
+const passkeys = props.mode === "login" && !inClient && !passkeyProblem();
 const router = useRouter();
 const route = useRoute();
 const { busy, error, run } = useAction();
@@ -86,6 +89,17 @@ async function login(): Promise<User | undefined> {
   }
 }
 
+async function enter(user: User) {
+  signedIn(user);
+  await router.push(wanted ?? "/");
+}
+
+const withPasskey = () =>
+  run(async () => {
+    const { token, options } = await api.passkeyLoginOptions();
+    await enter(await api.passkeyLogin(token, await getPasskey(options)));
+  });
+
 async function changeServer() {
   await leaveServer();
   await router.push({ name: "connect" });
@@ -99,9 +113,7 @@ const submit = () =>
         : props.mode === "register"
           ? await api.register(route.hash.slice(1), name.value, password.value)
           : await login();
-    if (!user) return;
-    signedIn(user);
-    await router.push(wanted ?? "/");
+    if (user) await enter(user);
   });
 </script>
 
@@ -135,6 +147,7 @@ const submit = () =>
         </label>
         <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
         <button :disabled="busy">{{ text.button }}</button>
+        <button v-if="passkeys" type="button" class="quiet" :disabled="busy" @click="withPasskey">Mit Passkey anmelden</button>
       </form>
       <form v-else @submit.prevent="submit">
         <label v-if="recovery">

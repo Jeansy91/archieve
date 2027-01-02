@@ -19,7 +19,7 @@ public static class TwoFactorEndpoints
         "Der Code stimmt nicht oder wurde schon benutzt. Warte auf den nächsten und versuche es noch einmal.";
     public const string Locked = "Zu viele falsche Codes. Warte 15 Minuten oder nimm einen Wiederherstellungscode.";
 
-    private const string WrongPassword = "Das aktuelle Passwort ist falsch.";
+    public const string WrongPassword = "Das aktuelle Passwort ist falsch.";
     private const string AlreadyOn = "Die Zwei-Faktor-Anmeldung ist schon eingeschaltet.";
     private const string NotOn = "Die Zwei-Faktor-Anmeldung ist nicht eingeschaltet.";
 
@@ -123,10 +123,10 @@ public static class TwoFactorEndpoints
         return Results.NoContent();
     }
 
-    private static bool HasPassword(User user, string? password, IPasswordHasher<User> hasher) =>
+    internal static bool HasPassword(User user, string? password, IPasswordHasher<User> hasher) =>
         hasher.VerifyHashedPassword(user, user.PasswordHash, password ?? "") != PasswordVerificationResult.Failed;
 
-    private static async Task<IResult?> CheckCodeAsync(User user, string? code, ArchieveDb db, TwoFactor twoFactor)
+    internal static async Task<IResult?> CheckCodeAsync(User user, string? code, ArchieveDb db, TwoFactor twoFactor)
     {
         // Read again inside the transaction, another request may have turned it off or on.
         await db.Entry(user).ReloadAsync();

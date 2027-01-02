@@ -15,7 +15,7 @@ const web = session.server + useRouter().resolve({ name: "account" }).href;
 
     <section class="card">
       <h2>Passwort und Sicherheit</h2>
-      <p>Dein Passwort und die Zwei-Faktor-Anmeldung änderst du im Web. Beim ersten Mal meldest du dich dort an.</p>
+      <p>Passwort, Zwei-Faktor-Anmeldung und Passkeys änderst du im Web. Beim ersten Mal meldest du dich dort an.</p>
       <a :href="web" target="_blank" rel="noopener noreferrer">Im Web öffnen</a>
     </section>
   </main>

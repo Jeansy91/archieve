@@ -14,7 +14,7 @@ Der Link gilt 7 Tage und für genau ein Konto. Solange ihn niemand benutzt hat, 
 | | Nutzer | Admin |
 |---|---|---|
 | Alle Spiele der Bibliothek sehen, laden und installieren | ja | ja |
-| Eigenes Passwort, eigene [Zwei-Faktor-Anmeldung](../user/account.md#zwei-faktor-anmeldung) und Sprache ändern | ja | ja |
+| Eigenes Passwort, eigene [Zwei-Faktor-Anmeldung](../user/account.md#zwei-faktor-anmeldung), [Passkeys](../user/account.md#passkeys) und Sprache ändern | ja | ja |
 | [Sich Spiele wünschen](../user/wishes.md) | ja | ja |
 | Ordner einlesen, Spiele bearbeiten und freigeben, Zuordnung, KI, über Wünsche entscheiden | nein | ja |
 | Andere einladen, löschen, zu Admins machen und ihre Zwei-Faktor-Anmeldung zurücksetzen | nein | ja |
@@ -31,6 +31,6 @@ Hat der einzige Admin sein Passwort vergessen: [von vorn anfangen](troubleshooti
 
 ## Handy verloren
 
-Wer die Zwei-Faktor-Anmeldung eingeschaltet hat, trägt in der Liste das Zeichen **2FA**. Sind Handy und Wiederherstellungscodes weg, klicke auf **2FA zurücksetzen**. Danach reicht wieder das Passwort, und die Person kann sie neu einrichten. Vergewissere dich vorher, dass die Bitte wirklich von ihr kommt.
+Wer die Zwei-Faktor-Anmeldung eingeschaltet hat, trägt in der Liste das Zeichen **2FA**. Sind Handy und Wiederherstellungscodes weg, klicke auf **2FA zurücksetzen**. Danach reicht wieder das Passwort, und die Person kann sie neu einrichten. Passkeys bleiben, den des verlorenen Handys löscht die Person in ihrem Konto. Vergewissere dich vorher, dass die Bitte wirklich von ihr kommt.
 
 Bist du der einzige Admin, setzt du deine eigene [auf dem Server](troubleshooting.md#der-einzige-admin-hat-sein-handy-verloren) zurück.

@@ -7,4 +7,4 @@ Dieses Handbuch ist für alle mit einem Konto auf einem Archieve-Server. Wie man
 - [Wünsche](wishes.md): ein Spiel wünschen, das noch fehlt.
 - [Windows-Client](windows-client.md): Spiele installieren und spielen.
 - [Aus dem Web installieren](install-from-web.md): eine Installation auf deinem PC im Browser oder am Handy starten.
-- [Dein Konto](account.md): Passwort, Zwei-Faktor-Anmeldung und Sprache.
+- [Dein Konto](account.md): Passwort, Zwei-Faktor-Anmeldung, Passkeys und Sprache.

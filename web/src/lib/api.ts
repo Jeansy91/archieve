@@ -32,6 +32,21 @@ export interface RecoveryCodes {
   recoveryCodes: string[];
 }
 
+export interface Passkey {
+  id: string;
+  name: string;
+  /** The host name it works under. */
+  rpId: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** What the browser is asked with. The token goes back with its answer. */
+export interface Ceremony<T> {
+  token: string;
+  options: T;
+}
+
 export interface Status {
   setupRequired: boolean;
   user: User | null;
@@ -676,6 +691,14 @@ export const api = {
     request<RecoveryCodes>("POST", "/account/two-factor/recovery-codes", { password, code }),
   disableTwoFactor: (password: string, code: string) =>
     request<void>("POST", "/account/two-factor/disable", { password, code }),
+  passkeys: () => request<Passkey[]>("GET", "/account/passkeys"),
+  passkeyOptions: (password: string, code?: string) =>
+    request<Ceremony<PublicKeyCredentialCreationOptionsJSON>>("POST", "/account/passkeys/options", { password, code }),
+  addPasskey: (token: string, name: string, credential: object) =>
+    request<Passkey>("POST", "/account/passkeys", { token, name, credential }),
+  deletePasskey: (id: string) => request<void>("DELETE", `/account/passkeys/${id}`),
+  passkeyLoginOptions: () => request<Ceremony<PublicKeyCredentialRequestOptionsJSON>>("POST", "/login/passkey/options"),
+  passkeyLogin: (token: string, credential: object) => request<User>("POST", "/login/passkey", { token, credential }),
   library,
   game: (id: string) => page("GET", `/games/${id}`),
   /** With `all`, admins also get the hidden ones. */

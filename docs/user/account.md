@@ -2,7 +2,7 @@
 
 In the browser, click your name in the top bar.
 
-In the [Windows client](windows-client.md), click your name, then **Kontoeinstellungen** (account settings). There you choose the language of the descriptions. You change your password and the two-factor sign-in only in the browser: **Im Web öffnen** (open on the web) takes you there, and the first time you sign in there. **Abmelden** (sign out) is under your name too.
+In the [Windows client](windows-client.md), click your name, then **Kontoeinstellungen** (account settings). There you choose the language of the descriptions. You change your password, the two-factor sign-in and passkeys only in the browser: **Im Web öffnen** (open on the web) takes you there, and the first time you sign in there. **Abmelden** (sign out) is under your name too.
 
 ## Language of the descriptions
 
@@ -26,6 +26,20 @@ From then on, the browser and the Windows client ask for a code after your passw
 **Lost your phone?** Click **Wiederherstellungscode verwenden** (use a recovery code) when signing in. Each of them works once. In your account you see how many are left, and create new ones, which replaces the old. Without recovery codes, ask an admin to [reset it](../admin/users.md#lost-phone).
 
 If a code is never accepted, check that phone and server show the same time. Codes depend on it.
+
+## Passkeys
+
+With a passkey you sign in with the fingerprint, face or PIN of your device, without typing a password or code. It is kept by your phone, your computer, your password manager or a security key. You can have several.
+
+1. Under **Passkeys**, click **Passkey hinzufügen** (add).
+2. Enter your password, a code if you use the two-factor sign-in, and a name that tells you later which one it is.
+3. Your browser asks where to keep the passkey and for your fingerprint, face or PIN.
+
+From then on, **Mit Passkey anmelden** on the sign-in page is enough. It counts as both factors, so no code is asked. Your password stays valid. The Windows client does not know passkeys: sign in there with your password, and a code if you use one.
+
+Passkeys have two conditions, set by the browsers: the address starts with `https://`, and it has a name, not an IP address such as `192.168.1.20`. If they are not met, your account page says so. A passkey belongs to the address where you made it. Under another address, it does not work.
+
+If you lose a device, delete its passkey in your account. Changing the password does not do that.
 
 ## Delete your account
 

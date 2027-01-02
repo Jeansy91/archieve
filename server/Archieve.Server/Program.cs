@@ -116,6 +116,7 @@ services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.AddSingleton<SetupToken>();
 services.AddSingleton<TwoFactorGuard>();
 services.AddScoped<TwoFactor>();
+services.AddSingleton<PasskeyChallenges>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
 
@@ -200,6 +201,7 @@ api.MapGet("/health", () => Results.Ok());
 AccountEndpoints.Map(api);
 AdminEndpoints.Map(api);
 TwoFactorEndpoints.Map(api);
+PasskeyEndpoints.Map(api);
 LibraryEndpoints.Map(api);
 ManageEndpoints.Map(api);
 StorageEndpoints.Map(api);

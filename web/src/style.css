@@ -3614,6 +3614,11 @@ button.text:hover:not(:disabled) {
 .rows small {
   display: block;
 }
+/* Account: passkeys (PasskeyCard.vue). Names and hosts can be long. */
+.passkeys {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
 /* Settings: the drives with games (StorageCard.vue). Paths and titles can be long. */
 .storage {
   grid-template-columns: minmax(0, 1fr);

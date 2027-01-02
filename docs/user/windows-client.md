@@ -69,7 +69,13 @@ Admins also see **Im Web bearbeiten** (edit in the browser) at the top right of 
 
 An open folder has a bar that shows how much of the drive your games take (**Spiele**), how much everything else takes (**Anderes**) and how much is free (**Frei**). Below it are the games in the folder with their size and when you last played them, sorted by size, by **Zuletzt gespielt** (last played) or by name. The sizes of big games can take a moment.
 
-To make room, tick games and click **Deinstallieren** below the list. They are removed one after the other, see [Remove a game](#remove-a-game). Games that are running or being installed or updated cannot be ticked.
+To make room, tick games and click **Deinstallieren** below the list. They are removed one after the other, see [Remove a game](#remove-a-game). Games that are running or being installed, updated or moved cannot be ticked.
+
+To move games to another drive, as in Steam, tick them and click **Verschieben** (move). Choose the folder they go to. A drive with too little space or one that cannot be reached cannot be chosen. With only one drive, **Laufwerk hinzufügen** adds another one first.
+
+The games are moved one after the other, and you can go on using the client meanwhile. The list, the bar on the left and the page of a game show how far it is. While a game is being moved, you cannot play, update or uninstall it. One that is still waiting can be played. **Abbrechen** stops a move.
+
+The original is only deleted once everything is copied. If something goes wrong, or the client or the computer stops in the middle, the game is still there in its old folder. The list then shows what happened: **Nochmal** (again) tries once more, **Verwerfen** (dismiss) removes the message.
 
 Games that are still in a folder you have changed or removed are listed under that folder, marked **Nicht mehr in der Liste** (no longer in the list).
 

@@ -8,7 +8,7 @@ import { useAction } from "./lib/action";
 import { told } from "./lib/api";
 import { client, type InstalledGame } from "./lib/client";
 import { collator, hasWords } from "./lib/games";
-import { blocked, installed, percentOf, pictureOf, progressOf, refresh, working } from "./lib/installed";
+import { dueMove, installed, moveText, percentOf, pictureOf, progressOf, refresh, startable, working } from "./lib/installed";
 import { updateOf } from "./lib/updates";
 
 const props = defineProps<{ /** The server cannot be reached, so there is no page to go to. */ offline: boolean }>();
@@ -39,12 +39,20 @@ function rowOf(game: InstalledGame) {
   const updateNote = game.update?.status === "failed" ? "Update unterbrochen" : null;
   const waitNote = job.status === "waiting" ? (installed.paused ? "Pausiert" : "Wartet") : null;
   const hint = available && game.status === "ready" ? "Update verfügbar" : null;
+  const move = dueMove(game);
+  const moveNote = move ? moveText(move) : game.moving ? "Verschieben gescheitert" : null;
+  const bar =
+    move?.status === "moving"
+      ? { label: "Verschieben", percent: percentOf(move) }
+      : working(job)
+        ? { label: job.status === "loading" ? "Download" : "Entpacken", percent: percentOf(job) }
+        : null;
   return {
     game,
-    job,
+    bar,
     available,
-    note: busyNote ?? updateNote ?? waitNote ?? hint ?? notes[game.status],
-    mark: game.update?.status === "failed" ? "failed" : hint ? "update" : "",
+    note: busyNote ?? updateNote ?? waitNote ?? moveNote ?? hint ?? notes[game.status],
+    mark: game.update?.status === "failed" || game.moving?.status === "failed" ? "failed" : hint ? "update" : "",
   };
 }
 const rows = computed(() => games.value.map(rowOf));
@@ -61,7 +69,7 @@ const act = (work: () => Promise<unknown>) =>
     <h2><span>Installiert</span> <small>{{ installed.games.length }}</small></h2>
     <input v-model="query" type="search" aria-label="Installierte Spiele durchsuchen" placeholder="Suchen" />
     <ul>
-      <li v-for="{ game, job, available, note, mark } in rows" :key="game.id" :class="[game.status, mark]">
+      <li v-for="{ game, bar, available, note, mark } in rows" :key="game.id" :class="[game.status, mark]">
         <component
           :is="offline ? 'div' : RouterLink"
           v-bind="offline ? {} : { to: { name: 'game', params: { id: game.id } } }"
@@ -72,8 +80,8 @@ const act = (work: () => Promise<unknown>) =>
           <span class="text">
             <b>{{ game.title }}</b>
             <small v-if="note">{{ note }}</small>
-            <span v-if="working(job)" class="done" role="progressbar" :aria-label="job.status === 'loading' ? 'Download' : 'Entpacken'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percentOf(job)">
-              <span :style="{ width: `${percentOf(job) ?? 0}%` }" />
+            <span v-if="bar" class="done" role="progressbar" :aria-label="bar.label" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="bar.percent">
+              <span :style="{ width: `${bar.percent ?? 0}%` }" />
             </span>
           </span>
         </component>
@@ -81,7 +89,7 @@ const act = (work: () => Promise<unknown>) =>
           <button v-if="available" class="icon" :disabled="busy" :aria-label="`${game.title} aktualisieren`" title="Aktualisieren" @click="act(() => client.update(game.id, available.version))">
             <MediaIcon name="update" />
           </button>
-          <button v-if="game.status === 'ready' && game.program && !blocked(game.update)" class="icon" :disabled="busy" :aria-label="`${game.title} starten`" @click="act(() => client.start(game.id))">
+          <button v-if="game.program && startable(game)" class="icon" :disabled="busy" :aria-label="`${game.title} starten`" @click="act(() => client.start(game.id))">
             <MediaIcon name="play" />
           </button>
         </span>

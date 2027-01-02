@@ -1203,7 +1203,7 @@ fn peak(stages: &[Stage]) -> u64 {
     most
 }
 
-fn on_disk(size: u64) -> u64 {
+pub(super) fn on_disk(size: u64) -> u64 {
     size.div_ceil(CLUSTER).saturating_mul(CLUSTER)
 }
 
@@ -1220,7 +1220,7 @@ pub(super) fn usage(folder: &Path) -> u64 {
 }
 
 /// Like `formatSize` of the web interface. `up` rounds up instead of to the nearest.
-fn format_size(bytes: u64, up: bool) -> String {
+pub(super) fn format_size(bytes: u64, up: bool) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
     let mut unit = 0;

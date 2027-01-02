@@ -16,7 +16,7 @@ export function watchSpace(needed: () => boolean = () => true) {
     // As text, because the overview is replaced with every bit of progress.
     () =>
       needed()
-        ? JSON.stringify([installed.folders.map((f) => f.path), installed.games.map((g) => [g.id, isInstalled(g)])])
+        ? JSON.stringify([installed.folders.map((f) => f.path), installed.games.map((g) => [g.id, isInstalled(g), g.folder])])
         : "",
     // Each folder on its own, so that a slow drive holds nothing up.
     (now) => now && installed.folders.forEach(({ path }) => void loadSpace(path)),

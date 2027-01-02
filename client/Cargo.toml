@@ -53,6 +53,10 @@ zbus = { version = "5", default-features = false, features = ["blocking-api", "a
 [dev-dependencies]
 tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 
+# The test of the shortcuts looks at the pixels of their icons.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Graphics_Gdi"] }
+
 [profile.release]
 strip = true
 lto = "thin"

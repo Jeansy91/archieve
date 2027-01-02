@@ -4205,8 +4205,15 @@ h1:focus:not(:focus-visible) {
 .storage .tabs .tab {
   flex-basis: 13rem;
 }
+/* A fixed last column, so that rows with one and two buttons line up. */
 .game-rows.findings > li {
-  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.35fr) auto;
+  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.35fr) 16.5rem;
+}
+.findings .say {
+  gap: 0.4rem;
+}
+.findings .say .pair {
+  display: grid;
 }
 .findings .say .from {
   color: var(--muted);
@@ -4216,6 +4223,27 @@ h1:focus:not(:focus-visible) {
 }
 .findings .say .to {
   color: var(--ok);
+}
+.storage :focus-visible {
+  scroll-margin-bottom: 9rem;
+}
+.rename-notes {
+  justify-self: stretch;
+  position: sticky;
+  z-index: 3;
+  display: grid;
+  gap: 0.5rem;
+  max-height: 45vh;
+  padding: 0.5rem 0;
+  overflow: hidden auto;
+  background: var(--bg);
+}
+.rename-notes .failures {
+  display: grid;
+  gap: 0.3rem;
+}
+.rename-notes .failures > span {
+  display: block;
 }
 form.rules {
   gap: 2rem;
@@ -4279,7 +4307,8 @@ form.rules {
 }
 /* A row of a game: the cover at the left, everything else below each other. */
 @media (max-width: 75rem) {
-  .game-rows > li:is(li, .match, .ready) {
+  .game-rows > li:is(li, .match, .ready),
+  .game-rows.findings > li {
     grid-template-columns: 3.2rem minmax(0, 1fr);
   }
   .game-rows .cover {

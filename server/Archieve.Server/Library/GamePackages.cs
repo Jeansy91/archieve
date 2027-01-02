@@ -20,7 +20,11 @@ public record GamePackage(
 /// <param name="IsNewest">The newest of the offered versions of its system.</param>
 /// <param name="IsOffered">No admin has hidden it.</param>
 public record GameVersion(
-    string? Version, string System, bool IsNewest, long Size, List<string> Packages, bool IsOffered = true);
+    string? Version, string System, bool IsNewest, long Size, List<string> Packages, bool IsOffered = true)
+{
+    /// <summary>Names that this version had before it was renamed, see <see cref="Data.Game.RenamedVersions"/>.</summary>
+    public List<string> Formerly { get; init; } = [];
+}
 
 /// <param name="Versions">Empty if there is nothing that can be installed, for example only a disc image.</param>
 public record GameContent(List<GameVersion> Versions, List<GamePackage> Packages, bool IsSortedByHand);
@@ -121,6 +125,13 @@ public partial class GamePackages(GamesFolder folder)
 
     /// <summary>Whether a folder of this name in a game's folder counts as a version.</summary>
     public static bool IsVersionFolder(string name) => VersionFolder().IsMatch(name) && !IsExtra(name);
+
+    /// <summary>What a package is read as under another name.</summary>
+    public static GamePackage Renamed(GamePackage package, string name)
+    {
+        var label = package.IsArchive ? Path.GetFileNameWithoutExtension(name) : name;
+        return Named(name, label, package.IsArchive, package.Size, package.ChangedAt);
+    }
 
     private static GamePackage Named(string name, string label, bool isArchive, long size, DateTime changedAt)
     {

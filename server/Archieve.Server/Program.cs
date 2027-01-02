@@ -56,6 +56,7 @@ services.AddHostedService<StartGuesser>();
 services.AddSingleton(s => new StorageSettings(Path.Combine(dataDir, "storage.json"), s.GetRequiredService<ILogger<StorageSettings>>()));
 services.AddSingleton<StorageCheck>();
 services.AddHostedService(s => s.GetRequiredService<StorageCheck>());
+services.AddSingleton<StorageRenamer>();
 services.AddSingleton<GameExtras>();
 services.AddSingleton<SongTags>();
 services.AddSingleton(s => new ExtraPreviews(Path.Combine(dataDir, "previews"), s.GetRequiredService<ILogger<ExtraPreviews>>()));

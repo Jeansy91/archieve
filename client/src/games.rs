@@ -1648,6 +1648,8 @@ pub(crate) mod tests {
         pub(super) releases: Vec<(String, Vec<String>, bool)>,
         /// The "from" and "version" of the packages that are updates.
         pub(super) updates: HashMap<String, (String, String)>,
+        /// What versions were called before they were renamed.
+        pub(super) formerly: HashMap<String, Vec<String>>,
     }
 
     fn version(bytes: &[u8]) -> String {
@@ -1714,7 +1716,7 @@ pub(crate) mod tests {
             let mut versions: Vec<_> = remote
                 .releases
                 .iter()
-                .map(|(version, packages, newest)| serde_json::json!({ "version": version, "system": SYSTEM, "isNewest": newest, "packages": packages }))
+                .map(|(version, packages, newest)| serde_json::json!({ "version": version, "system": SYSTEM, "isNewest": newest, "packages": packages, "formerly": remote.formerly.get(version).map_or(&[][..], Vec::as_slice) }))
                 .collect();
             if versions.is_empty() {
                 versions.push(serde_json::json!({ "version": "1.0", "system": SYSTEM, "isNewest": true, "packages": names }));

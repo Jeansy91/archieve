@@ -36,6 +36,14 @@ public partial class LibraryScanner(
     /// <summary>When a scan last finished, null if none did since the server started.</summary>
     public DateTime? LastScan { get; private set; }
 
+    /// <summary>Keeps scans out until disposed, for whoever renames in the games folders. Null if one is running.</summary>
+    public IDisposable? Hold() => _lock.Wait(0) ? new Held(_lock) : null;
+
+    private sealed class Held(SemaphoreSlim scans) : IDisposable
+    {
+        public void Dispose() => scans.Release();
+    }
+
     /// <summary>Returns null if a scan is already running.</summary>
     /// <exception cref="IOException">A games folder cannot be read. Nothing was changed.</exception>
     /// <exception cref="UnauthorizedAccessException">See above.</exception>

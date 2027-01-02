@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Archieve.Server.Tests;
 
-public class StorageTests
+public partial class StorageTests
 {
     private const string Url = "/api/manage/storage";
 

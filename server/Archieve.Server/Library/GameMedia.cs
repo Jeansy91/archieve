@@ -248,8 +248,12 @@ public partial class GameMedia(
     /// happens to the game as it is now: whoever waited here must not write back what it had loaded before. So
     /// changes belong into `change`, others are lost.
     /// </summary>
+    /// <param name="rollback">
+    /// For a `change` that also changed files. Called if the result cannot be saved, and "game.nfo" is put back.
+    /// </param>
     /// <returns>False if the folder cannot be written. Everything else has happened anyway.</returns>
-    public async Task<bool> UpdateAsync(ArchieveDb db, Game game, Func<Task>? change = null, CancellationToken ct = default)
+    public async Task<bool> UpdateAsync(
+        ArchieveDb db, Game game, Func<Task>? change = null, CancellationToken ct = default, Action? rollback = null)
     {
         await _lock.WaitAsync(ct);
         try
@@ -268,11 +272,25 @@ public partial class GameMedia(
             }
             if (change is not null)
                 await change();
-            if (!Same(order, game.VersionOrder) || !Same(hidden, game.HiddenVersions))
-                RememberPackages(db, game);
-            var startChanged = !Same(start, game.StartEntries) || !Same(hidden, game.HiddenVersions);
-            var written = files is not null && await WriteAsync(game, files);
-            await db.SaveChangesAsync(ct);
+            var nfo = rollback is null ? null : files?.Nfo;
+            byte[]? before = null;
+            bool startChanged, written;
+            try
+            {
+                before = nfo is null ? null : await File.ReadAllBytesAsync(nfo.FullName, ct);
+                if (!Same(order, game.VersionOrder) || !Same(hidden, game.HiddenVersions))
+                    RememberPackages(db, game);
+                startChanged = !Same(start, game.StartEntries) || !Same(hidden, game.HiddenVersions);
+                written = files is not null && await WriteAsync(game, files);
+                await db.SaveChangesAsync(ct);
+            }
+            catch when (rollback is not null)
+            {
+                rollback();
+                if (before is not null)
+                    await RestoreAsync(nfo!, before);
+                throw;
+            }
             if (startChanged)
                 guesses.Wake();
             return written;
@@ -283,6 +301,61 @@ public partial class GameMedia(
         }
 
         static bool Same<T>(List<T>? a, List<T>? b) => (a ?? []).SequenceEqual(b ?? []);
+    }
+
+    private async Task RestoreAsync(FileInfo file, byte[] content)
+    {
+        try
+        {
+            using var stream = new MemoryStream(content);
+            await ReplaceAsync(file.FullName, stream, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogError(e, "{File} could not be put back.", file.FullName);
+        }
+    }
+
+    /// <summary>
+    /// Renames the folder of a game, which must not be a single archive. "game.nfo" is written first: by it a scan
+    /// knows the game again, even if the database is lost and the new name reads differently.
+    /// </summary>
+    /// <param name="move">
+    /// Renames the folder and returns the new key. Called with the game as it is now, once "game.nfo" is safe.
+    /// </param>
+    /// <param name="moveBack">Called if the new key cannot be saved.</param>
+    /// <returns>False if "game.nfo" cannot be written. Then the folder stays.</returns>
+    /// <exception cref="IOException">The folder cannot be read or renamed.</exception>
+    /// <exception cref="UnauthorizedAccessException">See above.</exception>
+    public async Task<bool> MoveAsync(ArchieveDb db, Game game, Func<string> move, Action moveBack)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            await db.Entry(game).ReloadAsync();
+            var files = Find(game.Folder);
+            await TakeOverAsync(game, files);
+            // The file of another program is left alone and would not say which game this is.
+            if (!await WriteAsync(game, files) || Find(game.Folder).Nfo is not { } nfo || GameNfo.Read(nfo)?.Id != game.Id)
+                return false;
+            RememberPackages(db, game);
+            await db.SaveChangesAsync();
+            game.Folder = move();
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch
+            {
+                moveBack();
+                throw;
+            }
+            return true;
+        }
+        finally
+        {
+            _lock.Release();
+        }
     }
 
     /// <summary>

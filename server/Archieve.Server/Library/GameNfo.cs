@@ -102,6 +102,8 @@ public class GameNfo
         }
         if (_document.Root!.Element("hiddenversions") is { } hidden)
             game.HiddenVersions = HiddenVersions(hidden, game.HiddenVersions);
+        if (_document.Root!.Element("renamedversions") is { } renamed)
+            game.RenamedVersions = RenamedVersions(renamed, game.RenamedVersions);
         if (_document.Root!.Element("startfiles") is { } start)
         {
             game.StartEntries = [.. GamePackages.Systems.SelectMany(system =>
@@ -195,6 +197,10 @@ public class GameNfo
         Set("versions", null).Add(game.VersionOrder?.Select(v => new XElement("version", Clean(v))));
         Set("hiddenversions", null).Add(game.HiddenVersions.Select(h => new XElement(
             "version", new XAttribute("system", h.System), h.Version is { } version ? Clean(version) : null)));
+        // Only there once something was renamed.
+        if (game.RenamedVersions.Count > 0 || _document.Root!.Element("renamedversions") is not null)
+            Set("renamedversions", null).Add(game.RenamedVersions.Select(r => new XElement(
+                "version", new XAttribute("system", r.System), new XAttribute("old", Clean(r.Old)), Clean(r.New))));
         var start = Child(_document.Root!, "startfiles");
         foreach (var system in GamePackages.Systems)
             SetStartEntries(start, system, game.StartEntries.Where(e => e.System == system));
@@ -324,6 +330,18 @@ public class GameNfo
             .Select(e => new HiddenVersion(
                 e.Attribute("system")?.Value.Trim().ToLowerInvariant() ?? "", NullIfEmpty(e.Value.Trim())))
             .Where(h => GamePackages.Systems.Contains(h.System)).Distinct().ToList();
+        return elements.Count > 0 && valid.Count == 0 ? known : valid;
+    }
+
+    // Read like the hidden versions.
+    private static List<RenamedVersion> RenamedVersions(XElement parent, List<RenamedVersion> known)
+    {
+        var elements = parent.Elements("version").ToList();
+        var valid = elements
+            .Select(e => new RenamedVersion(
+                e.Attribute("system")?.Value.Trim().ToLowerInvariant() ?? "", e.Attribute("old")?.Value.Trim() ?? "",
+                e.Value.Trim()))
+            .Where(r => GamePackages.Systems.Contains(r.System) && r.Old != "" && r.New != "").Distinct().ToList();
         return elements.Count > 0 && valid.Count == 0 ? known : valid;
     }
 

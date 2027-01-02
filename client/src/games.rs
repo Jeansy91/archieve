@@ -8,7 +8,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use serde::{Deserialize, Serialize};
@@ -17,7 +17,7 @@ use tokio::sync::watch;
 use crate::{
     awake::Awake,
     connection::{Connection, NOT_SAVED, file_name, write_json},
-    drives::{self, Drive},
+    drives::{self, Drive, DriveSpace},
     programs,
     unpack::{STOPPED, inside},
 };
@@ -92,6 +92,9 @@ struct Installed {
     /// Where the last update put files of the user aside.
     #[serde(default)]
     aside: Option<String>,
+    /// When it last started or ended, in milliseconds since 1970.
+    #[serde(default)]
+    last_played: Option<u64>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -181,6 +184,9 @@ pub struct Shown {
     picture: Option<u64>,
     update: Option<Updating>,
     aside: Option<String>,
+    /// The games folder it lies in.
+    folder: PathBuf,
+    last_played: Option<u64>,
 }
 
 /// An update on its way.
@@ -328,6 +334,8 @@ impl Games {
                     })
                 }),
             aside: game.aside.clone().filter(|a| Path::new(a).is_dir()),
+            folder: game.folder.parent().map(PathBuf::from).unwrap_or_default(),
+            last_played: game.last_played,
         });
         let installing = saved.pending.iter().filter(|w| !w.update);
         let pending = installing.filter_map(|wanted| {
@@ -345,6 +353,8 @@ impl Games {
                 picture: self.picture_version(&wanted.id),
                 update: None,
                 aside: None,
+                folder: wanted.folder.clone(),
+                last_played: None,
             })
         });
         let mut games: Vec<Shown> = installed.chain(pending).collect();
@@ -509,6 +519,38 @@ impl Games {
             return None;
         }
         (self.free_space)(folder).ok()
+    }
+
+    /// The drive of a games folder, or of a folder that still holds games. None for other
+    /// folders, and if it cannot be reached. This can take a while.
+    pub fn drive_of(&self, folder: &Path) -> Option<DriveSpace> {
+        let saved = self.current();
+        let known = saved.folders.iter().any(|f| f == folder)
+            || saved
+                .games
+                .iter()
+                .any(|g| g.folder.parent() == Some(folder))
+            || saved.pending.iter().any(|w| w.folder == folder);
+        known.then(|| drives::of(folder))?
+    }
+
+    /// Bytes that a game takes on its drive, with what waits in the workshop. None if the
+    /// folder is not there. This can take a while.
+    pub fn size_of(&self, id: &str) -> Option<u64> {
+        let saved = self.current();
+        let (folder, workshop) = match saved.games.into_iter().find(|g| g.id == id) {
+            Some(game) => {
+                let workshop = update::workshop_of(&game.folder, id);
+                (game.folder, workshop)
+            }
+            None => {
+                let wanted = saved.pending.into_iter().find(|w| w.id == id)?;
+                (wanted.workshop(), None)
+            }
+        };
+        // A link in its place would lead elsewhere.
+        let there = fs::symlink_metadata(&folder).is_ok_and(|found| found.is_dir());
+        there.then(|| load::usage(&folder) + workshop.map_or(0, |w| load::usage(&w)))
     }
 
     /// Notes that the game is wanted. `install` then does the work.
@@ -764,6 +806,7 @@ impl Games {
                 by_hand: false,
                 unfinished: false,
                 aside: None,
+                last_played: None,
             });
         })?;
         // Only now, so that nothing is loaded again if saving failed.
@@ -940,24 +983,39 @@ impl Games {
         }
         let started = programs::start(&program, arguments.as_deref());
         let (games, id) = (self.clone(), id.to_owned());
-        let ended = move || {
+        let ended = move |played: bool| {
+            if played {
+                games.note_played(&id);
+            }
             games.busy.lock().unwrap().running.retain(|r| *r != id);
             (games.changed)();
         };
         match started {
             Ok(wait) => {
+                self.note_played(&game.id);
                 (self.changed)();
                 std::thread::spawn(move || {
                     wait();
-                    ended();
+                    ended(true);
                 });
                 Ok(())
             }
             Err(e) => {
-                ended();
+                ended(false);
                 Err(start_failed(&e))
             }
         }
+    }
+
+    /// Not being able to save this must not get in the way of playing.
+    fn note_played(&self, id: &str) {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).ok();
+        let now = now.map(|now| now.as_millis() as u64);
+        let _ = self.change(|saved| {
+            for game in saved.games.iter_mut().filter(|g| g.id == id) {
+                game.last_played = now;
+            }
+        });
     }
 
     /// The icon of the program, or else the cover.
@@ -976,7 +1034,7 @@ impl Games {
     fn picture_version(&self, id: &str) -> Option<u64> {
         let path = inside(&self.pictures, id)?;
         let changed = fs::metadata(path).ok()?.modified().ok()?;
-        let age = changed.duration_since(std::time::UNIX_EPOCH).ok()?;
+        let age = changed.duration_since(UNIX_EPOCH).ok()?;
         Some(age.as_millis() as u64)
     }
 
@@ -2088,6 +2146,7 @@ pub(crate) mod tests {
             by_hand: false,
             unfinished: false,
             aside: None,
+            last_played: None,
         };
         fs::create_dir(&other.folder).unwrap();
         setup.games.change(|saved| saved.games.push(other)).unwrap();
@@ -2646,6 +2705,156 @@ pub(crate) mod tests {
         assert!(setup.games.occupied().is_some());
         setup.games.busy.lock().unwrap().changing.clear();
         assert!(setup.games.occupied().is_none());
+    }
+
+    fn last_played(setup: &Setup) -> Option<u64> {
+        setup.shown(ID).unwrap().last_played
+    }
+
+    #[cfg(unix)]
+    async fn wait_until_ready(setup: &Setup) {
+        for _ in 0..500 {
+            if setup.shown(ID).unwrap().status == Status::Ready {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        setup.assert_ready(ID);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn starting_and_ending_note_when_it_was_played() {
+        let mut setup = Setup::new().await;
+        let script = b"#!/bin/sh\nwhile [ ! -e stop ]; do sleep 0.05; done\n";
+        setup.package("v1", false, &[("run.sh", script)]);
+        setup.install(ID, "Lauf").await;
+        assert_eq!(last_played(&setup), None);
+        setup.games.start(ID, None).unwrap();
+        let started = last_played(&setup).unwrap();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        fs::write(setup.folder.join("Lauf/stop"), "").unwrap();
+        wait_until_ready(&setup).await;
+        let ended = last_played(&setup).unwrap();
+        assert!(ended > started);
+
+        // Not being able to save does not keep the game from starting.
+        let file = setup.games.file.clone();
+        let saved = fs::read(&file).unwrap();
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        setup.games.start(ID, None).unwrap();
+        wait_until_ready(&setup).await;
+        fs::remove_dir(&file).unwrap();
+        fs::write(&file, saved).unwrap();
+
+        setup.restart();
+        assert_eq!(last_played(&setup), Some(ended));
+    }
+
+    #[tokio::test]
+    async fn when_it_was_played_survives_an_update() {
+        let mut setup = Setup::new().await;
+        setup.package("v1", false, &[("a.txt", b"eins")]);
+        setup.install(ID, "Alt").await;
+        setup.games.note_played(ID);
+        let played = last_played(&setup);
+        assert!(played.is_some());
+
+        setup.package("v2", false, &[("a.txt", b"zwei!")]);
+        setup.remote.lock().unwrap().releases = vec![
+            ("1.0".into(), vec!["v1".into()], false),
+            ("2.0".into(), vec!["v2".into()], true),
+        ];
+        setup.games.prepare_update(ID, None).unwrap();
+        setup.games.install(&setup.connection, ID).await;
+        setup.assert_ready(ID);
+        assert_eq!(setup.read("Alt/a.txt"), "zwei!");
+        setup.restart();
+        assert_eq!(last_played(&setup), played);
+
+        // games.json of an older client does not have it.
+        let file = setup.games.file.clone();
+        let mut saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        saved["games"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("last_played");
+        fs::write(&file, saved.to_string()).unwrap();
+        setup.restart();
+        setup.assert_ready(ID);
+        assert_eq!(last_played(&setup), None);
+        let json = serde_json::to_value(setup.shown(ID).unwrap()).unwrap();
+        assert_eq!(json.get("lastPlayed"), Some(&serde_json::Value::Null));
+    }
+
+    #[tokio::test]
+    async fn the_size_of_a_game_counts_what_is_really_in_it() {
+        let setup = Setup::new().await;
+        setup.package("v1", false, &[("a.txt", b"eins")]);
+        assert_eq!(setup.games.size_of(ID), None);
+        setup.install(ID, "Gross").await;
+        let game = setup.folder.join("Gross");
+        let before = setup.games.size_of(ID).unwrap();
+        fs::create_dir_all(game.join("sub/deeper")).unwrap();
+        fs::write(game.join("sub/deeper/b"), vec![1; 10_000]).unwrap();
+        assert_eq!(setup.games.size_of(ID), Some(before + 12_288));
+
+        #[cfg(unix)]
+        {
+            let outside = setup.root.join("outside");
+            fs::create_dir_all(&outside).unwrap();
+            fs::write(outside.join("big"), vec![1; 100_000]).unwrap();
+            std::os::unix::fs::symlink(&outside, game.join("folder-link")).unwrap();
+            std::os::unix::fs::symlink(outside.join("big"), game.join("file-link")).unwrap();
+            // Only the two links themselves.
+            assert_eq!(setup.games.size_of(ID), Some(before + 12_288 + 2 * 4096));
+        }
+
+        let with_links = setup.games.size_of(ID).unwrap();
+        let workshop = setup.folder.join(WORKSHOP).join(format!("{ID}-update"));
+        fs::create_dir_all(&workshop).unwrap();
+        fs::write(workshop.join("c"), "c").unwrap();
+        assert_eq!(setup.games.size_of(ID), Some(with_links + 4096));
+
+        fs::remove_dir_all(&game).unwrap();
+        assert_eq!(setup.games.size_of(ID), None);
+
+        // An installation on its way has its workshop.
+        setup.games.prepare("b2", "Neu", None, None).unwrap();
+        assert_eq!(setup.games.size_of("b2"), None);
+        let workshop = setup.folder.join(WORKSHOP).join("b2/load");
+        fs::create_dir_all(&workshop).unwrap();
+        fs::write(workshop.join("part"), "x").unwrap();
+        assert_eq!(setup.games.size_of("b2"), Some(4096));
+    }
+
+    #[tokio::test]
+    async fn games_name_their_folder_and_only_those_have_a_drive() {
+        let (setup, second) = with_two_folders().await;
+        install_into(&setup, ID, "Zweit", &second).await;
+        setup
+            .games
+            .prepare("b2", "Kommt", None, Some(second.clone()))
+            .unwrap();
+        assert_eq!(setup.shown(ID).unwrap().folder, second);
+        assert_eq!(setup.shown("b2").unwrap().folder, second);
+        assert!(setup.games.drive_of(&setup.folder).is_some());
+
+        setup.games.remove_folder(&second).unwrap();
+        assert_eq!(setup.shown(ID).unwrap().folder, second);
+        assert_eq!(setup.shown("b2").unwrap().folder, second);
+        assert!(setup.games.drive_of(&second).is_some());
+        assert!(setup.games.drive_of(&setup.root).is_none());
+        assert!(setup.games.drive_of(&second.join("Zweit")).is_none());
+
+        // Only the pending one is left there, and then nothing.
+        setup.games.uninstall(ID).await.unwrap();
+        assert!(setup.games.drive_of(&second).is_some());
+        setup.games.cancel("b2");
+        setup.games.install(&setup.connection, "b2").await;
+        assert!(setup.games.drive_of(&second).is_none());
     }
 
     #[cfg(unix)]

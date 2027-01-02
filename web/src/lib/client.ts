@@ -47,6 +47,10 @@ export interface InstalledGame {
   update: GameUpdate | null;
   /** The folder with files of the user which the last update set aside. */
   aside: string | null;
+  /** The games folder it lies in. */
+  folder: string;
+  /** In milliseconds. Null if unknown. */
+  lastPlayed: number | null;
 }
 
 /** A folder for games, at most one per drive. */
@@ -70,6 +74,15 @@ export interface Drive {
   name: string | null;
   /** The folder suggested on it. */
   folder: string;
+  /** In bytes, like `total`. */
+  free: number;
+  total: number;
+}
+
+/** The drive, or share, that a folder is on. */
+export interface DriveSpace {
+  root: string;
+  name: string | null;
   /** In bytes, like `total`. */
   free: number;
   total: number;
@@ -141,6 +154,10 @@ export const client = {
   removeGamesFolder: (folder: string) => invoke<void>("remove_games_folder", { folder }),
   /** Free bytes, null if the drive cannot be reached. Can take a while for network drives. */
   folderSpace: (folder: string) => invoke<number | null>("folder_space", { folder }),
+  /** Null if the folder cannot be reached. Can take a while for network drives. */
+  driveOf: (folder: string) => invoke<DriveSpace | null>("drive_of", { folder }),
+  /** Bytes on the drive, null if they cannot be read. Can take seconds for a big game. */
+  gameSize: (id: string) => invoke<number | null>("game_size", { id }),
   /** Returns at once. A version of null means the newest, a folder of null the default. */
   install: (id: string, title: string, version: string | null, folder: string | null) =>
     invoke<void>("install", { id, title, version, folder }),

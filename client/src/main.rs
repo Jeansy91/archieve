@@ -16,7 +16,7 @@ mod unpack;
 use std::{path::PathBuf, sync::Arc};
 
 use connection::{Answer, Connection};
-use drives::Drive;
+use drives::{Drive, DriveSpace};
 use games::{Choice, Games, Overview};
 use orders::{Host as _, Orders};
 use renewal::Renewal;
@@ -220,6 +220,21 @@ async fn folder_space(
     games: State<'_, Arc<Games>>,
 ) -> Result<Option<u64>, String> {
     background(&games, move |games| games.space_of(&folder)).await
+}
+
+/// The drive of a folder with games, or null. A network drive may take long.
+#[tauri::command]
+async fn drive_of(
+    folder: PathBuf,
+    games: State<'_, Arc<Games>>,
+) -> Result<Option<DriveSpace>, String> {
+    background(&games, move |games| games.drive_of(&folder)).await
+}
+
+/// Bytes that a game takes on its drive, or null.
+#[tauri::command]
+async fn game_size(id: String, games: State<'_, Arc<Games>>) -> Result<Option<u64>, String> {
+    background(&games, move |games| games.size_of(&id)).await
 }
 
 /// Returns at once. How it goes is part of `games`.
@@ -452,6 +467,8 @@ fn main() {
             set_default_folder,
             remove_games_folder,
             folder_space,
+            drive_of,
+            game_size,
             install,
             update,
             cancel_install,

@@ -3370,15 +3370,256 @@ button.danger::before {
 .rows small {
   display: block;
 }
-/* Settings: the folders for games. Paths can be long. */
-.folders > li > div:first-child {
-  min-width: 0;
+/* Settings: the drives with games (StorageCard.vue). Paths and titles can be long. */
+.storage {
+  grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
-.folders .confirm {
+.storage-list {
+  width: 100%;
+  border-bottom: 2px solid var(--line);
+}
+.storage-drive {
+  border-top: 2px solid var(--line);
+}
+.storage-drive h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.storage-drive .accordion {
+  min-height: 3.5rem;
+}
+/* The arrow keeps its size when a long name wraps. */
+.storage-drive .accordion::before {
+  top: calc(50% - 1.2rem);
+  bottom: auto;
+  height: 2.4rem;
+}
+.storage-drive .head {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+  min-width: 0;
+  padding: 0.5rem 0;
+}
+.storage-drive .head .name {
+  font-weight: 800;
+}
+.storage-drive .head .tag {
+  margin: 0;
+}
+.storage-drive .head small {
+  margin-left: auto;
+  font-weight: 500;
+}
+.tag.unlisted {
+  color: var(--text);
+}
+.tag.unlisted::before {
+  background: none;
+  border: 2px solid var(--line);
+}
+.storage-body {
   display: grid;
-  flex-basis: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 0.25rem 0 1.5rem;
+}
+.storage-body .path {
+  color: var(--muted);
+}
+.storage-body .confirm {
+  display: grid;
   gap: 0.6rem;
+}
+.storage-bar {
+  display: flex;
+  gap: 3px;
+  height: 1rem;
+  margin: 0 0.25rem;
+  transform: skewX(var(--lean));
+}
+.storage-bar span {
+  flex-basis: 0;
+  min-width: 4px;
+}
+.storage-bar .games,
+.storage-legend .games {
+  background: var(--fold);
+}
+.storage-bar .other,
+.storage-legend .other {
+  background: var(--muted);
+}
+.storage-bar .free,
+.storage-legend .free {
+  background: var(--bg);
+  border: 2px solid var(--line);
+}
+.storage-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.4rem;
+  margin: -0.35rem 0 0;
+  padding: 0;
+  font-size: 0.95rem;
+  list-style: none;
+}
+.storage-legend i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.8rem;
+  margin-right: 0.45rem;
+  transform: skewX(var(--lean));
+}
+.storage-games {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  container-type: inline-size;
+}
+.storage-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.storage-title h4 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  font-stretch: 120%;
+}
+.storage-title h4 small {
+  margin-left: 0.35rem;
+  font-stretch: 100%;
+}
+.storage-title label {
+  width: auto;
+  white-space: nowrap;
+}
+.storage-title .order {
+  min-width: 0;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.storage-title .select-box {
+  flex: 0 1 13rem;
+  width: 13rem;
+}
+.storage-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.storage-rows li {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+.storage-games .cover {
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-left: 0.25rem;
+}
+/* These lean along with their plane, so that nothing of the small picture is cut off. */
+.storage-games .cover > :is(img, svg) {
+  width: 100%;
+  margin-left: 0;
+  transform: none;
+}
+.storage-games .text a {
+  font-weight: 650;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.storage-games .text a:hover {
+  text-decoration: underline;
+}
+.storage-games .text small {
+  display: block;
+}
+.storage-games .size {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.storage-games .size small {
+  font-weight: 500;
+}
+/* As large as a finger, around a box of the usual size. */
+.storage-games .check {
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.storage-games .check input:disabled {
+  border-style: dashed;
+  opacity: 0.5;
+}
+/* Too narrow for four columns: the size goes below the title. */
+@container (max-width: 30rem) {
+  .storage-rows li {
+    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "cover text check"
+      "cover size check";
+    row-gap: 0;
+  }
+  .storage-rows .cover {
+    grid-area: cover;
+  }
+  .storage-rows .text {
+    grid-area: text;
+  }
+  .storage-rows .size {
+    grid-area: size;
+    text-align: left;
+  }
+  .storage-rows .check {
+    grid-area: check;
+  }
+}
+.storage-games .failure {
+  display: block;
+}
+/* Stays in sight while a long list is scrolled. */
+.selection {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 0;
+  background: var(--surface);
+  border-top: 3px solid var(--text);
+  max-height: 60dvh;
+  overflow-y: auto;
+}
+.selection > .status-note,
+.selection > .progress-note {
+  flex-basis: 100%;
+  max-width: none;
+}
+.selection > p {
+  flex: 1 1 16rem;
+}
+.selection p strong {
+  display: block;
 }
 .actions {
   display: flex;

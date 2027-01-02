@@ -24,6 +24,22 @@ pub struct Drive {
     pub total: u64,
 }
 
+/// The drive of one folder.
+#[derive(Clone, Debug, Serialize)]
+pub struct DriveSpace {
+    pub root: PathBuf,
+    /// The label of the volume, if it has one.
+    pub name: Option<String>,
+    /// Bytes.
+    pub free: u64,
+    pub total: u64,
+}
+
+/// The drive that the folder is on. None if it cannot be reached in time.
+pub fn of(folder: &Path) -> Option<DriveSpace> {
+    gather(vec![folder.to_owned()], locate).pop()
+}
+
 /// The drives that games can go on. Those that do not answer in time are left out.
 pub fn list() -> Vec<Drive> {
     #[cfg(windows)]
@@ -108,20 +124,26 @@ fn candidates() -> Vec<PathBuf> {
         .collect()
 }
 
+/// An empty card reader must not ask the user for a disk.
+#[cfg(windows)]
+fn fail_silently() {
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        SEM_FAILCRITICALERRORS, SetThreadErrorMode,
+    };
+
+    // SAFETY: only changes this thread, and the old mode is not wanted.
+    unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, std::ptr::null_mut()) };
+}
+
 #[cfg(windows)]
 fn query(root: PathBuf) -> Option<Drive> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::{
-        Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW},
-        System::{
-            Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode},
-            WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE},
-        },
+        Storage::FileSystem::GetDriveTypeW,
+        System::WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE},
     };
 
-    // An empty card reader must not ask the user for a disk.
-    // SAFETY: only changes this thread, and the old mode is not wanted.
-    unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, std::ptr::null_mut()) };
+    fail_silently();
     let path: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
     // SAFETY: the path ends in zero.
     let kind = unsafe { GetDriveTypeW(path.as_ptr()) };
@@ -129,6 +151,22 @@ fn query(root: PathBuf) -> Option<Drive> {
         return None;
     }
     let (free, total) = space(&root)?;
+    Some(Drive {
+        name: label(&root),
+        folder: root.join("Archieve"),
+        root,
+        free,
+        total,
+    })
+}
+
+/// The root has to end in a backslash.
+#[cfg(windows)]
+fn label(root: &Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;
+
+    let path: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
     let mut label = [0u16; 261];
     // SAFETY: the path ends in zero, the length given is that of the buffer, and the rest
     // is not asked for.
@@ -146,10 +184,70 @@ fn query(root: PathBuf) -> Option<Drive> {
     };
     let length = label.iter().position(|c| *c == 0).unwrap_or(0);
     let name = String::from_utf16_lossy(&label[..length]);
-    Some(Drive {
-        name: (found != 0 && !name.is_empty()).then_some(name),
-        folder: root.join("Archieve"),
+    (found != 0 && !name.is_empty()).then_some(name)
+}
+
+#[cfg(windows)]
+fn locate(folder: PathBuf) -> Option<DriveSpace> {
+    fail_silently();
+    if !folder.is_dir() {
+        return None;
+    }
+    let volume = volume_root(&folder)?;
+    let root = PathBuf::from(shown_root(
+        &folder.to_string_lossy(),
+        &volume.to_string_lossy(),
+    ));
+    // Windows wants the backslash after a share too.
+    let asked = match root.to_string_lossy() {
+        shown if shown.ends_with('\\') => root.clone(),
+        shown => PathBuf::from(format!("{shown}\\")),
+    };
+    let (free, total) = space(&asked)?;
+    Some(DriveSpace {
+        name: label(&asked),
         root,
+        free,
+        total,
+    })
+}
+
+/// The root as the user knows it: the letter of the folder's path even for a mapped drive,
+/// otherwise that of the volume, or the share.
+#[cfg(any(windows, test))]
+fn shown_root(folder: &str, volume: &str) -> String {
+    let letter = |path: &str| match path.as_bytes() {
+        [letter, b':', ..] if letter.is_ascii_alphabetic() => {
+            Some(format!("{}:\\", char::from(*letter).to_ascii_uppercase()))
+        }
+        _ => None,
+    };
+    let volume = unverbatim(volume);
+    let volume = volume.trim_end_matches('\\');
+    if volume.starts_with(r"\\") {
+        return letter(&unverbatim(folder)).unwrap_or_else(|| volume.to_owned());
+    }
+    match letter(volume) {
+        Some(root) if volume.len() == 2 => root,
+        // A volume that is mounted into a folder.
+        _ => volume.to_owned(),
+    }
+}
+
+#[cfg(unix)]
+fn locate(folder: PathBuf) -> Option<DriveSpace> {
+    // Without the folder, what is above it may be on another drive.
+    let real = std::fs::canonicalize(&folder)
+        .ok()
+        .filter(|real| real.is_dir())?;
+    let mut root = real.as_path();
+    while let Some(above) = root.parent().filter(|above| same(above, &real)) {
+        root = above;
+    }
+    let (free, total) = space(root)?;
+    Some(DriveSpace {
+        root: root.into(),
+        name: None,
         free,
         total,
     })
@@ -311,6 +409,12 @@ pub fn same(a: &Path, b: &Path) -> bool {
 /// The root of the drive, or the share, that the folder is on.
 #[cfg(windows)]
 fn volume(folder: &Path) -> Option<String> {
+    Some(plain(&volume_root(folder)?.to_string_lossy()))
+}
+
+/// The same as Windows writes it.
+#[cfg(windows)]
+fn volume_root(folder: &Path) -> Option<std::ffi::OsString> {
     use std::{
         os::windows::ffi::{OsStrExt, OsStringExt},
         path::Component,
@@ -334,17 +438,22 @@ fn volume(folder: &Path) -> Option<String> {
         Component::Prefix(prefix) => Some(prefix.as_os_str().to_owned()),
         _ => None,
     })?;
-    Some(plain(&root.to_string_lossy()))
+    Some(root)
 }
 
 /// The different ways Windows writes the same root, made equal.
 #[cfg(any(windows, test))]
 fn plain(root: &str) -> String {
-    let root = match root.strip_prefix(r"\\?\UNC\") {
+    unverbatim(root).trim_end_matches('\\').to_lowercase()
+}
+
+/// Without the prefix that Windows puts before long paths.
+#[cfg(any(windows, test))]
+fn unverbatim(path: &str) -> String {
+    match path.strip_prefix(r"\\?\UNC\") {
         Some(share) => format!(r"\\{share}"),
-        None => root.strip_prefix(r"\\?\").unwrap_or(root).to_owned(),
-    };
-    root.trim_end_matches('\\').to_lowercase()
+        None => path.strip_prefix(r"\\?\").unwrap_or(path).to_owned(),
+    }
 }
 
 #[cfg(test)]
@@ -361,6 +470,29 @@ mod tests {
         ));
         #[cfg(target_os = "linux")]
         assert!(!same(Path::new("/proc"), &temp));
+    }
+
+    #[test]
+    fn a_root_is_shown_as_the_user_knows_it() {
+        let shown = |folder, volume| shown_root(folder, volume);
+        assert_eq!(shown(r"d:\Games", r"\\?\D:\"), r"D:\");
+        assert_eq!(shown(r"Z:\Games", r"\\?\UNC\nas\Games\"), r"Z:\");
+        assert_eq!(
+            shown(r"\\nas\Games\a", r"\\?\UNC\nas\Games\"),
+            r"\\nas\Games"
+        );
+        // A link to another drive, and a volume mounted into a folder.
+        assert_eq!(shown(r"C:\Games", r"\\?\E:\"), r"E:\");
+        assert_eq!(shown(r"C:\Disk\Games", r"\\?\C:\Disk\"), r"C:\Disk");
+    }
+
+    #[test]
+    fn the_drive_of_a_folder_is_found() {
+        let temp = std::env::temp_dir();
+        let drive = of(&temp).unwrap();
+        assert!(drive.total >= drive.free);
+        assert!(same(&drive.root, &temp));
+        assert!(of(&temp.join("archieve-none")).is_none());
     }
 
     #[cfg(target_os = "linux")]

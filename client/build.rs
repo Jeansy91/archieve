@@ -15,6 +15,8 @@ fn main() {
         "set_default_folder",
         "remove_games_folder",
         "folder_space",
+        "drive_of",
+        "game_size",
         "install",
         "update",
         "cancel_install",

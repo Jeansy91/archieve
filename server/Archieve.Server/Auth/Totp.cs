@@ -56,9 +56,8 @@ public static class Totp
             return null;
         var bytes = new byte[SecretBytes];
         int buffer = 0, bits = 0, length = 0;
-        foreach (var c in text)
+        foreach (var value in text.Select(c => Alphabet.IndexOf(char.ToUpperInvariant(c))))
         {
-            var value = Alphabet.IndexOf(char.ToUpperInvariant(c));
             if (value < 0)
                 return null;
             buffer = ((buffer << 5) | value) & 0xfff;

@@ -179,6 +179,10 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<bool>("ReloadRequested")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("RenamedVersions")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ReplacePictures")
                         .HasColumnType("INTEGER");
 

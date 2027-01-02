@@ -2,6 +2,7 @@ using System.Text.Json;
 
 namespace Archieve.Server.Library;
 
+/// <summary>The rules that the check of the games folders goes by.</summary>
 /// <param name="Format">One of <see cref="StorageSettings.Formats"/>.</param>
 /// <param name="Incremental">Newer versions should only be stored as updates.</param>
 /// <param name="MinSaving">Percent that an update has to save to be worth it.</param>

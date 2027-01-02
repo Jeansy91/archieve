@@ -53,7 +53,7 @@
 <br><br>
 <b>Your folders stay the truth</b>
 <br><br>
-Covers, texts and a readable <code>game.nfo</code> lie next to each game. Game files are never changed.
+Covers, texts and a readable <code>game.nfo</code> lie next to each game. The contents of game files are never changed.
 <br><br>
 <a href="docs/admin/games-folder.md">Games folder</a>
 <br><br>

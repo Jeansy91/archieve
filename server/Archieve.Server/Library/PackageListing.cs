@@ -5,6 +5,7 @@ using SharpCompress.Readers;
 
 namespace Archieve.Server.Library;
 
+/// <summary>A file of a version, with what it takes to tell whether it has changed.</summary>
 /// <param name="Stored">Bytes that the file takes in a ZIP, otherwise its size.</param>
 /// <param name="Crc">Null for a file in a folder.</param>
 public record ListedFile(long Size, long Stored, uint? Crc, DateTime? ChangedAt)
@@ -165,9 +166,9 @@ public class PackageListing
             stream.CopyTo(content);
         var text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(content.ToArray()).TrimStart('\uFEFF');
         var paths = new List<string>();
-        foreach (var line in text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => !string.IsNullOrWhiteSpace(l)))
+        var lines = text.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => !string.IsNullOrWhiteSpace(l));
+        foreach (var parts in lines.Select(l => l.Split(['/', '\\']).Where(p => p != ".").ToList()))
         {
-            var parts = line.Split(['/', '\\']).Where(p => p != ".").ToList();
             if (parts.Count == 0 || parts.Any(p => p.Length == 0 || p[^1] is '.' or ' ' || StorageNames.IsDevice(p)
                 || p.Any(c => c == ':' || char.IsControl(c))))
                 throw new InvalidDataException("The list of deleted files has an invalid line.");

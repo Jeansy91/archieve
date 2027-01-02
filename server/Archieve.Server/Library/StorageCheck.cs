@@ -19,7 +19,8 @@ public record StorageReport(StorageRules Rules, bool IsChecking, DateTime? Check
 
 /// <summary>
 /// Looks for deviations from the rules, one check at a time in the background, and keeps the last result. It only
-/// reads: nothing in the games folders is changed.
+/// reads: nothing in the games folders is changed. What <see cref="StorageRenamer"/> may fix of it, it takes from
+/// here, so that both say the same.
 /// </summary>
 public class StorageCheck(
     StorageSettings settings, GamesFolder folder, GamePackages packages, IServiceScopeFactory scopes, TimeProvider time,
@@ -37,6 +38,8 @@ public class StorageCheck(
     private bool _isChecking;
     private bool _wasStarted;
     private Result? _last;
+    // Counts the renames, so that a check which began before one does not bring back what it fixed.
+    private int _fixed;
 
     // Only the one running check touches these. Listing archives on a network drive takes long.
     private readonly Dictionary<ListingKey, PackageListing> _listings = [];
@@ -80,6 +83,21 @@ public class StorageCheck(
             Request();
     }
 
+    /// <summary>Takes what was just renamed out of the last result and requests a new check.</summary>
+    public void Resolve(IReadOnlyCollection<(Guid GameId, string Kind, string Current)> renamed)
+    {
+        lock (_lock)
+        {
+            _fixed++;
+            if (_last is not null)
+                _last = _last with
+                {
+                    Findings = [.. _last.Findings.Where(f => !renamed.Contains((f.GameId, f.Kind, f.Current)))],
+                };
+            Request();
+        }
+    }
+
     private void Request()
     {
         (_isRequested, _isChecking, _wasStarted) = (true, true, true);
@@ -105,9 +123,13 @@ public class StorageCheck(
             {
                 try
                 {
+                    int fixedBefore;
+                    lock (_lock)
+                        fixedBefore = _fixed;
                     if (await CheckAsync(settings.Current, ct) is { } result)
                         lock (_lock)
-                            _last = result;
+                            if (fixedBefore == _fixed)
+                                _last = result;
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested)
                 {
@@ -137,17 +159,14 @@ public class StorageCheck(
             ct.ThrowIfCancellationRequested();
             if (settings.Current != rules)
                 return null;
-            var root = game.Folder[..(game.Folder.IndexOf('/') + 1)];
-            var name = game.Folder[root.Length..];
+            var (root, name) = Split(game.Folder);
             if (!roots.TryGetValue(root, out var neighbours))
                 roots[root] = neighbours = NamesIn(root);
             // A single archive is allowed and has no version.
             if (neighbours is null || File.Exists(folder.PathOf(game.Folder)))
                 continue;
 
-            if (rules.FolderPattern is { } pattern && game.IsAssigned
-                && StorageNames.FolderName(pattern, game.Title, game.Edition, game.Year) is { } wanted
-                && !StorageNames.SameName(wanted, name))
+            if (FolderTarget(rules, game) is { } wanted)
                 renames.Add((root, new StorageFinding(game.Id, game.Title, "folder", "pattern", null, name, wanted),
                     neighbours.Any(n => StorageNames.SameName(n, wanted))));
 
@@ -180,6 +199,21 @@ public class StorageCheck(
         ]);
     }
 
+    /// <summary>The key of a game as what stands for its games folder, "" or "name/", and the name in there.</summary>
+    public static (string Root, string Name) Split(string key)
+    {
+        var start = key.IndexOf('/') + 1;
+        return (key[..start], key[start..]);
+    }
+
+    /// <summary>What the pattern wants the folder of a game to be called, null if there is nothing to change.</summary>
+    public static string? FolderTarget(StorageRules rules, Game game) =>
+        rules.FolderPattern is { } pattern && game.IsAssigned
+            && StorageNames.FolderName(pattern, game.Title, game.Edition, game.Year) is { } wanted
+            && !StorageNames.SameName(wanted, Split(game.Folder).Name)
+            ? wanted
+            : null;
+
     private List<string>? NamesIn(string prefix)
     {
         try
@@ -199,8 +233,7 @@ public class StorageCheck(
         var found = packages.PackagesOf(game.Folder);
         // Files directly in the game's folder have no name.
         var named = found.Where(p => p.Name != "").ToList();
-        var titles = new[] { game.Title, LibraryScanner.TitleInName(game.Folder) };
-        var checks = named.ToDictionary(p => p.Name, p => StorageNames.CheckLabel(LabelOf(p), titles));
+        var checks = ChecksOf(game, named);
         var findings = new List<StorageFinding>();
 
         StorageFinding Finding(string kind, string reason, GamePackage package, string? target = null) =>
@@ -210,6 +243,34 @@ public class StorageCheck(
         CheckFormat(rules, found, checks, findings, Finding);
         CheckUpdates(game, rules, found, checks, findings, Finding, ct);
         return findings;
+    }
+
+    private static Dictionary<string, LabelCheck> ChecksOf(Game game, List<GamePackage> named)
+    {
+        var titles = new[] { game.Title, LibraryScanner.TitleInName(game.Folder) };
+        return named.ToDictionary(p => p.Name, p => StorageNames.CheckLabel(LabelOf(p), titles));
+    }
+
+    /// <summary>What versions should be called instead, and whether that name is not free.</summary>
+    /// <param name="found">The packages of the game.</param>
+    /// <param name="path">Of the game's folder.</param>
+    public static List<(GamePackage Package, string Target, bool IsTaken)> NameTargets(
+        Game game, List<GamePackage> found, string path)
+    {
+        var named = found.Where(p => p.Name != "").ToList();
+        return NameTargets(named, ChecksOf(game, named), path);
+    }
+
+    private static List<(GamePackage Package, string Target, bool IsTaken)> NameTargets(
+        List<GamePackage> named, Dictionary<string, LabelCheck> checks, string path)
+    {
+        var targets = named.Where(p => checks[p.Name].Suggestion is not null)
+            .Select(p => (Package: p, Target: checks[p.Name].Suggestion + ExtensionOf(p))).ToList();
+        var entries = targets.Count == 0 ? []
+            : Directory.EnumerateFileSystemEntries(path).Select(p => Path.GetFileName(p)).ToList();
+        return [.. targets.Select(t => (t.Package, t.Target,
+            entries.Any(e => e != t.Package.Name && StorageNames.SameName(e, t.Target))
+                || targets.Count(o => StorageNames.SameName(o.Target, t.Target)) > 1))];
     }
 
     private static string LabelOf(GamePackage package) =>
@@ -228,16 +289,8 @@ public class StorageCheck(
         Game game, List<GamePackage> named, Dictionary<string, LabelCheck> checks, List<StorageFinding> findings,
         Func<string, string, GamePackage, string?, StorageFinding> finding)
     {
-        var targets = named.Where(p => checks[p.Name].Suggestion is not null)
-            .Select(p => (Package: p, Target: checks[p.Name].Suggestion + ExtensionOf(p))).ToList();
-        var entries = targets.Count == 0 ? []
-            : Directory.EnumerateFileSystemEntries(folder.PathOf(game.Folder)).Select(p => Path.GetFileName(p)).ToList();
-        foreach (var (package, target) in targets)
-        {
-            var isTaken = entries.Any(e => e != package.Name && StorageNames.SameName(e, target))
-                || targets.Count(t => StorageNames.SameName(t.Target, target)) > 1;
+        foreach (var (package, target, isTaken) in NameTargets(named, checks, folder.PathOf(game.Folder)))
             findings.Add(finding("name", isTaken ? "taken" : "schema", package, target));
-        }
         findings.AddRange(named.Where(p => checks[p.Name].IsUnclear).Select(p => finding("name", "unclear", p, null)));
     }
 
@@ -287,12 +340,12 @@ public class StorageCheck(
         // and may be backwards. Until they are fixed, no version of that system is compared.
         var unsettled = found.Where(p => p.Name != "" && checks[p.Name] != LabelCheck.Fits).Select(p => p.System).ToHashSet();
         var versions = GamePackages.ContentOf(found, game.VersionOrder, game.HiddenVersions).Versions;
-        foreach (var system in versions.Where(v => v.Version?.Any(char.IsAsciiDigit) == true && !unsettled.Contains(v.System))
-            .GroupBy(v => v.System))
+        var systems = versions.Where(v => v.Version?.Any(char.IsAsciiDigit) == true && !unsettled.Contains(v.System))
+            .GroupBy(v => v.System);
+        foreach (var oldestFirst in systems.Select(system => system.Reverse()
+            .Select(v => v.Packages.Select(name => found.First(p => p.Name == name && p.System == v.System)).ToList())
+            .ToList()))
         {
-            var oldestFirst = system.Reverse()
-                .Select(v => v.Packages.Select(name => found.First(p => p.Name == name && p.System == v.System)).ToList())
-                .ToList();
             var start = oldestFirst.FindIndex(plan => plan[^1].From is null);
             for (var i = start + 1; start >= 0 && i < oldestFirst.Count; i++)
             {
@@ -317,19 +370,14 @@ public class StorageCheck(
         Game game, StorageRules rules, List<GamePackage> previous, GamePackage complete, List<StorageFinding> findings,
         Func<string, string, GamePackage, string?, StorageFinding> finding, HashSet<string> unreadable)
     {
-        var older = new List<(GamePackage Package, PackageListing Listing)>();
-        PackageListing? newer = null;
+        var read = new List<(GamePackage Package, PackageListing Listing)>();
         foreach (var package in previous.Append(complete))
         {
             if (unreadable.Contains(package.Name))
                 return;
             try
             {
-                var listing = ListingOf(game, package);
-                if (package == complete)
-                    newer = listing;
-                else
-                    older.Add((package, listing));
+                read.Add((package, ListingOf(game, package)));
             }
             // A damaged archive can make the parser fail in any way, even with a NullReferenceException.
             catch (Exception e) when (e is not OperationCanceledException)
@@ -341,6 +389,7 @@ public class StorageCheck(
             }
         }
 
+        var (older, newer) = (read[..^1], read[^1].Listing);
         var old = new Dictionary<string, ListedFile>(StringComparer.OrdinalIgnoreCase);
         foreach (var (package, listing) in older)
         {
@@ -351,7 +400,7 @@ public class StorageCheck(
                 old[path] = file;
         }
         var oldFolders = FoldersOf(old.Keys, older.SelectMany(o => o.Listing.Folders));
-        var newFolders = FoldersOf(newer!.Files.Keys, []);
+        var newFolders = FoldersOf(newer.Files.Keys, []);
 
         var all = older.Select(o => o.Listing).Append(newer).ToList();
         if (all.Any(l => l.HasLink || l.IsEncrypted || l.HasTwins)
@@ -405,7 +454,7 @@ public class StorageCheck(
 
     private PackageListing ListingOf(Game game, GamePackage package)
     {
-        var path = Path.Combine(folder.PathOf(game.Folder), package.Name);
+        var path = Path.Join(folder.PathOf(game.Folder), package.Name);
         if (!package.IsArchive)
             return PackageListing.Read(new DirectoryInfo(path));
 

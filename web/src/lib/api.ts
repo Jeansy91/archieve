@@ -335,6 +335,8 @@ export interface GameVersion {
   size: number;
   /** Names of the files, the complete one first, then updates. "" for files directly in the game's folder. */
   packages: string[];
+  /** Names this version had before it was renamed. Older servers do not send it. */
+  formerly?: string[];
 }
 
 export interface GameVersions {
@@ -547,6 +549,21 @@ export interface StorageReport {
   findings: StorageFinding[];
 }
 
+/** Names that are changed together: a game's folder, or versions of it. */
+export interface RenameItem {
+  gameId: string;
+  kind: "folder" | "name";
+  names: { current: string; target: string }[];
+}
+
+export interface RenameResult {
+  /** Null if nothing was renamed. */
+  undoId: string | null;
+  renamed: (RenameItem & { title: string })[];
+  failed: { gameId: string; title: string; kind: RenameItem["kind"]; message: string }[];
+  report: StorageReport;
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -714,6 +731,9 @@ export const api = {
   setStorageRules: (rules: StorageRules) => request<StorageReport>("PUT", "/manage/storage/rules", rules),
   /** Starts a check in the background, unless one runs already. */
   checkStorage: () => request<StorageReport>("POST", "/manage/storage/check"),
+  /** Takes up to 200 items. */
+  renameStorage: (items: RenameItem[]) => request<RenameResult>("POST", "/manage/storage/rename", { items }),
+  undoRename: (undoId: string) => request<RenameResult>("POST", `/manage/storage/rename/${encodeURIComponent(undoId)}/undo`),
   release: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases", { games }),
   undoRelease: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases/undo", { games }),
   startCandidates: (id: string, system: System) =>

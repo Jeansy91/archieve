@@ -15,7 +15,7 @@ export const copy = {
     shotNote: 'Screenshots show a made-up library. The interface is German only for now.',
     folders: {
       title: 'Your folders stay the truth',
-      text: 'Texts, pictures and a readable game.nfo live in the folder of each game. The database is only a cache and can be rebuilt from the folders. Game files are never changed.',
+      text: 'Texts, pictures and a readable game.nfo live in the folder of each game. The database is only a cache and can be rebuilt from the folders. The contents of your game files are never changed.',
       more: 'How the games folder works',
       treeLabel: 'What the folder of one game looks like',
       tree: [
@@ -126,7 +126,7 @@ export const copy = {
     shotNote: 'Die Bildschirmfotos zeigen eine erfundene Bibliothek. Die Oberfläche gibt es bisher nur auf Deutsch.',
     folders: {
       title: 'Deine Ordner bleiben die Wahrheit',
-      text: 'Texte, Bilder und eine lesbare game.nfo liegen im Ordner des jeweiligen Spiels. Die Datenbank ist nur ein Cache und lässt sich aus den Ordnern neu aufbauen. Spieldateien werden nie geändert.',
+      text: 'Texte, Bilder und eine lesbare game.nfo liegen im Ordner des jeweiligen Spiels. Die Datenbank ist nur ein Cache und lässt sich aus den Ordnern neu aufbauen. Der Inhalt deiner Spieldateien wird nie geändert.',
       more: 'So funktioniert der Spieleordner',
       treeLabel: 'So sieht der Ordner eines Spiels aus',
       tree: [

@@ -1,24 +1,27 @@
 import { reactive, watch } from "vue";
-import { api, type GameVersions } from "./api";
+import { api, type GameVersion, type GameVersions } from "./api";
 import { inClient, type InstalledGame } from "./client";
 import { dueMove, installed, isInstalled, system } from "./installed";
 import { session } from "./session";
 
 /** The newest version of each game for this computer, as far as the server has told. */
-const newest = reactive(new Map<string, string | null>());
+const newest = reactive(new Map<string, GameVersion>());
 
 /** The server sorts the versions, so they are never compared here. */
 export function noteVersions(id: string, { versions }: GameVersions) {
   const found = versions.find((v) => v.system === system && v.isNewest);
-  if (found) newest.set(id, found.version);
+  if (found) newest.set(id, found);
   else newest.delete(id);
 }
 
 /** What an installed game can be updated to. Null if nothing, or if an update is already under way. */
 export function updateOf(game: InstalledGame) {
   if (!isInstalled(game) || game.update || dueMove(game) || !newest.has(game.id)) return null;
-  const version = newest.get(game.id)!;
-  return version?.toLowerCase() === game.version?.toLowerCase() ? null : { version };
+  const { version, formerly } = newest.get(game.id)!;
+  const own = game.version?.toLowerCase();
+  // A former name means that the installed version has only been renamed.
+  const isSame = version?.toLowerCase() === own || formerly?.some((name) => name.toLowerCase() === own);
+  return isSame ? null : { version };
 }
 
 // A game whose update ends counts as new, so that it is asked about again.

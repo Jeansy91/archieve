@@ -112,6 +112,7 @@ An XML file with title, edition, year, genre, developer and descriptions. Some e
 | `picked` | written by Archieve: kinds of pictures [chosen by hand](#choosing-pictures-by-hand), for example `<picked kind="cover">…</picked>` |
 | `startfiles` | which files start the game, see below |
 | `hiddenversions` | versions that [nobody is offered](versions.md#which-versions-are-offered) |
+| `renamedversions` | former names of versions that Archieve [renamed](versions.md#correcting-names) |
 
 An empty element means "there is none". If an element is missing, Archieve keeps what it knows. Elements of your own are kept. If there already is a `game.nfo` of another program, Archieve leaves it alone.
 

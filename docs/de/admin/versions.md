@@ -58,7 +58,7 @@ Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
 
 ## Regeln und Prüfung
 
-Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Die Seite zeigt das nur an: In den Spieleordnern wird nichts geändert.
+Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Namen ändert Archieve nur, wenn du auf **Umbenennen** klickst, Inhalte nie.
 
 Die Regeln, unter **Regeln**:
 
@@ -74,6 +74,15 @@ Ein eigenes Muster nutzt die Platzhalter `{Titel}`, `{Edition}` und `{Jahr}`. `{
 **Prüfung** zeigt, was abweicht: Spieleordner, die nicht zum Muster passen, Namen von Versionen, die nicht passen (siehe oben), vollständige Versionen, die Updates sein könnten, und Versionen in einem anderen Format. Archieve prüft nach dem Einlesen der Ordner, nach einer Änderung der Regeln und wenn du auf **Neu prüfen** klickst. Solange die Namen der Versionen nicht passen, sucht es bei diesem Spiel nicht nach möglichen Updates, weil die Reihenfolge dann nicht sicher ist.
 
 **Nur zur Info** listet, was keine Abweichung ist, etwa ein Update, dessen Ausgangsversion fehlt, oder eine Version, die als Update kaum kleiner wäre.
+
+### Namen korrigieren
+
+**Umbenennen** gibt einem Spieleordner oder allen unpassenden Versionen eines Spiels den Namen, der daneben steht. **Alle … umbenennen** macht das für alle Spiele. Solange du auf der Seite bleibst, holt **Rückgängig** die alten Namen zurück.
+
+- Überschrieben wird nichts. Gibt es den neuen Namen schon oder kann Archieve aus dem alten keine Version lesen, fehlt der Knopf: Benenne dann selbst um.
+- Deine Reihenfolge der Versionen und die ausgeblendeten bleiben. Die alten Namen der Versionen merkt sich Archieve in der `game.nfo`, damit installierten Spielen nicht dieselbe Version als Update angeboten wird. Dafür muss der Client so neu sein wie der Server.
+- Laufende Downloads dieser Versionen beginnen von vorn.
+- Für Spieleordner muss der Nutzer 1654 auch im obersten Ordner mit den Spielen schreiben dürfen, siehe [Schreibrecht](games-folder.md#schreibrecht).
 
 Größen mit **etwa** sind geschätzt. Archieve liest sie aus den Dateilisten der Archive, ohne sie zu entpacken.
 

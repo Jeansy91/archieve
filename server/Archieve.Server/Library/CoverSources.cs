@@ -14,6 +14,7 @@ public interface ICoverSource
     string Name { get; }
     bool IsConfigured => true;
 
+    /// <summary>Looks for the cover of an entry, null if the website has none.</summary>
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
     Task<Cover?> FindAsync(Entry entry, CancellationToken ct);
 }
@@ -24,6 +25,7 @@ public interface IArtSource
     string Name { get; }
     bool IsConfigured => true;
 
+    /// <summary>The picture of this kind for an entry, null if the website has none.</summary>
     /// <exception cref="HttpRequestException">The website is unreachable or refuses the request.</exception>
     Task<Cover?> FindBannerAsync(Entry entry, CancellationToken ct);
 
@@ -88,15 +90,14 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
 
     private async Task<Game?> SearchAsync(Entry entry, CancellationToken ct)
     {
-        if (_last?.Entry != entry)
-        {
-            Game? game = null;
-            if (entry.Name is { } name)
-                game = (await AutocompleteAsync(name, ct)).FirstOrDefault(g => TitleMatch.IsSame(name, g.Name));
-            game ??= TitleMatch.Best(entry.Title, await AutocompleteAsync(entry.Title, ct), g => g.Name);
-            _last = (entry, game);
-        }
-        return _last.Value.Game;
+        if (_last is { } last && last.Entry == entry)
+            return last.Game;
+        Game? game = null;
+        if (entry.Name is { } name)
+            game = (await AutocompleteAsync(name, ct)).FirstOrDefault(g => TitleMatch.IsSame(name, g.Name));
+        game ??= TitleMatch.Best(entry.Title, await AutocompleteAsync(entry.Title, ct), g => g.Name);
+        _last = (entry, game);
+        return game;
     }
 
     private Task<List<Game>> AutocompleteAsync(string title, CancellationToken ct) =>

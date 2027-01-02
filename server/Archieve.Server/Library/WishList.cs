@@ -323,6 +323,7 @@ public class WishList(
             return (IResult?)null;
         });
 
+    /// <summary>Deletes a user along with the open wishes that only they had.</summary>
     /// <returns>False if there is no such user.</returns>
     public Task<bool> DeleteUserAsync(Guid user) =>
         LockedAsync(async db =>
@@ -399,7 +400,7 @@ public class WishList(
     // Only these columns, so that nothing changed meanwhile is undone.
     private async Task SavePriceAsync(ArchieveDb db, Guid id, StorePrice? price)
     {
-        var (cents, currency, now) = (price?.Cents, price?.Currency, (DateTime?)time.GetUtcNow().UtcDateTime);
+        var (cents, currency, now) = (price?.Cents, price?.Currency, time.GetUtcNow().UtcDateTime);
         await db.Wishes.Where(w => w.Id == id).ExecuteUpdateAsync(s => s
             .SetProperty(w => w.PriceCents, cents)
             .SetProperty(w => w.PriceCurrency, currency)

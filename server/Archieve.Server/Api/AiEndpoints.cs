@@ -16,6 +16,7 @@ public record AiInfo(
     string? Provider, string Model, string? Address, bool HasKey, int Written, int Waiting, DateTimeOffset? PausedUntil,
     string? Problem, int UnsureCount);
 
+/// <summary>New settings for the AI writer, as an admin sends them.</summary>
 /// <param name="Provider">Null switches the writer off and deletes the key.</param>
 /// <param name="Key">Null keeps the stored one, as long as provider and address stay. Empty deletes it.</param>
 public record AiChange(string? Provider, string? Address, string? Model, string? Key)

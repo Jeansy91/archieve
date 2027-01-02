@@ -1,4 +1,5 @@
 using System.Text;
+using Archieve.Server.Library;
 
 namespace Archieve.Server.Api;
 
@@ -45,7 +46,7 @@ public static class ClientEndpoints
             if (Find(folder) is not { } file)
                 return Missing();
             return Results.File(
-                new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, useAsync: true),
+                GameFiles.OpenShared(file),
                 "application/octet-stream",
                 file.Name,
                 lastModified: file.LastWriteTimeUtc,

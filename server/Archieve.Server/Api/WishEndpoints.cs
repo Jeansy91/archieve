@@ -8,6 +8,7 @@ namespace Archieve.Server.Api;
 
 public record WishSearch(List<WishHit> Hits, string? Problem);
 
+/// <summary>One result of the shop search for a game to wish for.</summary>
 /// <param name="InLibrary">"yes", "maybe" or null.</param>
 /// <param name="Game">The game of the library that it is or may be.</param>
 /// <param name="Wish">The wish there already is for this game.</param>
@@ -15,11 +16,13 @@ public record WishHit(
     string Source, string Shop, string Title, int? Year, string? Picture, string Address,
     string? InLibrary, WishGame? Game, WishRef? Wish);
 
+/// <summary>A game of the library that a wish refers to.</summary>
 /// <param name="IsReady">The library shows it, see <see cref="Game.IsReady"/>.</param>
 public record WishGame(Guid Id, string Title, bool IsReady);
 
 public record WishRef(Guid Id, string State, int Count, bool IsMine, string? Reason);
 
+/// <summary>A wish as the signed-in user sees it.</summary>
 /// <param name="Source">To join the wish with, which needs no request to the shop.</param>
 /// <param name="Count">How many users wish for it.</param>
 /// <param name="IsNew">A decision that the signed-in user has not seen yet.</param>
@@ -31,12 +34,15 @@ public record WishInfo(
     DateTime CreatedAt, int Count, bool IsMine, bool IsNew, WishGame? Game,
     List<string>? Users, WishPrice? Price, WishSuggestion? Suggestion);
 
+/// <summary>The price of a wished game when it was last checked.</summary>
 /// <param name="Cents">0 is free, null if the shop names no price.</param>
 public record WishPrice(long? Cents, string? Currency, DateTime CheckedAt);
 
+/// <summary>A game of the library that may fulfil a wish.</summary>
 /// <param name="IsWaiting">It surely is the wished game, which is ticked off once it is ready.</param>
 public record WishSuggestion(Guid Id, string Title, int? Year, bool IsWaiting);
 
+/// <summary>How much there is to see about wishes.</summary>
 /// <param name="Waiting">For admins: wishes that want a decision.</param>
 public record WishNews(int News, int Waiting);
 

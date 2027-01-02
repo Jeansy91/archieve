@@ -13,6 +13,7 @@ public record UserInfo(Guid Id, string Name, bool IsAdmin, DateTime CreatedAt, s
 {
     public static UserInfo From(User u) => new(u.Id, u.Name, u.IsAdmin, u.CreatedAt, u.DescriptionLanguage);
 }
+/// <summary>The language the signed-in user wants to read descriptions in.</summary>
 /// <param name="Language">"de" or "en".</param>
 public record LanguageChange(string? Language);
 public record Status(bool SetupRequired, UserInfo? User);

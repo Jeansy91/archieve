@@ -55,6 +55,7 @@ public class Candidate(string source, string address)
     }
 }
 
+/// <summary>The outcome of searching a game online.</summary>
 /// <param name="Candidates">Best first.</param>
 /// <param name="Choice">The sure entry, otherwise the best guess, or null if nothing was found.</param>
 /// <param name="Failed">Websites that did not answer.</param>
@@ -237,9 +238,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
         var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
 
-        foreach (var hit in found.Where(c => c.Fits).Take(MaxIgdbLinked))
+        foreach (var known in found.Where(c => c.Fits).Take(MaxIgdbLinked).Select(c => c.Igdb!))
         {
-            var known = hit.Igdb!;
             bool IsNamed(string? name) => name is not null && known.Names.Any(n => TitleMatch.IsSame(n, name));
             // Those already among the candidates first.
             IEnumerable<long> Few(List<long> ids, string shop) =>
@@ -642,8 +642,10 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         return (games[0][0], true);
 
         static bool IsSameGame(Candidate a, Candidate b) =>
-            a.Entity is not null && a.Entity.Id == b.Entity?.Id
-            || a.Rank != b.Rank && (a.Years.Count == 0 || b.Years.Count == 0 || a.Years.Any(x => b.Years.Any(y => Math.Abs(x - y) <= 1)));
+            a.Entity is not null && a.Entity.Id == b.Entity?.Id || a.Rank != b.Rank && YearsAgree(a, b);
+
+        static bool YearsAgree(Candidate a, Candidate b) =>
+            a.Years.Count == 0 || b.Years.Count == 0 || a.Years.Any(x => b.Years.Any(y => Math.Abs(x - y) <= 1));
     }
 
     /// <summary>Other ways to write a title, for searches that found nothing with it.</summary>

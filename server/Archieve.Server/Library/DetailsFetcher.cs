@@ -113,8 +113,8 @@ public partial class DetailsFetcher(
                 var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
                 var open = await db.Games
                     // Only for games that are surely known.
-                    .Where(g => !g.IsMissing && (g.MatchState == "sure" || g.MatchState == "manual")
-                        && (g.WritingRequested || g.DescriptionBy == null && g.WriterCheckedAt == null))
+                    .Where(g => !g.IsMissing && (g.MatchState == "sure" || g.MatchState == "manual"))
+                    .Where(g => g.WritingRequested || g.DescriptionBy == null && g.WriterCheckedAt == null)
                     .OrderByDescending(g => g.WritingRequested).ThenBy(g => g.Title)
                     .Select(g => new { g.Id, g.WritingRequested, HasDetails = g.DetailsCheckedAt != null }).ToListAsync(ct);
                 // The details come first, unless they cannot be completed.
@@ -712,10 +712,14 @@ public partial class DetailsFetcher(
     }
 
     // Whether a picture from online is wanted in place of what the game has. Never in place of one chosen by hand.
-    private bool Wants(Game game, string kind, string? have) =>
-        !game.IsPicked(kind)
-        && (have is null || game.ReplacePictures && have.StartsWith(GameMedia.FromFolder, StringComparison.Ordinal)
-            || kind == GameMedia.ScreenshotKind && game.SmallPictures && media.StateOf(game, kind) != PictureState.Own);
+    private bool Wants(Game game, string kind, string? have)
+    {
+        if (game.IsPicked(kind))
+            return false;
+        if (have is null || game.ReplacePictures && have.StartsWith(GameMedia.FromFolder, StringComparison.Ordinal))
+            return true;
+        return kind == GameMedia.ScreenshotKind && game.SmallPictures && media.StateOf(game, kind) != PictureState.Own;
+    }
 
     // Removes the files that the new picture replaces, which is only allowed for some.
     private bool MakeRoom(Game game, string kind, string? have)

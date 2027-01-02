@@ -35,6 +35,7 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
 
     private static readonly string[] Languages = ["de", "en"];
 
+    /// <summary>Finds a game by a statement of its Wikidata entry, such as a shop ID.</summary>
     /// <returns>The game a shop page belongs to, or null. Of several ones the one with this title.</returns>
     /// <param name="claim">See <see cref="GameDetails.Claim"/>.</param>
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
@@ -46,6 +47,7 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
         return games.FirstOrDefault(g => g.Names.Any(n => TitleMatch.IsSame(title, n))) ?? games.FirstOrDefault();
     }
 
+    /// <summary>Searches Wikidata for games by title.</summary>
     /// <returns>Video games with a similar name, the best hit of the search first.</returns>
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
     public async Task<List<WikiGame>> SearchByTitleAsync(string title, CancellationToken ct) =>
@@ -54,9 +56,11 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
             ? await EntitiesAsync(ids, ct)
             : [];
 
+    /// <summary>Loads the Wikidata entry with this ID.</summary>
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
     public async Task<WikiGame?> ByIdAsync(string id, CancellationToken ct) => (await EntitiesAsync([id], ct)).FirstOrDefault();
 
+    /// <summary>Finds the Wikidata entry behind a Wikipedia article.</summary>
     /// <returns>The entry of the article with this title, or null.</returns>
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
     public async Task<WikiGame?> BySitelinkAsync(string language, string title, CancellationToken ct)
@@ -68,14 +72,14 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
         return id is null ? null : await ByIdAsync(id, ct);
     }
 
+    /// <summary>The Wikipedia articles about a game as source texts.</summary>
     /// <exception cref="HttpRequestException">Wikipedia is unreachable or refuses the request.</exception>
     public async Task<List<SourceText>> ArticlesAsync(WikiGame game, CancellationToken ct)
     {
         var texts = new List<SourceText>();
-        foreach (var language in Languages)
+        foreach (var language in Languages.Where(game.Articles.ContainsKey))
         {
-            if (game.Articles.GetValueOrDefault(language) is not { } title)
-                continue;
+            var title = game.Articles[language];
             var answer = await GetAsync<PageAnswer>(
                 $"https://{language}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1"
                 + $"&format=json&formatversion=2&titles={Uri.EscapeDataString(title)}", ct);
@@ -180,11 +184,14 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
     {
         if (entity.Claims?.GetValueOrDefault(property) is not { ValueKind: JsonValueKind.Array } claims)
             yield break;
-        foreach (var claim in claims.EnumerateArray())
-            if (claim.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var data)
-                && data.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String)
-                yield return value.GetString()!;
+        foreach (var value in claims.EnumerateArray().Select(ValueOf).Where(v => v.ValueKind == JsonValueKind.String))
+            yield return value.GetString()!;
     }
+
+    // Undefined if the claim names no value.
+    private static JsonElement ValueOf(JsonElement claim) =>
+        claim.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var data)
+            && data.TryGetProperty("value", out var value) ? value : default;
 
     // P577 is the date of publication, one per platform and region.
     private static List<int> ReleaseYears(Entity entity)
@@ -192,10 +199,9 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
         var years = new List<int>();
         if (entity.Claims?.GetValueOrDefault("P577") is not { ValueKind: JsonValueKind.Array } dates)
             return years;
-        foreach (var date in dates.EnumerateArray())
+        foreach (var value in dates.EnumerateArray().Select(ValueOf).Where(v => v.ValueKind != JsonValueKind.Undefined))
             // A date looks like "+2007-10-10T00:00:00Z".
-            if (date.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var data)
-                && data.TryGetProperty("value", out var value) && value.TryGetProperty("time", out var time)
+            if (value.TryGetProperty("time", out var time)
                 && time.GetString() is { Length: > 5 } written && int.TryParse(written.AsSpan(1, 4), out var year))
                 years.Add(year);
         return years;

@@ -18,6 +18,7 @@ public record ManageGame(
     string? SuggestionSource, string? SuggestionAddress, string? Package, string? System, string? StartFile,
     string? StartProblem);
 
+/// <summary>All games for the administration, with the state of the scan.</summary>
 /// <param name="Folders">The games folders as the server sees them.</param>
 /// <param name="LastScan">Null if there was none since the server started.</param>
 /// <param name="Problem">Of the matching.</param>

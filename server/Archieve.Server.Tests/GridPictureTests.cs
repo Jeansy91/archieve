@@ -40,6 +40,23 @@ public class GridPictureTests
         }
     }
 
+    // Over PictureStore.MaxBytes.
+    private static readonly string TooLarge = "bild:" + new string('x', (int)PictureStore.MaxBytes + 1);
+
+    // SteamGridDB lists several pictures of a kind, with these ids, each at its own address.
+    private static void AddList(FakeWeb web, string list, params (int Id, string Page)[] images)
+    {
+        var data = images.Select(i =>
+        {
+            web[$"cdn2.steamgriddb.com/{list}-{i.Id}.jpg"] = i.Page;
+            var address = $"https://cdn2.steamgriddb.com/{list}-{i.Id}.jpg";
+            return $$"""{"id":{{i.Id}},"url":"{{address}}","thumb":"{{address}}"}""";
+        });
+        web[$"{Grid}/api/v2/{list}/steam/1"] = $$"""{"data":[{{string.Join(',', data)}}]}""";
+    }
+
+    private static IEnumerable<string> Paused(TestServer server) => server.Services.GetRequiredService<SourcePauses>().Paused;
+
     private static DetailsFetcher Fetcher(TestServer server) => server.Services.GetRequiredService<DetailsFetcher>();
 
     private static async Task RunAsync(TestServer server)
@@ -135,6 +152,89 @@ public class GridPictureTests
 
         Assert.Equal([":cover", ":grid-heroes", ":logo"], InFolder(server));
         Assert.False((await ChangeAsync(server)).AwaitsGridPictures);
+    }
+
+    [Fact]
+    public async Task A_too_large_picture_is_passed_over_for_the_next_one()
+    {
+        var web = Web();
+        await using var server = new TestServer(web: web);
+        await LoadedAsync(server);
+        AddGrid(web, "grids", "logos");
+        AddList(web, "heroes", (10, TooLarge), (11, "bild:second"));
+        await MarkAsync(server);
+
+        await RunAsync(server);
+
+        Assert.Equal([":grid-grids", ":second", ":grid-logos"], InFolder(server));
+        Assert.False((await ChangeAsync(server)).AwaitsGridPictures);
+        var grid = server.Services.GetRequiredService<SteamGridDb>();
+        var banner = await grid.FindBannerAsync(new Entry("Alpha", "steam:1", null), Ct);
+        Assert.Equal("steamgriddb:11", banner?.Source);
+        Assert.Empty(Paused(server));
+    }
+
+    [Fact]
+    public async Task Only_too_large_pictures_count_as_none()
+    {
+        var web = Web();
+        await using var server = new TestServer(web: web);
+        await LoadedAsync(server);
+        AddGrid(web, "grids", "logos");
+        AddList(web, "heroes", (10, TooLarge));
+        await MarkAsync(server);
+
+        await RunAsync(server);
+
+        Assert.Equal([":grid-grids", ":banner", ":grid-logos"], InFolder(server));
+        Assert.False((await ChangeAsync(server)).AwaitsGridPictures);
+        Assert.Empty(Paused(server));
+
+        var requests = GridRequests(web);
+        await RunAsync(server);
+        Assert.Equal(requests, GridRequests(web));
+    }
+
+    [Fact]
+    public async Task A_new_game_gets_the_banner_from_Steam_if_the_one_of_SteamGridDB_is_too_large()
+    {
+        var web = Web();
+        AddGrid(web, "logos");
+        AddList(web, "heroes", (10, TooLarge));
+        await using var server = new TestServer(web: web);
+        Directory.CreateDirectory(Path.Join(server.Games, "Alpha"));
+        var admin = await server.CreateAdminAsync();
+        (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
+        var id = Assert.Single((await TestServer.WaitForBackgroundAsync(admin)).Games).Id;
+        (await admin.PostAsync($"/api/games/{id}/details", null, Ct)).EnsureSuccessStatusCode();
+
+        await RunAsync(server);
+
+        Assert.Equal([":cover", ":banner", ":grid-logos"], InFolder(server));
+        Assert.Empty(Paused(server));
+    }
+
+    [Fact]
+    public async Task At_most_five_pictures_of_a_kind_are_tried()
+    {
+        var web = Web();
+        await using var server = new TestServer(web: web);
+        await LoadedAsync(server);
+        string[] lists = ["grids", "heroes", "logos"];
+        foreach (var list in lists)
+            AddList(web, list, [.. Enumerable.Range(1, 5).Select(i => (i, TooLarge)), (6, "bild:sixth")]);
+        await MarkAsync(server);
+
+        await RunAsync(server);
+
+        Assert.Equal(Old, InFolder(server));
+        lock (web.Log)
+        {
+            foreach (var list in lists)
+                Assert.Equal(5, web.Log.Count(r => r.Address.AbsolutePath.StartsWith($"/{list}-", StringComparison.Ordinal)));
+        }
+        Assert.False((await ChangeAsync(server)).AwaitsGridPictures);
+        Assert.Empty(Paused(server));
     }
 
     [Fact]

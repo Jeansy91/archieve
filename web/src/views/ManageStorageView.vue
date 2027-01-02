@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateR
 import { useRoute, useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import ModalDialog from "../ModalDialog.vue";
-import PackSettingsForm, { packProblem } from "../PackSettings.vue";
+import PackSettingsForm from "../PackSettings.vue";
 import StatusNote from "../StatusNote.vue";
 import StorageJobs from "../StorageJobs.vue";
 import StorageOriginals from "../StorageOriginals.vue";
@@ -19,7 +19,7 @@ import {
   type StorageRules,
   type VersionFormat,
 } from "../lib/api";
-import { activityOf, isActive } from "../lib/convert";
+import { activityOf, isActive, packProblem } from "../lib/convert";
 import { formatSize } from "../lib/games";
 import { manage, usePlayerHeight } from "../lib/manage";
 import { countNames, isFixable, itemsOf, useRename, type RenameKind } from "../lib/rename";

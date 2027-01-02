@@ -106,8 +106,8 @@ public class WishTests
     /// <summary>Scans a game that has everything to be ready once it is assigned.</summary>
     private static async Task<Guid> ScanFolderAsync(TestServer server, HttpClient admin, string folder)
     {
-        Directory.CreateDirectory(Path.Combine(server.Games, folder));
-        await File.WriteAllBytesAsync(Path.Combine(server.Games, folder, "v1.0.zip"), [], Ct);
+        Directory.CreateDirectory(Path.Join(server.Games, folder));
+        await File.WriteAllBytesAsync(Path.Join(server.Games, folder, "v1.0.zip"), [], Ct);
         await RescanAsync(admin);
         var id = (await TestServer.AllGamesAsync(admin)).Games.Single().Id;
         await TestServer.ReleaseAsync(admin, id);
@@ -326,7 +326,7 @@ public class WishTests
         Assert.Equal("„Alpha“ ist schon in der Bibliothek.",
             await DetailAsync(await PostAsync(admin, "gog:7"), HttpStatusCode.Conflict));
 
-        Directory.Delete(Path.Combine(server.Games, "Alpha (2000)"), recursive: true);
+        Directory.Delete(Path.Join(server.Games, "Alpha (2000)"), recursive: true);
         await RescanAsync(admin);
         Assert.Null((await WishesAsync(anna)).Single(w => w.Id == wish.Id).Game);
         Assert.Null((await SearchAsync(admin)).Hits.Single(h => h.Source == "steam:1").Wish);
@@ -479,7 +479,7 @@ public class WishTests
         var other = await WishAsync(admin, "steam:2");
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync(other.Cover, Ct)).StatusCode);
 
-        var file = Path.Combine(server.Data, "covers", $"{wish.Id}");
+        var file = Path.Join(server.Data, "covers", $"{wish.Id}");
         Assert.True(File.Exists(file));
         await admin.DeleteAsync($"/api/wishes/{wish.Id}", Ct);
         Assert.False(File.Exists(file));

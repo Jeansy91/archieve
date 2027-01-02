@@ -12,9 +12,13 @@ mod programs;
 mod remote;
 mod renewal;
 mod shell;
+mod shortcuts;
 mod unpack;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use connection::{Answer, Connection};
 use downloads::{Downloads, Settings};
@@ -23,6 +27,7 @@ use games::{Choice, Games, Overview};
 use orders::{Host as _, Orders};
 use renewal::Renewal;
 use serde::Serialize;
+use shortcuts::{Places, Shortcuts};
 use tauri::{
     AppHandle, Emitter, Manager, State, UriSchemeContext, UriSchemeResponder, Wry,
     http::{Request, Response, StatusCode, header},
@@ -267,10 +272,11 @@ fn install(
     title: String,
     version: Option<String>,
     folder: Option<PathBuf>,
+    shortcuts: Option<Places>,
     app: AppHandle,
     games: State<'_, Arc<Games>>,
 ) -> Result<(), String> {
-    games.prepare(&id, &title, version, folder)?;
+    games.prepare_with(&id, &title, version, folder, shortcuts)?;
     let _ = app.emit("games", ());
     tauri::async_runtime::spawn(async move {
         let games = app.state::<Arc<Games>>();
@@ -330,6 +336,26 @@ async fn move_game(
 #[tauri::command]
 fn cancel_move(id: String, games: State<'_, Arc<Games>>) {
     games.cancel_move(&id);
+}
+
+#[tauri::command]
+async fn shortcuts_of(id: String, games: State<'_, Arc<Games>>) -> Result<Places, String> {
+    background(&games, move |games| games.shortcuts_of(&id)).await?
+}
+
+#[tauri::command]
+async fn set_shortcuts(
+    id: String,
+    places: Places,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.set_shortcuts(&id, places)).await?
+}
+
+/// Why a link did not start its game, once.
+#[tauri::command]
+fn start_problem(problems: State<'_, shell::StartProblems>) -> Option<shell::StartProblem> {
+    problems.take()
 }
 
 #[tauri::command]
@@ -427,6 +453,16 @@ fn set_playing(playing: bool, renewal: State<'_, Arc<Renewal>>) {
     renewal.set_playing(playing);
 }
 
+/// Where shortcuts go. A folder that the system does not name is left out.
+fn shortcut_places(app: &AppHandle, data: &Path) -> Shortcuts {
+    let paths = app.path();
+    let menu = paths.data_dir().ok().map(|folder| match cfg!(windows) {
+        true => folder.join("Microsoft/Windows/Start Menu/Programs/Archieve"),
+        false => folder.join("applications"),
+    });
+    Shortcuts::new(paths.desktop_dir().ok(), menu, data.join("shortcuts"))
+}
+
 /// Pictures, music and videos: "archieve://localhost/api/games/…/cover" is fetched from the server, with the user's session.
 fn media(
     context: UriSchemeContext<'_, Wry>,
@@ -479,9 +515,12 @@ fn media(
 
 fn main() {
     let app = tauri::Builder::default()
-        // Has to be the first one. A second start only shows the window.
+        // Has to be the first one. A second start shows the window, or starts the game of a link.
         .plugin(tauri_plugin_single_instance::init(|app, arguments, _| {
-            if !arguments.iter().any(|a| a == shell::HIDDEN) {
+            if let Some(id) = shortcuts::link_in(arguments.iter()) {
+                let app = app.clone();
+                tauri::async_runtime::spawn_blocking(move || shell::start_linked(&app, id));
+            } else if !arguments.iter().any(|a| a == shell::HIDDEN) {
                 shell::show(app);
             }
         }))
@@ -494,6 +533,7 @@ fn main() {
         // Opens links to other websites in the browser.
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // Only inside the window, and separate from the links that the system opens.
         .register_asynchronous_uri_scheme_protocol("archieve", media)
         .invoke_handler(tauri::generate_handler![
             server,
@@ -518,6 +558,9 @@ fn main() {
             update,
             cancel_install,
             uninstall,
+            shortcuts_of,
+            set_shortcuts,
+            start_problem,
             move_game,
             cancel_move,
             programs_of,
@@ -546,18 +589,24 @@ fn main() {
                 downloads.clone(),
                 shell::App(app.handle().clone()),
             ));
-            // A new version that is already here goes in before anything shows.
-            if renewal.apply_at_start(std::env::args().any(|a| a == shell::HIDDEN)) {
+            let link = shortcuts::link_in(std::env::args());
+            // A new version that is already here goes in before anything shows. Not when a
+            // game was clicked, as the click would be lost.
+            if link.is_none()
+                && renewal.apply_at_start(std::env::args().any(|a| a == shell::HIDDEN))
+            {
                 std::process::exit(0);
             }
             app.manage(renewal.clone());
             let wake = Arc::new(Notify::new());
             let (window, agent) = (app.handle().clone(), wake.clone());
-            let games = Arc::new(Games::load(&folder, downloads, move || {
+            let games = Games::load(&folder, downloads, move || {
                 let _ = window.emit("games", ());
                 agent.notify_one();
-            }));
+            });
+            let games = Arc::new(games.with_shortcuts(shortcut_places(app.handle(), &folder)));
             app.manage(games.clone());
+            app.manage(shell::StartProblems::default());
             let tidied = games.clone();
             tauri::async_runtime::spawn_blocking(move || tidied.clear_leftovers(None));
             let host = shell::App(app.handle().clone());
@@ -565,7 +614,15 @@ fn main() {
             app.manage(orders.clone());
             shell::open(app.handle());
             tauri::async_runtime::spawn(async move { orders.run().await });
-            tauri::async_runtime::spawn(renewal.run());
+            let app = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                // Before the renewal, which could install a new version right away.
+                if let Some(id) = link {
+                    let start = move || shell::start_linked(&app, id);
+                    let _ = tauri::async_runtime::spawn_blocking(start).await;
+                }
+                renewal.run().await;
+            });
             Ok(())
         })
         .build(tauri::generate_context!())

@@ -349,6 +349,9 @@ public partial class GameMedia(
         if (bannerGone || logoGone || shotsGone)
             game.ArtCheckedAt = null;
 
+        // After the file, which may still name them.
+        OldWikipedia.Remove(game);
+
         bool DropPick(string kind)
         {
             if (!game.IsPicked(kind))

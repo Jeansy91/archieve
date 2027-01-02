@@ -80,7 +80,7 @@ services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<Igdb>());
 // Wikimedia asks programs to say what they are and where to reach their makers.
-services.AddHttpClient<Wikipedia>(c =>
+services.AddHttpClient<Wikidata>(c =>
 {
     c.Timeout = TimeSpan.FromSeconds(30);
     c.DefaultRequestHeaders.UserAgent.ParseAdd("Archieve/1.0 (self-hosted game library; +https://github.com/Jeansy91/archieve)");

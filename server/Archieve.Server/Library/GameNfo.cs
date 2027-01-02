@@ -113,6 +113,7 @@ public class GameNfo
     private List<string>? Entries(string name)
     {
         var values = _document.Root!.Elements(name).Select(e => e.Value.Trim()).ToList();
+        values.RemoveAll(OldWikipedia.IsEntry);
         var valid = values.Where(GameMatcher.IsSource).Distinct().Take(Game.MaxEntries).ToList();
         return values.Count == 0 || valid.Count == 0 && values.Any(v => v != "") ? null : valid;
     }
@@ -121,8 +122,8 @@ public class GameNfo
     // this file and knows other entries says so.
     private bool IsChanged(Game game, string name, List<string> entries, List<GameLink> known) =>
         _document.Root!.Elements(name).Attributes(WrittenName).FirstOrDefault()?.Value is { } written
-            ? written != string.Join(' ', entries)
-            : game.NfoVersion is not null && !entries.SequenceEqual(known.Select(l => l.Source));
+            ? string.Join(' ', written.Split(' ').Where(s => !OldWikipedia.IsEntry(s))) != string.Join(' ', entries)
+            : game.NfoVersion is not null && !entries.SequenceEqual(known.Select(l => l.Source).Where(s => !OldWikipedia.IsEntry(s)));
 
     private static List<GameLink> Links(Game game, IEnumerable<string> sources)
     {
@@ -134,7 +135,7 @@ public class GameNfo
     private bool ApplyEntry(Game game, List<string> sources, DateTime now)
     {
         var match = _document.Root!.Elements("source").Attributes(MatchName).FirstOrDefault()?.Value;
-        var known = game.TextLinks();
+        var known = game.TextLinks().Where(l => !OldWikipedia.IsEntry(l.Source)).ToList();
         var changed = IsChanged(game, "source", sources, known);
         if (!changed && game.NfoVersion is not null && sources.SequenceEqual(known.Select(l => l.Source)))
         {
@@ -142,7 +143,8 @@ public class GameNfo
                 game.DetailsCheckedAt ??= now;
             return false;
         }
-        var led = _document.Root!.Elements("source").Attributes(WrittenName).FirstOrDefault()?.Value.Split(' ')[0]
+        var led = _document.Root!.Elements("source").Attributes(WrittenName).FirstOrDefault()?.Value.Split(' ')
+                .FirstOrDefault(s => !OldWikipedia.IsEntry(s))
             ?? known.FirstOrDefault()?.Source;
         if (changed)
         {
@@ -165,12 +167,10 @@ public class GameNfo
 
     private void ApplyPictureEntries(Game game, List<string> sources)
     {
-        // Wikipedia has no pictures.
-        var wanted = sources.Where(s => !s.StartsWith("wikidata:", StringComparison.Ordinal)).ToList();
         if (IsChanged(game, "picturesource", sources, game.PictureEntries))
             game.PicturesReloadRequested = true;
         // The same as the texts means that the pictures follow them.
-        game.PictureEntries = wanted.SequenceEqual(game.TextLinks().Select(l => l.Source)) ? [] : Links(game, wanted);
+        game.PictureEntries = sources.SequenceEqual(game.TextLinks().Select(l => l.Source)) ? [] : Links(game, sources);
     }
 
     private string? FoundValue(string name) => _document.Root!.Element(name)?.Attribute(FoundName)?.Value;

@@ -344,10 +344,18 @@ public class SeparateMatchTests
             var answer = await PutAsync(admin, id, new MatchChange(null, "entries", Texts: texts, Pictures: pictures));
             Assert.Equal(HttpStatusCode.BadRequest, answer.StatusCode);
         }
-        var wikipedia = await PutAsync(admin, id, new MatchChange(null, "entries", Texts: ["steam:1"], Pictures: ["wikidata:Q1"]));
-        Assert.Equal(HttpStatusCode.BadRequest, wikipedia.StatusCode);
-        Assert.Equal("Wikipedia liefert keine Bilder. Wähle dafür einen Eintrag bei Steam, GOG oder IGDB.",
-            (await wikipedia.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString());
+        foreach (var change in new MatchChange[]
+        {
+            new("wikidata:Q1", "entry"),
+            new(null, "entries", Texts: ["wikidata:Q1"]),
+            new(null, "entries", Texts: ["steam:1"], Pictures: ["wikidata:Q1"]),
+        })
+        {
+            var refused = await PutAsync(admin, id, change);
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+            Assert.Equal("Diesen Eintrag gibt es nicht. Wähle einen aus der Suche.",
+                (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString());
+        }
         var page = await PageAsync(admin, id);
         Assert.Equal(("sure", "steam:1"), (page.Match.State, page.Match.Source));
     }
@@ -360,7 +368,7 @@ public class SeparateMatchTests
         var (anna, _) = await server.CreateMemberAsync(admin, "Anna");
         (await anna.PostAsJsonAsync("/api/wishes", new WishRequest("steam:3"), Ct)).EnsureSuccessStatusCode();
         Directory.CreateDirectory(FolderOf(server));
-        await File.WriteAllBytesAsync(Path.Combine(FolderOf(server), "v1.0.zip"), [], Ct);
+        await File.WriteAllBytesAsync(Path.Join(FolderOf(server), "v1.0.zip"), [], Ct);
         await ScanAsync(admin);
         var id = Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id;
         await TestServer.ReleaseAsync(admin, id);
@@ -372,7 +380,7 @@ public class SeparateMatchTests
     }
 
     [Fact]
-    public async Task Wikipedia_is_offered_and_assigned_entries_are_never_lost()
+    public async Task Wikidata_is_not_offered_and_assigned_entries_are_never_lost()
     {
         var web = Web();
         web["www.wikidata.org/w/api.php?srsearch=Alpha haswbstatement:P31=Q7889"] = """{"query":{"search":[{"title":"Q5"}]}}""";
@@ -384,12 +392,11 @@ public class SeparateMatchTests
         var (admin, id) = await LoadedAsync(server);
 
         var details = (await admin.GetFromJsonAsync<MatchDetails>($"/api/games/{id}/match", Ct))!;
-        var offered = details.Candidates[^1];
-        Assert.Equal(("wikidata:Q5", "Wikipedia", "Alpha"), (offered.Source, offered.Shop, offered.Title));
+        Assert.DoesNotContain(details.Candidates, c => c.Source.StartsWith("wikidata:", StringComparison.Ordinal));
         Assert.Equal(["steam:1"], details.Texts.Select(c => c.Source));
         Assert.Empty(details.Pictures);
         var found = (await admin.GetFromJsonAsync<CandidateSearch>($"/api/games/{id}/match/search?query=Alpha", Ct))!;
-        Assert.Equal("wikidata:Q5", found.Candidates[^1].Source);
+        Assert.DoesNotContain(found.Candidates, c => c.Source.StartsWith("wikidata:", StringComparison.Ordinal));
 
         await ChooseAsync(admin, id, ["steam:1", "gog:8"], ["steam:3"]);
         web.Failures["api.gog.com"] = HttpStatusCode.ServiceUnavailable;

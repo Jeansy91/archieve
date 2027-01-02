@@ -70,7 +70,7 @@ public class MatchTests
     private static async Task<MatchList> MatchesAsync(HttpClient admin) => MatchList.Of(await TestServer.ManageAsync(admin));
 
     private static async Task<byte[]> FileAsync(TestServer server, string name, string folder = "Alpha (2000)") =>
-        await File.ReadAllBytesAsync(Path.Combine(server.Games, folder, name));
+        await File.ReadAllBytesAsync(Path.Join(server.Games, folder, name));
 
     private static bool Asked(FakeWeb web, string part)
     {
@@ -119,17 +119,19 @@ public class MatchTests
     private static Func<int> Throttle(FakeWeb web, FakeWeb answers, int refused)
     {
         var requests = 0;
-        var rest = new HttpMessageInvoker(answers);
-        web.Services["www.wikidata.org"] = (request, _, ct) =>
+        web.Services["www.wikidata.org"] = async (request, _, ct) =>
         {
-            if (Interlocked.Increment(ref requests) > refused)
-                return rest.SendAsync(request, ct);
-            var response = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
-            response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(40));
-            return Task.FromResult(response);
+            if (Interlocked.Increment(ref requests) <= refused)
+                return TooManyRequests(TimeSpan.FromSeconds(40));
+            // `answers` outlives this request, so the invoker must not dispose it.
+            using var rest = new HttpMessageInvoker(answers, disposeHandler: false);
+            return await rest.SendAsync(request, ct);
         };
         return () => Volatile.Read(ref requests);
     }
+
+    private static HttpResponseMessage TooManyRequests(TimeSpan retryAfter) =>
+        new(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new RetryConditionHeaderValue(retryAfter) } };
 
     [Fact]
     public async Task A_refused_request_is_repeated_when_Wikidata_says()
@@ -157,14 +159,14 @@ public class MatchTests
         var pauses = server.Services.GetRequiredService<SourcePauses>();
 
         server.Clock.Advance(TimeSpan.FromSeconds(40));
-        Assert.False(pauses.IsPaused("Wikipedia"));
+        Assert.False(pauses.IsPaused("Wikidata"));
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
         Assert.Equal(2, requests());
 
         server.Clock.Advance(SourcePauses.Length - TimeSpan.FromSeconds(1));
-        Assert.True(pauses.IsPaused("Wikipedia"));
+        Assert.True(pauses.IsPaused("Wikidata"));
         server.Clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.False(pauses.IsPaused("Wikipedia"));
+        Assert.False(pauses.IsPaused("Wikidata"));
     }
 
     [Fact]
@@ -175,8 +177,8 @@ public class MatchTests
         Add(web, 5, "Beta", 2000);
         Throttle(web, new FakeWeb(), refused: int.MaxValue);
         await using var server = new TestServer(web: web);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Alpha (2000)"));
-        Directory.CreateDirectory(Path.Combine(server.Games, "Beta (1990)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Alpha (2000)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Beta (1990)"));
         var admin = await server.CreateAdminAsync();
         await ScanAsync(admin);
         var ids = (await TestServer.AllGamesAsync(admin)).Games
@@ -192,6 +194,7 @@ public class MatchTests
             server.Clock.Advance(SourcePauses.Length);
             while (await Fetcher(server).FetchNextAsync(Ct))
             {
+                // Until nothing is left to fetch.
             }
         }
         var beta = (await PageAsync(admin, ids[1])).Match;
@@ -213,17 +216,17 @@ public class MatchTests
     }
 
     [Fact]
-    public async Task Requests_to_Wikipedia_wait_for_the_limit()
+    public async Task Requests_to_Wikidata_wait_for_the_limit()
     {
         var web = new FakeWeb();
         using var limit = new WikimediaLimit(permits: 2, window: TimeSpan.FromSeconds(2), reserve: 0);
         // Shorter than the wait, which must not count towards it.
         using var http = new HttpClient(web) { Timeout = TimeSpan.FromSeconds(1.5) };
-        var wikipedia = new Wikipedia(http, limit, TimeProvider.System);
-        await wikipedia.ByIdAsync("Q1", Ct);
-        await wikipedia.ByIdAsync("Q2", Ct);
+        var wikidata = new Wikidata(http, limit, TimeProvider.System);
+        await wikidata.ByIdAsync("Q1", Ct);
+        await wikidata.ByIdAsync("Q2", Ct);
 
-        var third = wikipedia.ByIdAsync("Q3", Ct);
+        var third = wikidata.ByIdAsync("Q3", Ct);
         Assert.False(third.IsCompleted);
         Assert.Equal(2, web.Requests);
         await third.WaitAsync(TimeSpan.FromSeconds(30), Ct);
@@ -309,7 +312,7 @@ public class MatchTests
         var found = (await admin.GetFromJsonAsync<CandidateSearch>(
             $"/api/games/{id}/match/search?query={Uri.EscapeDataString("The Alpha - Definitive Edition")}", Ct))!;
         // The same name, then names that contain it or are contained, then the rest. "Omega" is linked by Wikidata.
-        Assert.Equal(["gog:4", "steam:3", "gog:5", "steam:1", "steam:2", "gog:3", "wikidata:Q5"],
+        Assert.Equal(["gog:4", "steam:3", "gog:5", "steam:1", "steam:2", "gog:3"],
             found.Candidates.Select(c => c.Source));
     }
 
@@ -343,8 +346,8 @@ public class MatchTests
     public async Task Another_entry_replaces_what_was_loaded_but_not_what_the_user_made()
     {
         await using var server = new TestServer(web: Web());
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Alpha (2000)")).FullName;
-        await File.WriteAllBytesAsync(Path.Combine(folder, "logo.jpg"), PictureOf("mine"), Ct);
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Alpha (2000)")).FullName;
+        await File.WriteAllBytesAsync(Path.Join(folder, "logo.jpg"), PictureOf("mine"), Ct);
         var (admin, id) = await LoadedAsync(server);
         Assert.Equal(PictureOf("cover1"), await FileAsync(server, "cover.jpg"));
         (await admin.PutAsJsonAsync($"/api/games/{id}/description", new DescriptionChange("Mein Text", "en"), Ct)).EnsureSuccessStatusCode();
@@ -360,7 +363,7 @@ public class MatchTests
         Assert.Equal(PictureOf("banner2"), await FileAsync(server, "banner.jpg"));
         Assert.Equal(PictureOf("mine"), await FileAsync(server, "logo.jpg"));
         Assert.NotEqual(before.Pictures, page.Pictures);
-        var shots = Directory.GetFiles(Path.Combine(folder, "Screenshots"));
+        var shots = Directory.GetFiles(Path.Join(folder, "Screenshots"));
         Assert.Equal(PictureOf("shot2"), await File.ReadAllBytesAsync(Assert.Single(shots), Ct));
     }
 
@@ -369,7 +372,7 @@ public class MatchTests
     {
         await using var server = new TestServer(web: Web());
         var (admin, id) = await LoadedAsync(server);
-        await File.WriteAllBytesAsync(Path.Combine(server.Games, "Alpha (2000)", "cover.jpg"), PictureOf("mine"), Ct);
+        await File.WriteAllBytesAsync(Path.Join(server.Games, "Alpha (2000)", "cover.jpg"), PictureOf("mine"), Ct);
 
         await ChooseAsync(admin, id, "steam:2", replace: true);
         Assert.Equal(PictureOf("mine"), await FileAsync(server, "cover.jpg"));
@@ -382,10 +385,10 @@ public class MatchTests
     public async Task Pictures_of_unknown_origin_are_only_replaced_on_request(bool replace, string expected)
     {
         await using var server = new TestServer(web: Web());
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Alpha (2000)")).FullName;
-        await File.WriteAllBytesAsync(Path.Combine(folder, "cover.jpg"), PictureOf("mine"), Ct);
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Alpha (2000)")).FullName;
+        await File.WriteAllBytesAsync(Path.Join(folder, "cover.jpg"), PictureOf("mine"), Ct);
         // Replaced as well, once the new entry has one.
-        await File.WriteAllBytesAsync(Path.Combine(folder, "logo.jpg"), PictureOf("logo"), Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "logo.jpg"), PictureOf("logo"), Ct);
         var (admin, id) = await LoadedAsync(server);
         var details = (await admin.GetFromJsonAsync<MatchDetails>($"/api/games/{id}/match", Ct))!;
         Assert.Equal(2, details.UnknownPictures);
@@ -393,7 +396,7 @@ public class MatchTests
         await ChooseAsync(admin, id, "steam:2", replace: replace);
         Assert.Equal(PictureOf(expected), await FileAsync(server, "cover.jpg"));
         // The new entry has a logo too.
-        var logo = replace ? (File.Exists(Path.Combine(folder, "logo.png")) ? "logo.png" : "logo.jpg") : "logo.jpg";
+        var logo = replace ? (File.Exists(Path.Join(folder, "logo.png")) ? "logo.png" : "logo.jpg") : "logo.jpg";
         Assert.Equal(PictureOf(replace ? "logo2" : "logo"), await FileAsync(server, logo));
     }
 
@@ -402,9 +405,9 @@ public class MatchTests
     {
         var web = Web();
         await using var server = new TestServer(web: web);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Alpha (2000)")).FullName;
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Alpha (2000)")).FullName;
         foreach (var name in new[] { "cover.jpg", "logo.jpg" })
-            await File.WriteAllBytesAsync(Path.Combine(folder, name), PictureOf("old " + name), Ct);
+            await File.WriteAllBytesAsync(Path.Join(folder, name), PictureOf("old " + name), Ct);
         var (admin, id) = await LoadedAsync(server);
 
         web.Failures["shared.akamai.steamstatic.com"] = HttpStatusCode.ServiceUnavailable;
@@ -412,9 +415,9 @@ public class MatchTests
         Assert.Equal(PictureOf("old cover.jpg"), await FileAsync(server, "cover.jpg"));
 
         // Meanwhile the user puts in a banner of their own and another logo.
-        File.Delete(Path.Combine(folder, "banner.jpg"));
-        await File.WriteAllBytesAsync(Path.Combine(folder, "banner.png"), PictureOf("my banner"), Ct);
-        await File.WriteAllBytesAsync(Path.Combine(folder, "logo.jpg"), PictureOf("my logo"), Ct);
+        File.Delete(Path.Join(folder, "banner.jpg"));
+        await File.WriteAllBytesAsync(Path.Join(folder, "banner.png"), PictureOf("my banner"), Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "logo.jpg"), PictureOf("my logo"), Ct);
 
         web.Failures.Clear();
         server.Clock.Advance(SourcePauses.Length);
@@ -457,7 +460,7 @@ public class MatchTests
 
         var page = await PageAsync(admin, id);
         Assert.Equal(("steam:2", "manual", "Studio 2"), (page.Match.Source, page.Match.State, page.Developer));
-        var nfo = XDocument.Load(Path.Combine(server.Games, "Alpha (2000)", "game.nfo")).Root!;
+        var nfo = XDocument.Load(Path.Join(server.Games, "Alpha (2000)", "game.nfo")).Root!;
         Assert.Equal(("steam:2", "Studio 2"), ((string?)nfo.Element("source"), (string?)nfo.Element("developer")));
     }
 
@@ -471,11 +474,11 @@ public class MatchTests
         Assert.Equal((null, "none"), (page.Match.Source, page.Match.State));
         Assert.Equal((null, null, null), (page.Cover, page.Description, page.Genre));
         Assert.Empty(page.Pictures);
-        Assert.False(File.Exists(Path.Combine(server.Games, "Alpha (2000)", "cover.jpg")));
+        Assert.False(File.Exists(Path.Join(server.Games, "Alpha (2000)", "cover.jpg")));
 
         var web = Web();
         await using var second = new TestServer(web: web);
-        Directory.Move(Path.Combine(server.Games, "Alpha (2000)"), Path.Combine(second.Games, "Alpha (2000)"));
+        Directory.Move(Path.Join(server.Games, "Alpha (2000)"), Path.Join(second.Games, "Alpha (2000)"));
         var (admin2, _) = await AddGameAsync(second, "Alpha (2000)");
         await ScanAsync(admin2);
         await Fetcher(second).FetchNextAsync(Ct);
@@ -490,11 +493,11 @@ public class MatchTests
         await using var server = new TestServer(web: Web());
         var (admin, id) = await LoadedAsync(server);
         await ChooseAsync(admin, id, "steam:2");
-        var nfo = XDocument.Load(Path.Combine(server.Games, "Alpha (2000)", "game.nfo")).Root!.Element("source")!;
+        var nfo = XDocument.Load(Path.Join(server.Games, "Alpha (2000)", "game.nfo")).Root!.Element("source")!;
         Assert.Equal(("steam:2", "manual"), (nfo.Value, (string?)nfo.Attribute("match")));
 
         await using var second = new TestServer(web: Web());
-        Directory.Move(Path.Combine(server.Games, "Alpha (2000)"), Path.Combine(second.Games, "Alpha (2000)"));
+        Directory.Move(Path.Join(server.Games, "Alpha (2000)"), Path.Join(second.Games, "Alpha (2000)"));
         var (admin2, _) = await AddGameAsync(second, "Alpha (2000)");
         await Fetcher(second).FetchNextAsync(Ct);
         var match = (await PageAsync(admin2, id)).Match;
@@ -506,7 +509,7 @@ public class MatchTests
     {
         await using var server = new TestServer(web: Web());
         var (admin, id) = await LoadedAsync(server);
-        var file = Path.Combine(server.Games, "Alpha (2000)", "game.nfo");
+        var file = Path.Join(server.Games, "Alpha (2000)", "game.nfo");
         var nfo = XDocument.Load(file);
         nfo.Root!.Element("source")!.Value = "steam:2";
         nfo.Root.Element("genre")!.Value = "Mein Genre";
@@ -570,7 +573,7 @@ public class MatchTests
         await using var server = new TestServer(web: Web());
         var (admin, id) = await LoadedAsync(server);
 
-        Directory.Move(Path.Combine(server.Games, "Alpha (2000)"), Path.Combine(server.Games, "Alpha (2020)"));
+        Directory.Move(Path.Join(server.Games, "Alpha (2000)"), Path.Join(server.Games, "Alpha (2020)"));
         await ScanAsync(admin);
         await TestServer.WaitForBackgroundAsync(admin);
         var page = await LoadAsync(admin, id);
@@ -601,8 +604,9 @@ public class MatchTests
     [InlineData("https://store.steampowered.com/app/2/Alpha/", "steam:2")]
     [InlineData("https://www.gog.com/de/game/alpha", "gog:7")]
     [InlineData("gog:7", "gog:7")]
-    [InlineData("https://de.wikipedia.org/wiki/Alpha_(Spiel)", "steam:2")]
-    [InlineData("https://www.wikidata.org/wiki/Q9", "wikidata:Q9")]
+    // Wikipedia and Wikidata have no entries to choose.
+    [InlineData("https://de.wikipedia.org/wiki/Alpha_(Spiel)", null)]
+    [InlineData("https://www.wikidata.org/wiki/Q9", null)]
     [InlineData("https://example.org/app/2", null)]
     [InlineData("https://store.steampowered.com/app/99/", null)]
     public async Task Addresses_and_ids_name_an_entry(string query, string? source)
@@ -610,18 +614,12 @@ public class MatchTests
         var web = Web();
         web["catalog.gog.com/v1/catalog"] = """{"products":[{"id":"7","title":"Alpha","slug":"alpha"}]}""";
         web["api.gog.com/products/7"] = """{"title":"Alpha","slug":"alpha","release_date":"2000-01-01"}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&sites=dewiki&titles=Alpha (Spiel)"] = """{"entities":{"Q8":{}}}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q8"] =
-            """{"entities":{"Q8":{"claims":{"P1733":[{"mainsnak":{"datavalue":{"value":"2"}}}]}}}}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q9"] =
-            """{"entities":{"Q9":{"labels":{"de":{"value":"Alpha"}}}}}""";
         await using var server = new TestServer(web: web);
         var (admin, id) = await LoadedAsync(server);
 
         var found = (await admin.GetFromJsonAsync<CandidateSearch>(
             $"/api/games/{id}/match/search?query={Uri.EscapeDataString(query)}", Ct))!;
-        // A game that a shop has comes with Wikipedia's entry after the shop's.
-        string?[] expected = source is null ? [] : query.Contains("wikipedia.org") ? [source, "wikidata:Q8"] : [source];
+        string[] expected = source is null ? [] : [source];
         Assert.Equal(expected, found.Candidates.Select(c => c.Source));
         var tooLong = await admin.GetAsync($"/api/games/{id}/match/search?query={new string('a', 201)}", Ct);
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);

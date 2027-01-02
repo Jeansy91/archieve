@@ -38,12 +38,8 @@ public class DescriptionTests
 
         ["www.wikidata.org/w/api.php?srsearch=haswbstatement:P1733=400"] = """{"query":{"search":[{"title":"Q1"}]}}""",
         ["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q1"] = """
-            {"entities":{"Q1":{"sitelinks":{"dewiki":{"title":"Portal (Computerspiel)"},"enwiki":{"title":"Portal (video game)"}}}}}
+            {"entities":{"Q1":{"labels":{"en":{"value":"Portal"}}}}}
             """,
-        ["de.wikipedia.org/w/api.php?titles=Portal (Computerspiel)"] =
-            """{"query":{"pages":[{"extract":"Portal ist ein Computerspiel von Valve."}]}}""",
-        ["en.wikipedia.org/w/api.php?titles=Portal (video game)"] =
-            """{"query":{"pages":[{"extract":"Portal is a video game by Valve."}]}}""",
     };
 
     internal sealed class FakeWriter : IDescriptionWriter
@@ -68,7 +64,7 @@ public class DescriptionTests
 
     internal static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title = "Portal")
     {
-        Directory.CreateDirectory(Path.Combine(server.Games, title));
+        Directory.CreateDirectory(Path.Join(server.Games, title));
         var admin = await server.CreateAdminAsync();
         await ScanAsync(admin);
         return (admin, Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id);
@@ -99,7 +95,7 @@ public class DescriptionTests
     private static Task<HttpResponseMessage> SpeakAsync(HttpClient client, string? language) =>
         client.PutAsJsonAsync("/api/account/description-language", new LanguageChange(language), Ct);
 
-    private static string NfoOf(TestServer server) => Path.Combine(server.Games, "Portal", "game.nfo");
+    private static string NfoOf(TestServer server) => Path.Join(server.Games, "Portal", "game.nfo");
 
     private static void EditNfo(TestServer server, Action<XElement> edit)
     {
@@ -121,14 +117,14 @@ public class DescriptionTests
         Assert.Empty(writer.Calls);
         Assert.Equal(new Descriptions(new(German, false), new(English, false)), page.Descriptions);
         Assert.Equal((German, "de", null), (page.Description, page.DescriptionLanguage, page.DescriptionBy));
-        Assert.Equal("steam:400 gog:9 wikipedia:de:Portal_(Computerspiel) wikipedia:en:Portal_(video_game)", page.DescriptionSources);
+        Assert.Equal("steam:400 gog:9", page.DescriptionSources);
         Assert.All(web.Log.Where(r => r.Address.Host.Contains("wiki")),
             r => Assert.Equal("Archieve/1.0 (self-hosted game library; +https://github.com/Jeansy91/archieve)", r.Agent));
 
         Assert.True(await Fetcher(server).WriteNextAsync(Ct));
         var (title, sources) = Assert.Single(writer.Calls);
         Assert.Equal("Portal", title);
-        Assert.Equal(["de", "en", "de", "en", "de", "en"], sources.Select(s => s.Language));
+        Assert.Equal(["de", "en", "de", "en"], sources.Select(s => s.Language));
     }
 
     [Fact]
@@ -138,15 +134,14 @@ public class DescriptionTests
         var english = Steam("Build an empire and lead it to the top of the world.", "");
         web["store.steampowered.com/api/appdetails?l=german"] = english;
         web["store.steampowered.com/api/appdetails?l=english"] = english;
-        web["catalog.gog.com/v1/catalog"] = "{}";
         await using var server = new TestServer(web: web);
         var (admin, id) = await AddGameAsync(server);
         var page = await LoadAsync(admin, id);
-        Assert.Equal("Portal ist ein Computerspiel von Valve.", page.Descriptions.De.Text);
+        Assert.Equal("Der Text von GOG.", page.Descriptions.De.Text);
         Assert.StartsWith("Build an empire", page.Descriptions.En.Text);
 
         // Without any German text.
-        web["de.wikipedia.org/w/api.php?titles=Portal (Computerspiel)"] = "{}";
+        web["catalog.gog.com/v1/catalog"] = "{}";
         await using var second = new TestServer(web: web);
         var (admin2, id2) = await AddGameAsync(second);
         page = await LoadAsync(admin2, id2);
@@ -163,7 +158,6 @@ public class DescriptionTests
         var web = Web();
         web["store.steampowered.com/api/appdetails?l=english"] = "{}";
         web["catalog.gog.com/v1/catalog"] = "{}";
-        web["en.wikipedia.org/w/api.php?titles=Portal (video game)"] = "{}";
         await using var server = new TestServer(web: web);
         var (admin, id) = await AddGameAsync(server);
         await SpeakAsync(admin, "en");
@@ -264,8 +258,8 @@ public class DescriptionTests
     {
         var silent = new FakeWeb();
         await using var server = new TestServer(web: silent);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Portal")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(folder, "game.nfo"), $"<game>{content}</game>", Ct);
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"), $"<game>{content}</game>", Ct);
         var (admin, id) = await AddGameAsync(server);
 
         var page = await PageAsync(admin, id);
@@ -287,7 +281,7 @@ public class DescriptionTests
         var silent = new FakeWeb();
         var unused = new FakeWriter();
         await using var second = new TestServer(web: silent, writer: unused);
-        Directory.Move(Path.Combine(server.Games, "Portal"), Path.Combine(second.Games, "Portal"));
+        Directory.Move(Path.Join(server.Games, "Portal"), Path.Join(second.Games, "Portal"));
         var (admin2, _) = await AddGameAsync(second);
         var after = await PageAsync(admin2, id);
         Assert.Equal(before.Descriptions, after.Descriptions);
@@ -369,14 +363,11 @@ public class DescriptionTests
         Assert.Null((await PageAsync(admin, id)).Description);
     }
 
-    [Theory]
-    [InlineData("api.gog.com")]
-    [InlineData("de.wikipedia.org")]
-    [InlineData("www.wikidata.org")]
-    public async Task A_failing_additional_source_does_not_cost_what_Steam_knows(string host)
+    [Fact]
+    public async Task A_failing_additional_source_does_not_cost_what_Steam_knows()
     {
         var web = Web();
-        web.Failures[host] = HttpStatusCode.ServiceUnavailable;
+        web.Failures["api.gog.com"] = HttpStatusCode.ServiceUnavailable;
         var writer = new FakeWriter();
         await using var server = new TestServer(web: web, writer: writer);
         var (admin, id) = await AddGameAsync(server);
@@ -393,7 +384,7 @@ public class DescriptionTests
         server.Clock.Advance(SourcePauses.Length);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
         Assert.True(await Fetcher(server).WriteNextAsync(Ct));
-        Assert.Contains("gog:9 wikipedia:de:", (await PageAsync(admin, id)).DescriptionSources);
+        Assert.Equal("steam:400 gog:9", (await PageAsync(admin, id)).DescriptionSources);
         Assert.Single(writer.Calls);
     }
 
@@ -408,26 +399,22 @@ public class DescriptionTests
 
         var page = await LoadAsync(admin, id);
         Assert.Equal(new Descriptions(new("Der Text von GOG.", false), new("The text of GOG.", false)), page.Descriptions);
-        Assert.Equal("gog:9 wikipedia:de:Portal_(Computerspiel) wikipedia:en:Portal_(video_game)", page.DescriptionSources);
+        Assert.Equal("gog:9", page.DescriptionSources);
+        Assert.Contains(web.Log, r => Uri.UnescapeDataString(r.Address.Query).Contains("haswbstatement:P2725=game/portal"));
     }
 
     [Fact]
-    public async Task Games_that_no_shop_knows_are_searched_on_Wikipedia_by_title()
+    public async Task A_Wikidata_outage_holds_up_no_texts()
     {
         var web = Web();
-        web["store.steampowered.com/api/storesearch/"] = "{}";
-        web["catalog.gog.com/v1/catalog"] = "{}";
-        web["www.wikidata.org/w/api.php?srsearch=Portal haswbstatement:P31=Q7889"] =
-            """{"query":{"search":[{"title":"Q2"},{"title":"Q1"}]}}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q2|Q1"] = """
-            {"entities":{"Q2":{"labels":{"en":{"value":"Portal 2"}},"sitelinks":{"dewiki":{"title":"Portal 2"}}},
-              "Q1":{"sitelinks":{"dewiki":{"title":"Portal (Computerspiel)"}}}}}
-            """;
-        await using var server = new TestServer(web: web);
+        web.Failures["www.wikidata.org"] = HttpStatusCode.ServiceUnavailable;
+        var writer = new FakeWriter();
+        await using var server = new TestServer(web: web, writer: writer);
         var (admin, id) = await AddGameAsync(server);
 
         var page = await LoadAsync(admin, id);
-        Assert.Equal("Portal ist ein Computerspiel von Valve.", page.Description);
-        Assert.Equal("wikipedia:de:Portal_(Computerspiel)", page.DescriptionSources);
+        Assert.Equal((German, "steam:400 gog:9"), (page.Description, page.DescriptionSources));
+        Assert.True(await Fetcher(server).WriteNextAsync(Ct));
+        Assert.Single(writer.Calls);
     }
 }

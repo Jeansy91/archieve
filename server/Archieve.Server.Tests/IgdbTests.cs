@@ -51,16 +51,16 @@ public class IgdbTests
             {
                 Note(request, body);
                 return Task.FromResult(TwitchStatus != HttpStatusCode.OK
-                    ? new HttpResponseMessage(TwitchStatus)
+                    ? Status(TwitchStatus)
                     : Json(new { access_token = $"token{Interlocked.Increment(ref _tokens)}", expires_in = 5_000_000, token_type = "bearer" }));
             };
             web.Services["api.igdb.com"] = (request, body, _) =>
             {
                 Note(request, body);
                 if (ApiStatus != HttpStatusCode.OK)
-                    return Task.FromResult(new HttpResponseMessage(ApiStatus));
+                    return Task.FromResult(Status(ApiStatus));
                 if (int.Parse(request.Headers.Authorization!.Parameter![5..]) <= Expired)
-                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+                    return Task.FromResult(Status(HttpStatusCode.Unauthorized));
                 var found = Games.Select(g => JsonSerializer.SerializeToElement(g)).Where(g =>
                     body.StartsWith("search \"", StringComparison.Ordinal) ? Matches(g, body.Split('"')[1])
                     : body.Contains("where id = ", StringComparison.Ordinal)
@@ -81,6 +81,8 @@ public class IgdbTests
                     request.Headers.TryGetValues("Client-ID", out var id) ? id.Single() : null,
                     request.Headers.Authorization?.ToString(), body));
         }
+
+        private static HttpResponseMessage Status(HttpStatusCode status) => new(status);
 
         private static HttpResponseMessage Json(object body) =>
             new() { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
@@ -167,6 +169,7 @@ public class IgdbTests
     {
         while (await Fetcher(server).FetchNextAsync(Ct))
         {
+            // Until nothing is left to fetch.
         }
     }
 
@@ -187,7 +190,7 @@ public class IgdbTests
         await using var server = new TestServer(web: web);
         var admin = await server.CreateAdminAsync();
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
-        var file = Path.Combine(server.Data, "igdb.json");
+        var file = Path.Join(server.Data, "igdb.json");
 
         Assert.Equal(new IgdbInfo(null, false, null), await InfoAsync(admin));
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync("/api/igdb", Ct)).StatusCode);
@@ -349,7 +352,7 @@ public class IgdbTests
         await using var server = new TestServer(web: web);
         var client = await server.CreateAdminAsync();
         await ConnectAsync(client);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Nebelhafen"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Nebelhafen"));
         await ScanAsync(client);
         var id = Assert.Single((await TestServer.AllGamesAsync(client)).Games).Id;
         await RunBackgroundAsync(server);
@@ -372,8 +375,8 @@ public class IgdbTests
         igdb.Games.Add(Game(7, "Turmfeld", 2001));
         await using var server = new TestServer(web: web);
         var admin = await server.CreateAdminAsync();
-        Directory.CreateDirectory(Path.Combine(server.Games, "Nebelhafen"));
-        Directory.CreateDirectory(Path.Combine(server.Games, "Turmfeld"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Nebelhafen"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Turmfeld"));
         await ScanAsync(admin);
         await RunBackgroundAsync(server);
         var games = (await TestServer.AllGamesAsync(admin)).Games.OrderBy(g => g.Title).Select(g => g.Id).ToList();
@@ -420,8 +423,8 @@ public class IgdbTests
         var admin = await server.CreateAdminAsync();
         await ConnectAsync(admin);
         igdb.ApiStatus = HttpStatusCode.ServiceUnavailable;
-        Directory.CreateDirectory(Path.Combine(server.Games, "Ahorn (2001)"));
-        Directory.CreateDirectory(Path.Combine(server.Games, "Zwei (2001)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Ahorn (2001)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Zwei (2001)"));
         await ScanAsync(admin);
         await RunBackgroundAsync(server);
 
@@ -441,7 +444,7 @@ public class IgdbTests
         await using var server = new TestServer(web: web);
         var admin = await server.CreateAdminAsync();
         await ConnectAsync(admin);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Nebelhafen (2001)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Nebelhafen (2001)"));
         await ScanAsync(admin);
         var id = Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id;
         Assert.Equal(("igdb:5", "sure"), await MatchOfAsync(admin, id));
@@ -465,8 +468,8 @@ public class IgdbTests
         await ConnectAsync(admin);
         igdb.Expired = int.MaxValue;
         igdb.TwitchStatus = HttpStatusCode.BadRequest;
-        Directory.CreateDirectory(Path.Combine(server.Games, "Ahorn (2001)"));
-        Directory.CreateDirectory(Path.Combine(server.Games, "Zwei (2001)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Ahorn (2001)"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Zwei (2001)"));
         await ScanAsync(admin);
         await RunBackgroundAsync(server);
 
@@ -513,7 +516,7 @@ public class IgdbTests
         Assert.Equal(("Rollenspiel", "Werkstatt 5", 2001), (page.Genre, page.Developer, page.Year));
         Assert.Equal(PictureOf("cover_big_2x-co5"), await admin.GetByteArrayAsync(page.Cover, Ct));
         Assert.Equal(PictureOf("1080p-shot5"), await admin.GetByteArrayAsync(page.Pictures[^1], Ct));
-        var folder = Path.Combine(server.Games, "Ganz anderer Name");
+        var folder = Path.Join(server.Games, "Ganz anderer Name");
         var files = Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(File.ReadAllBytes).ToList();
         // The key art without a logo as banner, the logo in colour.
         Assert.Contains(files, f => f.SequenceEqual(PictureOf("1080p-key5")));

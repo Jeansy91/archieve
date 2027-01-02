@@ -8,6 +8,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
+- Wikipedia is no longer a source. Wikidata is still asked, to find games that are called differently at Steam or GOG. For existing games, entries of Wikipedia and Wikidata are removed, and a game with no entry left is searched again. If nothing certain is found, it is missing from the library until an admin matches it. Texts taken directly from Wikipedia disappear or are replaced by texts of the shops. Your own texts and texts by an AI stay, the latter with their link to Wikipedia until they are written anew.
+- On a game's page and in the administration, the platforms of a game are shown as icons of Steam, GOG and IGDB instead of their names. Each icon leads to the entry.
 - Signing out asks for confirmation first
 - Admins can add [IGDB as a further source](docs/admin/metadata.md#igdb) under **Verwaltung** > **Quellen**. It helps with uncertain games and brings English texts and pictures.
 - In windows over the page, the buttons sit at the bottom right with the main one last, and actions inside the content are underlined words
@@ -32,13 +34,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Admins [match a game on a page of its own](docs/admin/metadata.md#matching): they mark all entries that are right, also from several shops, and choose the text among them. The list of uncertain games names the folder of each.
 - On the same page, admins can [choose cover, banner, logo and gameplay pictures by hand](docs/admin/metadata.md#choosing-pictures-by-hand), mixed from all marked entries and in their own order
 - Users can [install games on their own PCs from the browser](docs/user/install-from-web.md), also from the phone, and watch the progress. If the PC is off, the installation waits.
-- Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts from Wikipedia keep a small link to the article.
+- Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts based on Wikipedia keep a small link to the article.
 - The button for a [new text by the AI](docs/admin/ai-texts.md) shows that it is being written. The finished text appears by itself, and a failure is shown with its reason.
 
 ### Windows client
 
 - [Updates itself](docs/user/windows-client.md#new-versions-of-the-client) from your server, in the background and only when nothing is running. **Version 0.1.0 cannot do that yet: download the client once more** and install it over the old one.
 - Can [start with Windows](docs/user/windows-client.md#start-close-and-quit). Closing the window leaves it next to the clock, and only **Beenden** there quits it.
+- Puts [shortcuts](docs/user/windows-client.md#shortcuts) to games on the desktop and into the start menu, when installing or later with the gear. They start the game even if Archieve is not running yet.
 - Can [limit the speed of downloads](docs/user/windows-client.md#limit-and-pause-downloads), and pauses them while a game is running. Both are in the settings.
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders): add drives as in Steam, one folder each, with a default, and a window for installing a game lets you choose version and folder
 - **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once or moves them to another drive

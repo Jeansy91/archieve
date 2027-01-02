@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace Archieve.Server.Library;
 
 /// <summary>A text about a game as a source has it, not cleaned up.</summary>
-/// <param name="Source">For example "steam:400" or "wikipedia:de:Portal".</param>
+/// <param name="Source">For example "steam:400" or "gog:9".</param>
 /// <param name="Language">"de" or "en".</param>
 /// <param name="Summary">A short introduction as HTML.</param>
 /// <param name="Text">The long text as HTML.</param>
@@ -79,10 +79,10 @@ public partial class SteamStore : IDetailsSource
             return (entry.Page ??= await PageAsync(own, "german", ct)) is { } page ? await DetailsAsync(own, page, ct) : null;
         if (entry.Source == "")
             return null;
-        var apps = (await SearchAsync(game.Title, ct)).Where(a => GameEvidence.FitsTo(entry, game, null, [a.Name], []));
+        var apps = (await SearchAsync(game.Title, ct)).Where(a => GameEvidence.FitsTo(entry, game, [a.Name], []));
         foreach (var app in apps.Take(2))
             if (await DetailsAsync(app.Id, null, ct) is { } found
-                && GameEvidence.FitsTo(entry, game, null, found.Names ?? [], found.Year is { } year ? [year] : []))
+                && GameEvidence.FitsTo(entry, game, found.Names ?? [], found.Year is { } year ? [year] : []))
                 return found;
         return null;
     }
@@ -139,10 +139,10 @@ public partial class GogCatalog : IDetailsSource
         }
         if (entry.Source == "")
             return null;
-        var products = (await ProductsAsync(game.Title, ct)).Where(p => GameEvidence.FitsTo(entry, game, null, [p.Title], []));
+        var products = (await ProductsAsync(game.Title, ct)).Where(p => GameEvidence.FitsTo(entry, game, [p.Title], []));
         foreach (var candidate in products.Take(2))
             if (await DetailsAsync(candidate.Id, candidate, ct) is { } found
-                && GameEvidence.FitsTo(entry, game, null, found.Names ?? [], found.Year is { } year ? [year] : []))
+                && GameEvidence.FitsTo(entry, game, found.Names ?? [], found.Year is { } year ? [year] : []))
                 return found;
         return null;
     }

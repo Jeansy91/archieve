@@ -49,9 +49,9 @@ public class MediaTests
 
     private static async Task<(HttpClient Admin, GamePage Page)> AddPortalAsync(TestServer server, string name = "Portal (2007)")
     {
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, name)).FullName;
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, name)).FullName;
         foreach (var version in new[] { "v1.0.7z", "b7.7z" })
-            await File.WriteAllTextAsync(Path.Combine(folder, version), "spiel", Ct);
+            await File.WriteAllTextAsync(Path.Join(folder, version), "spiel", Ct);
         var admin = await server.CreateAdminAsync();
         var id = Assert.Single((await ScanAsync(admin)).Games).Id;
         await admin.PostAsync($"/api/games/{id}/details", null, Ct);
@@ -70,15 +70,15 @@ public class MediaTests
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/linux", new StartEntriesChange([new("portal.sh")]), Ct);
         page = await PageAsync(admin, page.Id);
 
-        var folder = Path.Combine(server.Games, "Portal (2007)");
+        var folder = Path.Join(server.Games, "Portal (2007)");
         string[] expected = ["Screenshots/01.jpg", "b7.7z", "banner.jpg", "cover.jpg", "game.nfo", "logo.jpg", "v1.0.7z"];
         Assert.Equal(expected, FilesIn(folder));
-        Assert.Equal("spiel", await File.ReadAllTextAsync(Path.Combine(folder, "b7.7z"), Ct));
+        Assert.Equal("spiel", await File.ReadAllTextAsync(Path.Join(folder, "b7.7z"), Ct));
 
         // Another server with an empty database and without internet.
         var silent = new FakeWeb();
         await using var second = new TestServer(web: silent);
-        Directory.Move(folder, Path.Combine(second.Games, "Portal (2007)"));
+        Directory.Move(folder, Path.Join(second.Games, "Portal (2007)"));
         var admin2 = await second.CreateAdminAsync();
         await ScanAsync(admin2);
         var again = await PageAsync(admin2, page.Id);
@@ -97,7 +97,7 @@ public class MediaTests
         // The text from the shop can still be brought back.
         await admin2.PutAsJsonAsync($"/api/games/{page.Id}/description", new DescriptionChange(null), Ct);
         Assert.Equal("Rätsel & Kuchen.", (await PageAsync(admin2, page.Id)).Description);
-        Assert.Equal(expected, FilesIn(Path.Combine(second.Games, "Portal (2007)")));
+        Assert.Equal(expected, FilesIn(Path.Join(second.Games, "Portal (2007)")));
     }
 
     [Fact]
@@ -105,17 +105,17 @@ public class MediaTests
     {
         await using var server = new TestServer(web: Web());
         var (admin, page) = await AddPortalAsync(server);
-        var folder = Path.Combine(server.Games, "Portal (2007)");
-        var nfo = Path.Combine(folder, "game.nfo");
+        var folder = Path.Join(server.Games, "Portal (2007)");
+        var nfo = Path.Join(folder, "game.nfo");
 
         var document = XDocument.Load(nfo);
         document.Root!.Element("title")!.Value = "Portal Eins";
         document.Root.Element("genre")!.Value = "";
         document.Root.Add(new XElement("playtime", "3 Stunden"));
         document.Save(nfo);
-        File.Delete(Path.Combine(folder, "logo.jpg"));
-        await File.WriteAllBytesAsync(Path.Combine(folder, "logo.png"), Png, Ct);
-        await File.WriteAllBytesAsync(Path.Combine(folder, "Screenshots", "02.png"), Png, Ct);
+        File.Delete(Path.Join(folder, "logo.jpg"));
+        await File.WriteAllBytesAsync(Path.Join(folder, "logo.png"), Png, Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "Screenshots", "02.png"), Png, Ct);
         // Even if an admin is faster than the scan.
         await admin.PutAsJsonAsync($"/api/games/{page.Id}/edition", new EditionChange("Gold"), Ct);
 
@@ -125,7 +125,7 @@ public class MediaTests
         Assert.Equal(Png, await admin.GetByteArrayAsync(changed.Logo!, Ct));
         Assert.Equal(Png, await admin.GetByteArrayAsync(changed.Pictures[2], Ct));
         Assert.Equal("3 Stunden", XDocument.Load(nfo).Root!.Element("playtime")!.Value);
-        Assert.False(File.Exists(Path.Combine(folder, "logo.jpg")));
+        Assert.False(File.Exists(Path.Join(folder, "logo.jpg")));
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public class MediaTests
     {
         await using var server = new TestServer(web: Web());
         var (admin, page) = await AddPortalAsync(server);
-        var nfo = Path.Combine(server.Games, "Portal (2007)", "game.nfo");
+        var nfo = Path.Join(server.Games, "Portal (2007)", "game.nfo");
         foreach (var system in new[] { "windows", "linux", "mac" })
             await admin.PutAsJsonAsync($"/api/games/{page.Id}/start-files/{system}", new StartEntriesChange([new($"{system}.bin")]), Ct);
 
@@ -176,15 +176,15 @@ public class MediaTests
     public async Task Files_of_others_are_left_alone(string content)
     {
         await using var server = new TestServer(web: Web());
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Portal")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(folder, "game.nfo"), content, Ct);
-        await File.WriteAllBytesAsync(Path.Combine(folder, "Folder.png"), Png, Ct);
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"), content, Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "Folder.png"), Png, Ct);
         var admin = await server.CreateAdminAsync();
 
         var library = await ScanAsync(admin);
         Assert.Null(library.CoverProblem);
         Assert.Equal("Portal", Assert.Single(library.Games).Title);
-        Assert.Equal(content, await File.ReadAllTextAsync(Path.Combine(folder, "game.nfo"), Ct));
+        Assert.Equal(content, await File.ReadAllTextAsync(Path.Join(folder, "game.nfo"), Ct));
         Assert.Equal(["Folder.png", "game.nfo"], FilesIn(folder));
     }
 
@@ -193,25 +193,25 @@ public class MediaTests
     {
         await using var server = new TestServer(web: Web());
         var (admin, page) = await AddPortalAsync(server);
-        var renamed = Path.Combine(server.Games, "Portal Classic [Gold] (2008)");
-        Directory.Move(Path.Combine(server.Games, "Portal (2007)"), renamed);
+        var renamed = Path.Join(server.Games, "Portal Classic [Gold] (2008)");
+        Directory.Move(Path.Join(server.Games, "Portal (2007)"), renamed);
 
         var game = Assert.Single((await ScanAsync(admin)).Games);
         Assert.Equal((page.Id, "Portal Classic", "Gold", 2008), (game.Id, game.Title, game.Edition, game.Year));
 
-        var copy = Directory.CreateDirectory(Path.Combine(server.Games, "Kopie")).FullName;
-        File.Copy(Path.Combine(renamed, "game.nfo"), Path.Combine(copy, "game.nfo"));
+        var copy = Directory.CreateDirectory(Path.Join(server.Games, "Kopie")).FullName;
+        File.Copy(Path.Join(renamed, "game.nfo"), Path.Join(copy, "game.nfo"));
         Assert.Equal(2, (await ScanAsync(admin)).Games.Select(g => g.Id).Distinct().Count());
         Assert.NotEqual(
-            XDocument.Load(Path.Combine(copy, "game.nfo")).Root!.Element("id")!.Value,
-            XDocument.Load(Path.Combine(renamed, "game.nfo")).Root!.Element("id")!.Value);
+            XDocument.Load(Path.Join(copy, "game.nfo")).Root!.Element("id")!.Value,
+            XDocument.Load(Path.Join(renamed, "game.nfo")).Root!.Element("id")!.Value);
     }
 
     [Fact]
     public async Task An_archive_keeps_its_details_next_to_it()
     {
         await using var server = new TestServer(web: Web());
-        await File.WriteAllTextAsync(Path.Combine(server.Games, "Portal.zip"), "spiel", Ct);
+        await File.WriteAllTextAsync(Path.Join(server.Games, "Portal.zip"), "spiel", Ct);
         var admin = await server.CreateAdminAsync();
         var id = Assert.Single((await ScanAsync(admin)).Games).Id;
         await admin.PostAsync($"/api/games/{id}/details", null, Ct);
@@ -227,9 +227,9 @@ public class MediaTests
     public async Task When_nothing_can_be_written_everything_else_works()
     {
         await using var server = new TestServer(web: Web());
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Portal")).FullName;
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal")).FullName;
         // Rights would not stop the tests if they run as root. A folder of the same name stops everyone.
-        var obstacle = Directory.CreateDirectory(Path.Combine(folder, "cover.jpg"));
+        var obstacle = Directory.CreateDirectory(Path.Join(folder, "cover.jpg"));
         var admin = await server.CreateAdminAsync();
         var library = await ScanAsync(admin);
         Assert.Contains("schreiben", library.CoverProblem);
@@ -242,14 +242,14 @@ public class MediaTests
         obstacle.Delete();
         library = await ScanAsync(admin);
         Assert.Null(library.CoverProblem);
-        Assert.Equal("Gold", XDocument.Load(Path.Combine(folder, "game.nfo")).Root!.Element("edition")!.Value);
+        Assert.Equal("Gold", XDocument.Load(Path.Join(folder, "game.nfo")).Root!.Element("edition")!.Value);
     }
 
     [Fact]
     public async Task A_damaged_database_is_replaced_by_the_newest_backup()
     {
         var root = Directory.CreateTempSubdirectory("archieve-backup-").FullName;
-        var (database, folder, clock) = (Path.Combine(root, "archieve.db"), Path.Combine(root, "backups"), new TestClock());
+        var (database, folder, clock) = (Path.Join(root, "archieve.db"), Path.Join(root, "backups"), new TestClock());
         var backups = new Backups(database, folder, clock, NullLogger<Backups>.Instance);
         void Run(string sql)
         {

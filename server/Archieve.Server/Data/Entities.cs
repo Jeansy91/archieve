@@ -163,7 +163,7 @@ public class Game
     /// <summary>Which <see cref="Library.IDescriptionWriter"/> wrote the texts, or null for the cleaned texts of a store.</summary>
     public string? DescriptionBy { get; set; }
 
-    /// <summary>Where the texts came from, for example "steam:400 wikipedia:de:Portal".</summary>
+    /// <summary>Where the texts came from, for example "steam:400 gog:9".</summary>
     public string? DescriptionSources { get; set; }
 
     /// <summary>When all sources were asked for texts in both languages.</summary>
@@ -195,7 +195,7 @@ public class Game
     public string? NfoVersion { get; set; }
 
     /// <summary>
-    /// The entry online that the game belongs to, such as "steam:400", "gog:9" or "wikidata:Q1", or null. It leads
+    /// The entry online that the game belongs to, such as "steam:400", "gog:9" or "igdb:1", or null. It leads
     /// the texts and alone gives genre, developer and year. See also <see cref="MoreTexts"/> and
     /// <see cref="PictureEntries"/>.
     /// </summary>

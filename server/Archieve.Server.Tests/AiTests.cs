@@ -188,7 +188,7 @@ public class AiTests
         Assert.StartsWith("Title: Portal\n", writing.User);
         Assert.Contains("<source name=\"Steam\" language=\"de\">\nRätsel mit Portalen.", writing.User);
         Assert.Contains("- Eine Portalkanone", writing.User);
-        Assert.Contains("<source name=\"Wikipedia\" language=\"en\">", writing.User);
+        Assert.Contains("<source name=\"GOG\" language=\"en\">", writing.User);
         Assert.DoesNotContain("<p>", writing.User);
         Assert.DoesNotContain("<img", writing.User);
         var check = claude.Requests[1];
@@ -335,16 +335,16 @@ public class AiTests
         Assert.True(await WriteAsync(server));
         Assert.Equal("gpt-test", (await PageAsync(admin, id)).DescriptionBy);
 
-        var file = Path.Combine(server.Data, "ai.json");
+        var file = Path.Join(server.Data, "ai.json");
         Assert.Contains(Key, await File.ReadAllTextAsync(file, Ct));
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
         Assert.DoesNotContain(Key, await admin.GetStringAsync("/api/ai", Ct));
-        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Combine(server.Games, "Portal", "game.nfo"), Ct));
+        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Join(server.Games, "Portal", "game.nfo"), Ct));
         Assert.Contains("answered 401", logs.ToString());
         Assert.DoesNotContain(Key, logs.ToString());
         server.Services.GetRequiredService<Backups>().Save();
-        Assert.NotEmpty(Directory.GetFiles(Path.Combine(server.Data, "backups")));
+        Assert.NotEmpty(Directory.GetFiles(Path.Join(server.Data, "backups")));
         foreach (var other in Directory.EnumerateFiles(server.Data, "*", SearchOption.AllDirectories).Where(f => f != file))
         {
             FileStream stream;
@@ -358,7 +358,8 @@ public class AiTests
                 continue;
             }
             await using var _stream = stream;
-            Assert.DoesNotContain(Key, await new StreamReader(stream, Encoding.Latin1).ReadToEndAsync(Ct));
+            using var reader = new StreamReader(stream, Encoding.Latin1);
+            Assert.DoesNotContain(Key, await reader.ReadToEndAsync(Ct));
         }
     }
 
@@ -384,7 +385,7 @@ public class AiTests
         var response = await PutAsync(admin, null);
         info = (await response.Content.ReadFromJsonAsync<AiInfo>(Ct))!;
         Assert.Equal((null, false, ""), (info.Provider, info.HasKey, info.Model));
-        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Combine(server.Data, "ai.json"), Ct));
+        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Join(server.Data, "ai.json"), Ct));
 
         foreach (var (provider, address, key) in new (string, string?, string?)[]
         {
@@ -782,7 +783,7 @@ public class AiTests
 
         var writing = Fetcher(server).WriteNextAsync(Ct);
         await asked.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Quake"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Quake"));
         await ScanAsync(admin);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct));
         var quake = (await TestServer.AllGamesAsync(admin)).Games.Single(g => g.Title == "Quake");
@@ -810,7 +811,7 @@ public class AiTests
         }
         Assert.Single(writer.Calls);
         Assert.Equal("Testmodell", (await PageAsync(admin, id)).DescriptionBy);
-        Assert.Equal("Testmodell", (string?)XDocument.Load(Path.Combine(server.Games, "Portal", "game.nfo")).Root!.Element("descriptionby"));
+        Assert.Equal("Testmodell", (string?)XDocument.Load(Path.Join(server.Games, "Portal", "game.nfo")).Root!.Element("descriptionby"));
     }
 
     [Theory]
@@ -849,10 +850,10 @@ public class AiTests
     {
         var web = Web();
         web["store.steampowered.com/api/appdetails?l=german"] = Steam("Rätsel mit Portalen.", "<p>Neuer langer Text.</p>");
-        web.Failures["de.wikipedia.org"] = HttpStatusCode.ServiceUnavailable;
+        web.Failures["api.gog.com"] = HttpStatusCode.ServiceUnavailable;
         await using var server = new TestServer(web: web);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Portal")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(folder, "game.nfo"),
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"),
             $"<game><source>steam:400</source><description>{stored}</description></game>", Ct);
         var (admin, id) = await AddGameAsync(server);
 
@@ -948,32 +949,11 @@ public class AiTests
     }
 
     [Fact]
-    public async Task The_writer_gets_the_whole_article_without_what_says_nothing_about_the_game()
+    public void A_source_may_give_the_writer_more_than_it_shows()
     {
-        var web = Web();
-        web["de.wikipedia.org/w/api.php?titles=Portal (Computerspiel)"] = JsonSerializer.Serialize(new
-        {
-            query = new
-            {
-                pages = new[]
-                {
-                    new
-                    {
-                        extract = "Die Einleitung.\n\n== Handlung ==\nChell <wacht> auf.\n== Entwicklung ==\nBüro.\n=== Team ===\nLeute."
-                            + "\n== Spielprinzip ==\nZwei Portale.\n== Rezeption ==\nNote.\n== Weblinks ==\nSeite.\n",
-                    },
-                },
-            },
-        });
-        var writer = new FakeWriter();
-        await using var server = new TestServer(web: web, writer: writer);
-        var (admin, id) = await AddGameAsync(server);
-        await LoadAsync(admin, id);
-        Assert.True(await WriteAsync(server));
-
-        var article = Assert.Single(writer.Calls).Sources.Single(s => s.Language == "de" && s.Source.StartsWith("wikipedia", StringComparison.Ordinal));
-        Assert.Equal("Die Einleitung.\nHandlung\nChell <wacht> auf.\nSpielprinzip\nZwei Portale.", StoreText.Plain(article));
-        Assert.Equal("Die Einleitung.", StoreText.Fallback([article], "de"));
+        var source = new SourceText("igdb:1", "en", null, "<p>Short.</p>", "<p>Short.</p><h2>Story</h2><p>Chell wakes up.</p>");
+        Assert.Equal("Short.\nStory\nChell wakes up.", StoreText.Plain(source));
+        Assert.Equal("Short.", StoreText.Fallback([source], "en"));
 
         var huge = string.Concat(Enumerable.Repeat("<p>" + new string('a', 999) + "</p>", 20));
         Assert.Equal(12 * 1000 - 1, StoreText.Plain(new SourceText("steam:1", "de", null, huge)).Length);

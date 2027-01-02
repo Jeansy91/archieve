@@ -153,8 +153,8 @@ public class WishList(
             return null;
 
         var (owned, game) = Find(found?.Entry ?? EntryOf(existing!), games, existing?.NotGames);
-        if (owned == Owned.Yes)
-            return Refuse(game!.IsReady
+        if (owned == Owned.Yes && game is not null)
+            return Refuse(game.IsReady
                 ? $"„{game.Title}“ ist schon in der Bibliothek."
                 : $"„{game.Title}“ liegt schon auf dem Server und wird noch vorbereitet.");
         if (existing is { State: Wish.Declined })

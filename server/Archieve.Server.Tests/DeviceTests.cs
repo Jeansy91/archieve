@@ -26,9 +26,8 @@ public class DeviceTests
     /// <summary>"Portal" has a version for Windows, "Tux" one for Linux only.</summary>
     private static async Task<Library> LibraryAsync(TestServer server)
     {
-        foreach (var file in new[] { "Portal/portal.exe", "Tux/v1.0-linux.zip" })
+        foreach (var path in new[] { "Portal/portal.exe", "Tux/v1.0-linux.zip" }.Select(file => Path.Join(server.Games, file)))
         {
-            var path = Path.Combine(server.Games, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, "x");
         }
@@ -365,7 +364,7 @@ public class DeviceTests
 
         var response = await library.Admin.PostAsync($"/api/installs/{order.Id}/retry", null, Ct);
         var retried = (await response.Content.ReadFromJsonAsync<Install>(Ct))!;
-        Assert.Equal((order.Id, "waiting", (string?)null, 0L, 0L),
+        Assert.Equal((order.Id, "waiting", null, 0L, 0L),
             (retried.Id, retried.State, retried.Error, retried.Done, retried.Total));
         var again = await PollAsync(pc, empty.Revision);
         Assert.Equal(order.Id, Assert.Single(again.Orders).Id);
@@ -409,7 +408,7 @@ public class DeviceTests
         await AssertProblemAsync(await Post(library.Portal, bare), HttpStatusCode.Conflict, "Client");
         await AssertProblemAsync(await Post(library.Tux, id), HttpStatusCode.Conflict, "System");
 
-        Directory.Delete(Path.Combine(server.Games, "Portal"), recursive: true);
+        Directory.Delete(Path.Join(server.Games, "Portal"), recursive: true);
         await AssertProblemAsync(await Post(library.Portal, id), HttpStatusCode.Conflict, "nicht erreichbar");
         (await library.Admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         await AssertProblemAsync(await Post(library.Portal, id), HttpStatusCode.NotFound, "Spiel");
@@ -583,7 +582,7 @@ public class DeviceTests
     {
         await using var server = new TestServer();
         var library = await LibraryAsync(server);
-        var (pc, id) = await PcAsync(server);
+        var (pc, _) = await PcAsync(server);
         var registered = server.Clock.GetUtcNow().UtcDateTime;
         DateTime Stored() => InDatabase(server, db => db.Devices.Single().LastSeenAt);
         async Task<DeviceInfo> Device() => Assert.Single(await DevicesAsync(library.Admin));
@@ -644,7 +643,8 @@ public class DeviceTests
         await server.CreateAdminAsync();
         var pc = await SignInPcAsync(server, "Jens");
 
-        var response = await pc.PutAsync(url, new StringContent(body, Encoding.UTF8, "application/json"), Ct);
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        var response = await pc.PutAsync(url, content, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal((0, 0), Count(server));
@@ -656,9 +656,11 @@ public class DeviceTests
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
 
-        var nothing = await admin.PostAsync("/api/installs", new StringContent("null", Encoding.UTF8, "application/json"), Ct);
+        using var nothingContent = new StringContent("null", Encoding.UTF8, "application/json");
+        var nothing = await admin.PostAsync("/api/installs", nothingContent, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, nothing.StatusCode);
-        var empty = await admin.PostAsync("/api/installs", new StringContent("{}", Encoding.UTF8, "application/json"), Ct);
+        using var emptyContent = new StringContent("{}", Encoding.UTF8, "application/json");
+        var empty = await admin.PostAsync("/api/installs", emptyContent, Ct);
         Assert.Equal(HttpStatusCode.NotFound, empty.StatusCode);
     }
 }

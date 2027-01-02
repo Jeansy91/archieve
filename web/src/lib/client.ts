@@ -129,6 +129,21 @@ export interface Renewal {
   problem: string | null;
 }
 
+/** Where a game has shortcuts. "menu" is the start menu, or the application menu. */
+export interface Places {
+  desktop: boolean;
+  menu: boolean;
+}
+
+/** A shortcut was clicked and the game could not be started. */
+export interface StartProblem {
+  id: string;
+  /** Null if the game is not installed. */
+  title: string | null;
+  /** German, shown as it is. */
+  text: string;
+}
+
 /** What only the desktop client can do. */
 export const client = {
   server: () => invoke<string | null>("server"),
@@ -181,9 +196,12 @@ export const client = {
   driveOf: (folder: string) => invoke<DriveSpace | null>("drive_of", { folder }),
   /** Bytes on the drive, null if they cannot be read. Can take seconds for a big game. */
   gameSize: (id: string) => invoke<number | null>("game_size", { id }),
-  /** Returns at once. A version of null means the newest, a folder of null the default. */
-  install: (id: string, title: string, version: string | null, folder: string | null) =>
-    invoke<void>("install", { id, title, version, folder }),
+  /**
+   * Returns at once. A version of null means the newest, a folder of null the default. Shortcuts of null keep what an
+   * earlier attempt wanted.
+   */
+  install: (id: string, title: string, version: string | null, folder: string | null, shortcuts: Places | null) =>
+    invoke<void>("install", { id, title, version, folder, shortcuts }),
   /** Returns at once. The client asks the server again what to load. Also resumes a failed update. */
   update: (id: string, version: string | null) => invoke<void>("update", { id, version }),
   /** Also cancels a running update and discards a failed one. */
@@ -201,6 +219,11 @@ export const client = {
     invoke<void>("start", { id, entry: entry ? { path: entry.path, arguments: entry.arguments } : null }),
   /** Asks the server for the ways to start an installed game. */
   refreshStarts: (id: string) => invoke<void>("refresh_starts", { id }),
+  shortcutsOf: (id: string) => invoke<Places>("shortcuts_of", { id }),
+  /** Fails with a text for the user. */
+  setShortcuts: (id: string, places: Places) => invoke<void>("set_shortcuts", { id, places }),
+  /** Returns each problem once. The event "start-problem" tells that there is a new one. */
+  startProblem: () => invoke<StartProblem | null>("start_problem"),
 };
 
 // Windows spells the address of the client's own protocol differently.

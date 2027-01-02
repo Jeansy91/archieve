@@ -58,7 +58,7 @@ Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
 
 ## Regeln und Prüfung
 
-Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Namen ändert Archieve nur, wenn du auf **Umbenennen** klickst, Inhalte nie.
+Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Ohne deinen Klick passiert nichts. Erst dann [benennt Archieve um](#namen-korrigieren) oder [macht aus vollständigen Versionen Updates](#vollständige-versionen-in-updates-umwandeln) und hebt die Originale auf.
 
 Die Regeln, unter **Regeln**:
 
@@ -83,6 +83,26 @@ Ein eigenes Muster nutzt die Platzhalter `{Titel}`, `{Edition}` und `{Jahr}`. `{
 - Deine Reihenfolge der Versionen und die ausgeblendeten bleiben. Die alten Namen der Versionen merkt sich Archieve in der `game.nfo`, damit installierten Spielen nicht dieselbe Version als Update angeboten wird. Dafür muss der Client so neu sein wie der Server.
 - Laufende Downloads dieser Versionen beginnen von vorn.
 - Für Spieleordner muss der Nutzer 1654 auch im obersten Ordner mit den Spielen schreiben dürfen, siehe [Schreibrecht](games-folder.md#schreibrecht).
+
+### Vollständige Versionen in Updates umwandeln
+
+Steht **Updates immer inkrementell** auf Ja, baut **Umwandeln** aus einer vollständigen Version ein Update, das nur die Änderungen enthält, zum Beispiel `v1.1-to-v1.2.7z` aus `v1.2.7z`. Das geht mit 7z, ZIP und entpackten Versionen.
+
+Die Arbeit läuft im Hintergrund, eine Version nach der anderen, und kann bei großen Spielen Stunden dauern. Die Seite kannst du schließen. Nach einem Neustart des Servers beginnt ein Auftrag von vorn. Unter **Aufträge** siehst du den Fortschritt und kannst abbrechen.
+
+1. Archieve vergleicht den Inhalt aller Dateien, packt die geänderten und listet die gelöschten auf.
+2. Es liest das neue Update zurück. Zusammen mit der Version davor muss es genau die Dateien der vollständigen Version ergeben. Stimmt das nicht oder spart es weniger, als deine Regel verlangt, bleibt alles, wie es war.
+3. Lädt gerade jemand die Version herunter, wartet Archieve. Dann tritt das Update an ihre Stelle, und das Original wandert nach `.archieve/originals` im Ordner des Spiels.
+
+**Originale** listet, was aufgehoben wurde. **Zurückholen** stellt die vollständige Version wieder her und entfernt das Update. **Löschen** ist endgültig, und erst dann gewinnst du den Platz.
+
+Bis dahin braucht das Update zusätzlichen Platz, und während es entsteht, auch Platz für die geänderten Dateien, entpackt und gepackt. Archieve prüft das vorher.
+
+#### Einstellungen für 7z
+
+Unter **Regeln** > **7z packen** stellst du ein, was du aus 7-Zip kennst: Stärke, Wörterbuch, Wortgröße, solide Blöcke und Threads. Das Verfahren ist LZMA2.
+
+Ein großes Wörterbuch macht Archive kleiner, braucht aber Arbeitsspeicher: zum Packen etwa das Zehnfache des Wörterbuchs, ab 4 Threads ein Mehrfaches davon. Zum Entpacken braucht jeder PC bis zur Größe des Wörterbuchs. 7-Zip verkleinert das Wörterbuch auf die Größe des Inhalts, kleine Updates brauchen also weniger. Die Seite zeigt beide Werte, und Archieve fängt nicht an, wenn der Speicher des Servers oder Containers nicht reicht. Um vorhandene Archive umzuwandeln, braucht auch der Server so viel Speicher, wie deren Wörterbuch groß ist.
 
 Größen mit **etwa** sind geschätzt. Archieve liest sie aus den Dateilisten der Archive, ohne sie zu entpacken.
 

@@ -25,6 +25,7 @@ COPY --from=server /app .
 COPY --from=web /src/dist wwwroot
 COPY --from=installer / client/
 ENV ARCHIEVE_DATA=/data ARCHIEVE_GAMES=/games ARCHIEVE_MORE_GAMES=/more-games
+RUN apk add --no-cache 7zip
 RUN mkdir /data && chown $APP_UID:$APP_UID /data
 VOLUME /data
 EXPOSE 8080

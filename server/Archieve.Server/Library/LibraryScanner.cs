@@ -99,7 +99,7 @@ public partial class LibraryScanner(
             .Where(d => !IsHidden(d.Name) && !SystemFolders.Contains(d.Name))
             .ToDictionary(d => d.Name, d =>
             {
-                var content = d.EnumerateFiles("*", GameFiles.Everything).ToList();
+                var content = GameFiles.All(d).ToList();
                 var media = GameMedia.Find(d);
                 return new FoundGame(
                     d.Name,

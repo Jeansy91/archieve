@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: server/global.json
+      # Converting versions and its tests need 7-Zip.
+      - run: sudo apt-get update && sudo apt-get install --yes 7zip
       - run: dotnet test --solution Archieve.slnx
       - name: Check that the migrations match the model
         run: |

@@ -54,9 +54,16 @@ services.AddSingleton<StartCandidates>();
 services.AddSingleton<StartGuessSignal>();
 services.AddHostedService<StartGuesser>();
 services.AddSingleton(s => new StorageSettings(Path.Combine(dataDir, "storage.json"), s.GetRequiredService<ILogger<StorageSettings>>()));
+services.AddSingleton(s => new StorageJobs(
+    Path.Join(dataDir, "storage-jobs.json"), s.GetRequiredService<ILogger<StorageJobs>>()));
+services.AddSingleton(new SevenZip(builder.Configuration["ARCHIEVE_7ZIP"]));
+services.AddSingleton<DownloadTracker>();
+services.AddSingleton<StorageOriginals>();
 services.AddSingleton<StorageCheck>();
 services.AddHostedService(s => s.GetRequiredService<StorageCheck>());
 services.AddSingleton<StorageRenamer>();
+services.AddSingleton<StorageConverter>();
+services.AddHostedService(s => s.GetRequiredService<StorageConverter>());
 services.AddSingleton<GameExtras>();
 services.AddSingleton<SongTags>();
 services.AddSingleton(s => new ExtraPreviews(Path.Combine(dataDir, "previews"), s.GetRequiredService<ILogger<ExtraPreviews>>()));

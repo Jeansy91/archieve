@@ -16,9 +16,25 @@ public class GameFiles(GamesFolder folder)
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
+    /// <summary>Where Archieve keeps originals and unfinished updates in a game's folder. No part of the game.</summary>
+    public const string OwnFolder = ".archieve";
+
+    private static readonly EnumerationOptions OneLevel = new()
+    {
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    private static bool IsOwn(string path) => path.Split('/')[0].Equals(OwnFolder, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>All files of a game's folder, without what Archieve keeps there for itself.</summary>
+    public static IEnumerable<FileInfo> All(DirectoryInfo root) =>
+        root.EnumerateFiles("*", OneLevel).Concat(root.EnumerateDirectories("*", OneLevel)
+            .Where(d => !IsOwn(d.Name)).SelectMany(d => d.EnumerateFiles("*", Everything)));
+
     /// <summary>The files of a game that lies unpacked in its folder, without extras.</summary>
     public static IEnumerable<FileInfo> LooseFiles(DirectoryInfo root) =>
-        root.EnumerateFiles("*", Everything).Where(f => !GamePackages.IsExtra(PathIn(root, f).Split('/')[0]));
+        All(root).Where(f => !GamePackages.IsExtra(PathIn(root, f).Split('/')[0]));
 
     /// <summary>The files of one package of a game.</summary>
     /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
@@ -52,7 +68,7 @@ public class GameFiles(GamesFolder folder)
     public FileInfo? Find(string game, string package, string path) => Locate(game, package) switch
     {
         FileInfo archive => path == archive.Name ? archive : null,
-        DirectoryInfo root => Inside(root, path) as FileInfo,
+        DirectoryInfo root when package != "" || !IsOwn(path) => Inside(root, path) as FileInfo,
         _ => null,
     };
 
@@ -64,7 +80,7 @@ public class GameFiles(GamesFolder folder)
         var root = new DirectoryInfo(path);
         if (package == "")
             return root;
-        return package.Contains('/') ? null : Inside(root, package);
+        return package.Contains('/') || IsOwn(package) ? null : Inside(root, package);
     }
 
     /// <summary>Finds a file or folder without ever leaving `root`, not even through a link.</summary>

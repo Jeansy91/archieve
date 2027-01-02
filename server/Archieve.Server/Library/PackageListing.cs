@@ -19,8 +19,8 @@ public record ListedFile(long Size, long Stored, uint? Crc, DateTime? ChangedAt)
 /// <summary>What one package holds, as far as it matters for turning versions into updates.</summary>
 public class PackageListing
 {
-    private const string DeletionList = ".archieve-deleted.txt";
-    private const long MaxListBytes = 1_000_000;
+    internal const string DeletionList = ".archieve-deleted.txt";
+    internal const long MaxListBytes = 1_000_000;
 
     // Reading one file of a solid 7z unpacks what stands before it. Up to this much that is cheap.
     private const long MaxSolidBytes = 256_000_000;
@@ -96,7 +96,8 @@ public class PackageListing
                 listing.Folders.Add(path);
             else
             {
-                listing.IsEncrypted |= entry.IsEncrypted;
+                // SharpCompress calls every empty file of a 7z encrypted. It holds nothing that could be.
+                listing.IsEncrypted |= entry.IsEncrypted && entry.Size > 0;
                 if (path.Equals(DeletionList, StringComparison.OrdinalIgnoreCase))
                 {
                     if (!entry.IsEncrypted && isCheap)
@@ -157,7 +158,7 @@ public class PackageListing
     }
 
     /// <summary>The same rules as the client's, see "parse_deletions" in "update.rs".</summary>
-    private static List<string> Deletions(Func<Stream> open, long size)
+    internal static List<string> Deletions(Func<Stream> open, long size)
     {
         if (size > MaxListBytes)
             throw new InvalidDataException("The list of deleted files is too large.");

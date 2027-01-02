@@ -4227,6 +4227,66 @@ h1:focus:not(:focus-visible) {
 .storage :focus-visible {
   scroll-margin-bottom: 9rem;
 }
+.findings .job-state {
+  align-self: center;
+  font-weight: 650;
+}
+.findings > li > .actions {
+  flex-wrap: wrap;
+}
+.storage-jobs .jobs {
+  display: grid;
+  gap: 0.5rem;
+}
+.storage-jobs .job {
+  padding: 0.75rem 0.8rem;
+  background: var(--surface);
+  border-bottom: 0;
+}
+.storage-jobs .job .ok {
+  color: var(--ok);
+}
+.storage-jobs .job > .done {
+  background: var(--bg);
+}
+.originals h3 {
+  overflow-wrap: anywhere;
+}
+.original-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+.original-game ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.original-game li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  align-items: center;
+  padding: 0.75rem 0.8rem;
+  background: var(--surface);
+}
+.original-game .name {
+  display: grid;
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.originals .failures > span {
+  display: block;
+}
+.rules .fixed {
+  padding-top: 0.6rem;
+}
+.rules .setting p {
+  margin: 0;
+}
 .rename-notes {
   justify-self: stretch;
   position: sticky;

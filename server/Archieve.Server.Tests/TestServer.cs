@@ -17,7 +17,7 @@ namespace Archieve.Server.Tests;
 /// <param name="network">Leaves the real HTTP handlers in place, only for tests with a server of their own.</param>
 public sealed class TestServer(
     int attemptsPerMinute = 1000, FakeWeb? web = null, IDescriptionWriter? writer = null, bool network = false,
-    ILoggerProvider? logs = null)
+    ILoggerProvider? logs = null, string? sevenZip = null)
     : WebApplicationFactory<Program>
 {
     public const string Password = "ein gutes Passwort";
@@ -41,6 +41,8 @@ public sealed class TestServer(
     {
         builder.UseSetting("ARCHIEVE_DATA", _data);
         builder.UseSetting("ARCHIEVE_GAMES", Games);
+        if (sevenZip is not null)
+            builder.UseSetting("ARCHIEVE_7ZIP", sevenZip);
         builder.UseSetting("ARCHIEVE_MORE_GAMES", MoreGames);
         builder.UseSetting("ARCHIEVE_CLIENT", Client);
         builder.UseSetting("ARCHIEVE_LOGIN_ATTEMPTS_PER_MINUTE", attemptsPerMinute.ToString());

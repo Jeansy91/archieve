@@ -15,7 +15,16 @@ public record StorageFinding(
     Guid GameId, string Title, string Kind, string Reason, string? System, string Current, string? Target = null,
     long? Size = null, long? TargetSize = null, int? Changed = null, int? Deleted = null, int? Saving = null);
 
-public record StorageReport(StorageRules Rules, bool IsChecking, DateTime? CheckedAt, List<StorageFinding> Findings);
+/// <summary>What the page about the game files shows.</summary>
+/// <param name="Memory">Bytes that this server may use at most, null if unknown.</param>
+/// <param name="CanPack">False if 7-Zip is missing.</param>
+public record StorageReport(
+    StorageRules Rules, bool IsChecking, DateTime? CheckedAt, List<StorageFinding> Findings, PackSettings Packing,
+    long? Memory, bool CanPack, OriginalsSummary Originals, List<StorageJob> Jobs);
+
+/// <summary>A version that the check proposes to turn into an update.</summary>
+/// <param name="Previous">The packages of the version before, in the order they are installed.</param>
+public record Conversion(StorageFinding Finding, List<GamePackage> Previous, GamePackage Complete);
 
 /// <summary>
 /// Looks for deviations from the rules, one check at a time in the background, and keeps the last result. It only
@@ -23,8 +32,9 @@ public record StorageReport(StorageRules Rules, bool IsChecking, DateTime? Check
 /// here, so that both say the same.
 /// </summary>
 public class StorageCheck(
-    StorageSettings settings, GamesFolder folder, GamePackages packages, IServiceScopeFactory scopes, TimeProvider time,
-    ILogger<StorageCheck> logger) : BackgroundService
+    StorageSettings settings, GamesFolder folder, GamePackages packages, StorageJobs jobs, SevenZip sevenZip,
+    StorageOriginals originals, IServiceScopeFactory scopes, TimeProvider time, ILogger<StorageCheck> logger)
+    : BackgroundService
 {
     private static readonly string[] Kinds = ["folder", "name", "update", "format", "note"];
 
@@ -48,11 +58,15 @@ public class StorageCheck(
     /// <summary>The last result, without anything that other rules than the current ones have found.</summary>
     public StorageReport Report()
     {
+        // Looking for originals reads folders, which must not hold up the check.
+        var summary = originals.Summary();
         lock (_lock)
         {
             var rules = settings.Current;
             var last = _last?.Rules == rules ? _last : null;
-            return new StorageReport(rules, _isChecking, last?.CheckedAt, last?.Findings ?? []);
+            return new StorageReport(
+                rules, _isChecking, last?.CheckedAt, last?.Findings ?? [], settings.Packing, ServerMemory.Limit(),
+                sevenZip.IsAvailable, summary, jobs.Snapshot());
         }
     }
 
@@ -235,15 +249,38 @@ public class StorageCheck(
         var named = found.Where(p => p.Name != "").ToList();
         var checks = ChecksOf(game, named);
         var findings = new List<StorageFinding>();
+        var finding = FindingsOf(game);
 
-        StorageFinding Finding(string kind, string reason, GamePackage package, string? target = null) =>
-            new(game.Id, game.Title, kind, reason, package.System, package.Name, target, package.Size);
-
-        CheckNames(game, named, checks, findings, Finding);
-        CheckFormat(rules, found, checks, findings, Finding);
-        CheckUpdates(game, rules, found, checks, findings, Finding, ct);
+        CheckNames(game, named, checks, findings, finding);
+        CheckFormat(rules, found, checks, findings, finding);
+        CheckUpdates(game, rules, found, checks, findings, finding, p => ListingOf(game, p), null, ct);
         return findings;
     }
+
+    private static Func<string, string, GamePackage, string?, StorageFinding> FindingsOf(Game game) =>
+        (kind, reason, package, target) =>
+            new(game.Id, game.Title, kind, reason, package.System, package.Name, target, package.Size);
+
+    /// <summary>
+    /// What the rules propose for one game right now, read fresh from its folder. Null if this conversion is not
+    /// among it (any more).
+    /// </summary>
+    /// <exception cref="IOException">The game is not there at the moment.</exception>
+    public Conversion? Propose(Game game, StorageRules rules, string current, string target, CancellationToken ct)
+    {
+        var found = packages.PackagesOf(game.Folder);
+        var proposals = new List<Conversion>();
+        var path = folder.PathOf(game.Folder);
+        // A single archive has no versions.
+        if (!File.Exists(path))
+            CheckUpdates(
+                game, rules, found, ChecksOf(game, [.. found.Where(p => p.Name != "")]), [], FindingsOf(game),
+                p => Listing(Path.Join(path, p.Name), p.IsArchive), proposals, ct);
+        return proposals.Find(p => p.Finding.Current == current && p.Finding.Target == target);
+    }
+
+    private static PackageListing Listing(string path, bool isArchive) =>
+        PackageListing.Read(isArchive ? new FileInfo(path) : new DirectoryInfo(path));
 
     private static Dictionary<string, LabelCheck> ChecksOf(Game game, List<GamePackage> named)
     {
@@ -314,7 +351,8 @@ public class StorageCheck(
 
     private void CheckUpdates(
         Game game, StorageRules rules, List<GamePackage> found, Dictionary<string, LabelCheck> checks,
-        List<StorageFinding> findings, Func<string, string, GamePackage, string?, StorageFinding> finding, CancellationToken ct)
+        List<StorageFinding> findings, Func<string, string, GamePackage, string?, StorageFinding> finding,
+        Func<GamePackage, PackageListing> listingOf, List<Conversion>? proposals, CancellationToken ct)
     {
         foreach (var system in found.GroupBy(p => p.System))
         {
@@ -361,14 +399,15 @@ public class StorageCheck(
                     findings.Add(finding("note", "redundant", complete, null));
                     continue;
                 }
-                Compare(game, rules, previous, complete, findings, finding, unreadable);
+                Compare(game, rules, previous, complete, findings, finding, listingOf, proposals, unreadable);
             }
         }
     }
 
     private void Compare(
         Game game, StorageRules rules, List<GamePackage> previous, GamePackage complete, List<StorageFinding> findings,
-        Func<string, string, GamePackage, string?, StorageFinding> finding, HashSet<string> unreadable)
+        Func<string, string, GamePackage, string?, StorageFinding> finding, Func<GamePackage, PackageListing> listingOf,
+        List<Conversion>? proposals, HashSet<string> unreadable)
     {
         var read = new List<(GamePackage Package, PackageListing Listing)>();
         foreach (var package in previous.Append(complete))
@@ -377,7 +416,7 @@ public class StorageCheck(
                 return;
             try
             {
-                read.Add((package, ListingOf(game, package)));
+                read.Add((package, listingOf(package)));
             }
             // A damaged archive can make the parser fail in any way, even with a NullReferenceException.
             catch (Exception e) when (e is not OperationCanceledException)
@@ -437,10 +476,12 @@ public class StorageCheck(
             var format => "." + format,
         };
         var target = TargetName($"{previous[^1].Version}-to-{complete.Version}{suffix}", extension);
-        findings.Add(finding("update", "convertible", complete, target) with
+        var proposal = finding("update", "convertible", complete, target) with
         {
             TargetSize = estimate, Changed = changed.Count, Deleted = deleted, Saving = saving,
-        });
+        };
+        findings.Add(proposal);
+        proposals?.Add(new Conversion(proposal, previous, complete));
     }
 
     private static HashSet<string> FoldersOf(IEnumerable<string> files, IEnumerable<string> named)
@@ -456,7 +497,7 @@ public class StorageCheck(
     {
         var path = Path.Join(folder.PathOf(game.Folder), package.Name);
         if (!package.IsArchive)
-            return PackageListing.Read(new DirectoryInfo(path));
+            return Listing(path, false);
 
         var file = new FileInfo(path);
         var key = new ListingKey(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks);

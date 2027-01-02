@@ -287,12 +287,12 @@ public class StorageCheck(
         // and may be backwards. Until they are fixed, no version of that system is compared.
         var unsettled = found.Where(p => p.Name != "" && checks[p.Name] != LabelCheck.Fits).Select(p => p.System).ToHashSet();
         var versions = GamePackages.ContentOf(found, game.VersionOrder, game.HiddenVersions).Versions;
-        foreach (var system in versions.Where(v => v.Version?.Any(char.IsAsciiDigit) == true && !unsettled.Contains(v.System))
-            .GroupBy(v => v.System))
+        var systems = versions.Where(v => v.Version?.Any(char.IsAsciiDigit) == true && !unsettled.Contains(v.System))
+            .GroupBy(v => v.System);
+        foreach (var oldestFirst in systems.Select(system => system.Reverse()
+            .Select(v => v.Packages.Select(name => found.First(p => p.Name == name && p.System == v.System)).ToList())
+            .ToList()))
         {
-            var oldestFirst = system.Reverse()
-                .Select(v => v.Packages.Select(name => found.First(p => p.Name == name && p.System == v.System)).ToList())
-                .ToList();
             var start = oldestFirst.FindIndex(plan => plan[^1].From is null);
             for (var i = start + 1; start >= 0 && i < oldestFirst.Count; i++)
             {
@@ -317,19 +317,14 @@ public class StorageCheck(
         Game game, StorageRules rules, List<GamePackage> previous, GamePackage complete, List<StorageFinding> findings,
         Func<string, string, GamePackage, string?, StorageFinding> finding, HashSet<string> unreadable)
     {
-        var older = new List<(GamePackage Package, PackageListing Listing)>();
-        PackageListing? newer = null;
+        var read = new List<(GamePackage Package, PackageListing Listing)>();
         foreach (var package in previous.Append(complete))
         {
             if (unreadable.Contains(package.Name))
                 return;
             try
             {
-                var listing = ListingOf(game, package);
-                if (package == complete)
-                    newer = listing;
-                else
-                    older.Add((package, listing));
+                read.Add((package, ListingOf(game, package)));
             }
             // A damaged archive can make the parser fail in any way, even with a NullReferenceException.
             catch (Exception e) when (e is not OperationCanceledException)
@@ -341,6 +336,7 @@ public class StorageCheck(
             }
         }
 
+        var (older, newer) = (read[..^1], read[^1].Listing);
         var old = new Dictionary<string, ListedFile>(StringComparer.OrdinalIgnoreCase);
         foreach (var (package, listing) in older)
         {
@@ -351,7 +347,7 @@ public class StorageCheck(
                 old[path] = file;
         }
         var oldFolders = FoldersOf(old.Keys, older.SelectMany(o => o.Listing.Folders));
-        var newFolders = FoldersOf(newer!.Files.Keys, []);
+        var newFolders = FoldersOf(newer.Files.Keys, []);
 
         var all = older.Select(o => o.Listing).Append(newer).ToList();
         if (all.Any(l => l.HasLink || l.IsEncrypted || l.HasTwins)
@@ -405,7 +401,7 @@ public class StorageCheck(
 
     private PackageListing ListingOf(Game game, GamePackage package)
     {
-        var path = Path.Combine(folder.PathOf(game.Folder), package.Name);
+        var path = Path.Join(folder.PathOf(game.Folder), package.Name);
         if (!package.IsArchive)
             return PackageListing.Read(new DirectoryInfo(path));
 

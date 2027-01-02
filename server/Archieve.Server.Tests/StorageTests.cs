@@ -571,7 +571,8 @@ public partial class StorageTests
         var report = await WaitAsync(admin);
 
         Assert.Equal(before, Snapshot());
-        Assert.Equal(["folder", "name", "update", "format", "format", "format", "format", "note"], report.Findings.Select(f => f.Kind));
+        // Four versions are not 7z, one of them becomes an update.
+        Assert.Equal(["folder", "name", "update", "format", "format", "format", "note"], report.Findings.Select(f => f.Kind));
     }
 
     [Fact]

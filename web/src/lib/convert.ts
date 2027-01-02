@@ -10,10 +10,13 @@ const steps: Record<NonNullable<StorageJob["step"]>, string> = {
   downloads: "Fertig. Wartet, bis niemand die Version mehr herunterlädt",
 };
 
+/** Where another format is packed, not an update. */
+const formatSteps: typeof steps = { ...steps, extract: "Entpackt die Version", pack: "Packt neu" };
+
 /** What a waiting or running job is doing. */
 export function activityOf(job: StorageJob) {
   if (job.state === "waiting") return "Wartet";
-  return job.step ? steps[job.step] : "Läuft …";
+  return job.step ? (job.kind === "format" ? formatSteps : steps)[job.step] : "Läuft …";
 }
 
 /** Why these settings cannot be saved, or "". */

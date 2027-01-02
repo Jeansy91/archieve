@@ -12,7 +12,7 @@ using Xunit;
 namespace Archieve.Server.Tests;
 
 // Turning complete versions into updates. Needs 7-Zip in the PATH.
-public class StorageConvertTests
+public partial class StorageConvertTests
 {
     private const string Url = "/api/manage/storage";
     private const string Game = "Nordlicht";

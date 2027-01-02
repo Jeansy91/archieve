@@ -126,14 +126,13 @@ function remove() {
       </span>
     </StatusNote>
     <StatusNote v-if="list && !list.length" kind="empty" large>
-      Hier erscheinen die vollständigen Versionen, die Archieve beim Umwandeln durch Updates ersetzt hat. Sie bleiben, bis du
-      sie löschst.
+      Hier erscheinen die Versionen, die Archieve beim Umwandeln ersetzt hat. Sie bleiben, bis du sie löschst.
     </StatusNote>
     <template v-if="list?.length">
       <div class="bulk">
         <div class="head">
           <p>{{ countText(list.length) }}, zusammen {{ formatSize(total) }}</p>
-          <small>„Zurückholen“ bringt die vollständige Version wieder und entfernt das Update.</small>
+          <small>„Zurückholen“ bringt das Original wieder und entfernt, was es ersetzt hat.</small>
         </div>
         <button type="button" class="quiet" :aria-disabled="busy" @click="ask(list)">Alle löschen</button>
       </div>

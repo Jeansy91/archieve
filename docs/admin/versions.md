@@ -58,7 +58,7 @@ The files stay. Archieve notes the choice in the game's `game.nfo`:
 
 ## Rules and check
 
-Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. Nothing happens without your click. Archieve then [renames](#correcting-names), or [turns complete versions into updates](#turning-complete-versions-into-updates) and keeps the originals.
+Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. Nothing happens without your click. Archieve then [renames](#correcting-names), [turns complete versions into updates](#turning-complete-versions-into-updates) or [changes the format](#changing-the-format). When it converts, it keeps the originals.
 
 The rules, under **Regeln**:
 
@@ -86,7 +86,7 @@ A pattern of your own uses the placeholders `{Titel}` (title), `{Edition}` and `
 
 ### Turning complete versions into updates
 
-If you have set **Updates immer inkrementell**, **Umwandeln** (convert) builds an update with only the changes from a complete version, for example `v1.1-to-v1.2.7z` from `v1.2.7z`. This works for 7z, ZIP and unpacked versions.
+If you have set **Updates immer inkrementell**, **Umwandeln** (convert) builds an update with only the changes from a complete version, for example `v1.1-to-v1.2.7z` from `v1.2.7z`. This works for 7z, ZIP and unpacked versions. The update gets the format of your rules right away.
 
 The work runs in the background, one version after the other, and can take hours for large games. You can close the page. After a restart of the server, a job starts from the beginning. Under **Aufträge** (jobs) you see the progress and can cancel.
 
@@ -98,7 +98,16 @@ The work runs in the background, one version after the other, and can take hours
 
 Until then the update needs space in addition, and while it is being built, space for the changed files unpacked and packed. Archieve checks that first.
 
-#### Settings for 7z
+### Changing the format
+
+If a version or an update is in another format than **Versionen liegen als** says, **Umwandeln** packs it again or unpacks it, for example `v1.2.zip` to `v1.2.7z`. It works the same way: in the background, with a check that every file stayed the same, and the original is kept under **Originale**. For clients it is the same version, so installed games are not offered an update.
+
+- If the name does not fit the scheme, rename the version first.
+- If the game lies directly in its folder, first move the files into a subfolder such as `v1.0` yourself.
+- Archives with empty folders are not unpacked, because those folders would be missing after installing.
+- To go from one archive to another, Archieve needs space for the unpacked game and the new archive.
+
+### Settings for 7z
 
 Under **Regeln** > **7z packen** you set what you know from 7-Zip: level, dictionary, word size, solid blocks and threads. The method is LZMA2.
 

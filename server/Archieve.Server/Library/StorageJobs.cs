@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace Archieve.Server.Library;
 
-/// <summary>A version that is, was or will be turned into an update.</summary>
-/// <param name="Kind">"convert".</param>
+/// <summary>A version that is, was or will be turned into an update or into another format.</summary>
+/// <param name="Kind">"convert" to an update, or "format".</param>
 /// <param name="State">"waiting", "running", "done", "failed" or "cancelled".</param>
 /// <param name="Step">Null, "compare", "extract", "pack", "verify" or "downloads".</param>
 /// <param name="Progress">Of the step, 0 to 1.</param>

@@ -75,6 +75,25 @@ public class StorageOriginals(GamesFolder folder, IServiceScopeFactory scopes, I
     public static void Write(string game, string name, OriginalManifest manifest) =>
         File.WriteAllText(ManifestOf(game, name), JsonSerializer.Serialize(manifest, Json));
 
+    /// <summary>
+    /// Points the manifests that name a package as their replacement to the one that has the same content under
+    /// another name now, so that restoring them still removes it. A package that was changed meanwhile stays named.
+    /// </summary>
+    public void Repoint(string game, string from, List<FileStamp> stamps, string to, List<FileStamp> now)
+    {
+        foreach (var (name, manifest) in In(game).Where(o => o.Manifest.ReplacedBy == from && o.Manifest.Replacement.SequenceEqual(stamps)))
+        {
+            try
+            {
+                Write(game, name, manifest with { ReplacedBy = to, Replacement = now });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(e, "The manifest of {Original} cannot be written.", name);
+            }
+        }
+    }
+
     /// <summary>The files of a package, a single one for an archive.</summary>
     public static List<FileStamp> StampsOf(string path)
     {

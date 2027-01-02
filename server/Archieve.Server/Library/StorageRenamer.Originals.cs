@@ -54,6 +54,7 @@ public partial class StorageRenamer
     {
         var moved = new List<(string From, string To)>();
         string path = "", trash = "";
+        Action? repoint = null;
         await media.UpdateAsync(db, game, () =>
         {
             path = folder.PathOf(game.Folder);
@@ -95,6 +96,10 @@ public partial class StorageRenamer
                     trash = StorageOriginals.Create(path, "work", Guid.NewGuid().ToString("N"));
                     Move(replacement, Path.Join(trash, replacedBy));
                     moved.Add((replacement, Path.Join(trash, replacedBy)));
+                    // The same version in another format: older originals that named it, now mean this one.
+                    var removed = before.First(p => p.Name == replacedBy);
+                    if ((removed.Version, removed.From, removed.System) == (returning.Version, returning.From, returning.System))
+                        repoint = () => originals.Repoint(path, replacedBy, manifest.Replacement, name, stamps);
                 }
             }
             catch
@@ -105,6 +110,7 @@ public partial class StorageRenamer
             media.RememberPackages(db, game);
             return Task.CompletedTask;
         }, rollback: MoveBack);
+        repoint?.Invoke();
 
         try
         {

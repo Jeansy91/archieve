@@ -539,6 +539,8 @@ export interface StorageFinding {
   deleted: number | null;
   /** In percent. */
   saving: number | null;
+  /** The server can convert it now. Left out when false. */
+  canConvert?: boolean;
 }
 
 export interface StorageReport {
@@ -572,11 +574,11 @@ export interface ConvertItem {
   target: string;
 }
 
-/** A complete version that is turned into an update in the background. */
+/** A version that is turned into an update or into another format in the background. */
 export interface StorageJob extends ConvertItem {
   id: string;
   title: string;
-  kind: "convert";
+  kind: "convert" | "format";
   state: "waiting" | "running" | "done" | "failed" | "cancelled";
   step: "compare" | "extract" | "pack" | "verify" | "downloads" | null;
   /** From 0 to 1. */
@@ -587,7 +589,7 @@ export interface StorageJob extends ConvertItem {
   message: string | null;
 }
 
-/** A complete version that was replaced by an update and is still there. */
+/** A version that was replaced by converting it and is still there. */
 export interface StorageOriginal {
   gameId: string;
   title: string;

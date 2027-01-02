@@ -49,6 +49,8 @@ Archieve nimmt das erste, das es findet:
 4. [IGDB](#igdb), wenn das Spiel dort einen Eintrag hat
 5. sonst eine Zeichnung
 
+Banner und Logo folgen derselben Reihenfolge, aber ohne GOG, das keine hat, und ohne Zeichnung. Gameplay-Bilder kommen von Steam, GOG oder IGDB, weil SteamGridDB keine hat. Antwortet SteamGridDB nicht, nimmt Archieve die nächste Quelle. Ein neuer Schlüssel tauscht schon geladene Bilder nicht aus.
+
 SteamGridDB hat die größte Auswahl, auch für alte Spiele. Der Schlüssel ist kostenlos: Melde dich auf [steamgriddb.com](https://www.steamgriddb.com) an, erstelle ihn in den Einstellungen unter **API** und trage ihn in die `.env` ein:
 
 ```sh

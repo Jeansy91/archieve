@@ -49,6 +49,8 @@ Archieve takes the first one it finds:
 4. [IGDB](#igdb), if the game has an entry there
 5. otherwise a drawing
 
+Banner and logo follow the same order, but without GOG, which has none, and without a drawing. Gameplay pictures come from Steam, GOG or IGDB, because SteamGridDB has none. If SteamGridDB does not answer, Archieve takes the next source. Setting a key does not exchange pictures that are already loaded.
+
 SteamGridDB has the largest choice, also for old games. The key is free: sign in at [steamgriddb.com](https://www.steamgriddb.com), create it in the preferences under **API** and put it into `.env`:
 
 ```sh

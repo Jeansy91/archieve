@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Archieve.Server.Data;
 using Microsoft.EntityFrameworkCore;
@@ -374,33 +375,27 @@ public partial class DetailsFetcher
         if (game.CoverCheckedAt is not null || !Wants(game, GameMedia.CoverKind, game.CoverSource))
             return;
         Cover? cover = null;
-        foreach (var link in game.PictureLinks().DefaultIfEmpty())
+        await foreach (var (entry, source) in InOrderAsync(game, run.Sources, ct))
         {
-            var entry = await AskedForAsync(game, link, ct);
-            foreach (var source in run.Sources.ToList())
+            try
             {
-                try
+                if (PictureOnly(await source.FindAsync(entry, ct)) is { } found)
                 {
-                    if (await source.FindAsync(entry, ct) is { } found && PictureStore.TypeOf(found.Content) is not null)
-                    {
-                        cover = found;
-                        break;
-                    }
-                }
-                catch (Exception e) when (e is HttpRequestException or JsonException
-                    || (e is TaskCanceledException && !ct.IsCancellationRequested))
-                {
-                    logger.LogWarning(e, "{Source} did not answer properly.", source.Name);
-                    run.Sources.Remove(source);
-                    if (source is SteamGridDb
-                        && e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
-                        run.KeyRefused = true;
-                    else
-                        run.Silent.Add(source.Name);
+                    cover = found;
+                    break;
                 }
             }
-            if (cover is not null)
-                break;
+            catch (Exception e) when (e is HttpRequestException or JsonException
+                || (e is TaskCanceledException && !ct.IsCancellationRequested))
+            {
+                logger.LogWarning(e, "{Source} did not answer properly.", source.Name);
+                run.Sources.Remove(source);
+                if (source is SteamGridDb
+                    && e is HttpRequestException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden })
+                    run.KeyRefused = true;
+                else
+                    run.Silent.Add(source.Name);
+            }
         }
 
         await media.UpdateAsync(db, game, async () =>
@@ -419,6 +414,25 @@ public partial class DetailsFetcher
                 game.CoverCheckedAt = time.GetUtcNow().UtcDateTime;
         }, ct);
     }
+
+    // SteamGridDB is asked about all entries before any shop is, the shops then entry by entry.
+    // Lazy, as what an entry is asked for may need a request. A source taken out of the list is not asked again.
+    private async IAsyncEnumerable<(Entry Entry, T Source)> InOrderAsync<T>(
+        Game game, List<T> sources, [EnumeratorCancellation] CancellationToken ct)
+    {
+        var links = game.PictureLinks().DefaultIfEmpty().ToList();
+        var entries = new Entry?[links.Count];
+        var all = sources.ToList();
+        foreach (var group in new[] { all.Where(s => s is SteamGridDb), all.Where(s => s is not SteamGridDb) })
+            for (var i = 0; i < links.Count; i++)
+                foreach (var source in group)
+                    if (sources.Contains(source))
+                        yield return (entries[i] ??= await AskedForAsync(game, links[i], ct), source);
+    }
+
+    // A source may answer with something else, the next one is asked then.
+    private static Cover? PictureOnly(Cover? found) =>
+        found is not null && PictureStore.TypeOf(found.Content) is not null ? found : null;
 
     // What the sources of pictures are asked for. Without an entry, they search by the title alone.
     private async Task<Entry> AskedForAsync(Game game, GameLink? link, CancellationToken ct) =>

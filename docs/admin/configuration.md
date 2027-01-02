@@ -34,7 +34,7 @@ services:
 
 | Path | Contents |
 |---|---|
-| `/data` | database, backups, covers, the key for the AI. This is the volume `archieve-data`. |
+| `/data` | database, backups, covers, the key for the AI, the access to IGDB. This is the volume `archieve-data`. |
 | `/games` | your games folder |
 | `/more-games/<name>` | [more games folders](games-folder.md#more-folders) |
 
@@ -42,4 +42,4 @@ If you use a folder of your own for `/data`, it must belong to user 1654.
 
 ## In the web app
 
-The [AI](ai-texts.md) is set up under **Verwaltung** > **KI**. Everything about a single game is under **Verwaltung** > **Spiele** or in its [`game.nfo`](metadata.md#gamenfo).
+The [AI](ai-texts.md) is set up under **Verwaltung** > **KI**, [IGDB](metadata.md#igdb) under **Verwaltung** > **Quellen**. Everything about a single game is under **Verwaltung** > **Spiele** or in its [`game.nfo`](metadata.md#gamenfo).

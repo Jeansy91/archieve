@@ -11,6 +11,8 @@ Es gibt keine Telemetrie, kein Konto bei uns und keine Cloud. Dein Browser und d
 | Steam, GOG | für Preise von Wünschen, höchstens einmal am Tag | Nummer oder Titel des Spiels |
 | Wikidata, Wikipedia | für jedes Spiel | der Titel |
 | SteamGridDB | nur mit deinem Schlüssel | der Titel |
+| Twitch | nur wenn du [IGDB](metadata.md#igdb) einrichtest | dessen Client-ID und Client-Secret |
+| IGDB | nur wenn du es einrichtest | der Titel unsicherer Spiele und von Spielen, deren Texte gesammelt werden, und der Suchtext auf der Seite zur Zuordnung |
 | Der KI-Anbieter deiner Wahl | nur wenn du ihn einrichtest | Titel, Edition und die gefundenen Texte |
 
 Diese Dienste sehen auch die Adresse deines Internetanschlusses. Für ein einzelnes Spiel schaltest du die Suche ab, indem du in der [Zuordnung](metadata.md#zuordnung) keinen Eintrag markierst, die erste Suche läuft aber schon kurz nach dem Hinzufügen. Einen Schalter für die ganze Bibliothek gibt es noch nicht.
@@ -24,6 +26,7 @@ Bilder und Texte werden einmal geladen und kommen danach von deinem Server. Die 
 - **Einladungen** gelten 7 Tage und für ein Konto.
 - **Wünsche** mit den Namen derer, die sie teilen. Die Namen sehen nur Admins.
 - **Der Schlüssel der KI** im Klartext in `/data/ai.json`, lesbar nur auf dem Server. Die Oberfläche zeigt ihn nie wieder an.
+- **Der Zugang zu IGDB** (Client-ID und Client-Secret) im Klartext in `/data/igdb.json`, lesbar nur auf dem Server. Er steht nicht in der Datenbank und nicht in ihren Sicherungen, und die Oberfläche zeigt ihn nie wieder an.
 - **PCs**, auf denen ihr Nutzer das [Installieren aus dem Web](../user/install-from-web.md) erlaubt hat: Name, Installationsordner mit freiem Platz, installierte Spiele und wann der PC zuletzt da war. In der Oberfläche sieht sie nur dieser Nutzer. Sie werden gelöscht, wenn er das ausschaltet oder der PC abgemeldet wird.
 - **Der Client** legt seine Anmeldung unverschlüsselt in deinem Windows-Benutzerordner ab.
 

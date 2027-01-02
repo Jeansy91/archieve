@@ -153,7 +153,7 @@ public static class ShopPicture
     /// <param name="listed">The picture as the shop names it, if known.</param>
     /// <returns>Null if there is none or the shop did not answer.</returns>
     public static async Task<byte[]?> LoadAsync(
-        string source, string? listed, SteamStore steam, GogCatalog gog, CancellationToken ct)
+        string source, string? listed, SteamStore steam, GogCatalog gog, Igdb igdb, CancellationToken ct)
     {
         var entry = new Entry("", source, null);
         byte[]? picture = null;
@@ -164,6 +164,8 @@ public static class ShopPicture
                     ?? (listed is null ? null : await steam.PictureAsync(listed, ct));
             else if (entry.GogId is not null && listed is not null)
                 picture = await gog.PictureAsync(listed, ct);
+            else if (entry.IgdbId is not null && listed is not null)
+                picture = await igdb.PictureAsync(listed, ct);
         }
         catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException && !ct.IsCancellationRequested)
         {

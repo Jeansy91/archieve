@@ -418,7 +418,7 @@ public class WishList(
             return false;
         var picture = await ShopPicture.LoadAsync(
             wish.Source, wish.PictureAddress, scope.ServiceProvider.GetRequiredService<SteamStore>(),
-            scope.ServiceProvider.GetRequiredService<GogCatalog>(), ct);
+            scope.ServiceProvider.GetRequiredService<GogCatalog>(), scope.ServiceProvider.GetRequiredService<Igdb>(), ct);
         if (picture is null)
         {
             logger.LogDebug("No cover for the wish {Source}.", wish.Source);

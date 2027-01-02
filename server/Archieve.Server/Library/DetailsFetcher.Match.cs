@@ -27,6 +27,30 @@ public partial class DetailsFetcher
     // How often a website has to fail before a guess is made without it. Never without Steam.
     private const int GivenUp = 3;
 
+    // Guessed games that wait to be looked up again. Only in memory: they stay "unsure" until something is decided,
+    // so a restart at worst drops that second look, and saving the access starts it once more.
+    private readonly HashSet<Guid> _reopened = [];
+
+    /// <summary>
+    /// Has the guessed games looked up again in the background. Each keeps its guess unless something is proven.
+    /// </summary>
+    public async Task ReopenUnsureAsync()
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
+            var unsure = await db.Games.Where(g => !g.IsMissing && g.MatchState == "unsure").Select(g => g.Id).ToListAsync();
+            _reopened.UnionWith(unsure);
+            _triedInBackground.ExceptWith(unsure);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     public static List<ICoverSource> CoverSourcesOf(AsyncServiceScope scope) =>
         [.. scope.ServiceProvider.GetServices<ICoverSource>().Where(s => s.IsConfigured)];
 
@@ -78,6 +102,8 @@ public partial class DetailsFetcher
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
             if (await db.Games.FindAsync([id], ct) is not { IsMissing: false } game)
                 return (Choosing.NoGame, "");
+            // An admin decides now, also if only about the pictures.
+            _reopened.Remove(id);
             await media.UpdateAsync(db, game, ct: ct);
             var keepsEntries = mode == "pictures";
             // A change in "game.nfo" that still waits must not take away what is chosen now.
@@ -240,8 +266,13 @@ public partial class DetailsFetcher
             }, ct);
             return [];
         }
-        if (game.MatchState is not null)
-            return [];
+        if (!(game.MatchState == "unsure" && _reopened.Contains(game.Id)))
+        {
+            // Decided meanwhile, by an admin or in "game.nfo".
+            _reopened.Remove(game.Id);
+            if (game.MatchState is not null)
+                return [];
+        }
 
         var current = game.DetailsSource;
         Candidate? present = null;
@@ -249,7 +280,8 @@ public partial class DetailsFetcher
         {
             // From before there were states, or the folder was renamed.
             (present, var missing) = await matcher.ByIdAsync(game, current, ct);
-            if (present?.Fits == true)
+            // Not for a guess: it may fit and still be one of several games that do.
+            if (present?.Fits == true && !_reopened.Contains(game.Id))
             {
                 await SetAsync(db, game, "sure", current, present, ct);
                 return [];
@@ -259,9 +291,14 @@ public partial class DetailsFetcher
                 return missing;
         }
 
-        var result = await matcher.DecideAsync(game, ct);
+        // A year that only the guess itself brought proves nothing about it.
+        var judged = _reopened.Contains(game.Id) && game.Year == game.FoundYear && LibraryScanner.YearInName(game.Folder) is null
+            ? new Game { Title = game.Title, Edition = game.Edition, Folder = game.Folder }
+            : game;
+        var result = await matcher.DecideAsync(judged, ct);
         if (!IsSettled(result))
             return result.Failed;
+        _reopened.Remove(game.Id);
         var choice = result.Choice;
         var state = result.Sure ? "sure" : "unsure";
         if (current is not null && choice?.Source != current)
@@ -344,7 +381,10 @@ public partial class DetailsFetcher
                 && await store.SaveAsync(game.Id, cover.Content))
                 game.CoverSource = cover.Source;
             // A game that not every source was asked about stays open for the next run.
-            if (cover is not null || run is { Silent.Count: 0, KeyRefused: false })
+            // Nor one whose entry nobody can be asked about while IGDB is not set up.
+            var unasked = game.PictureLinks().Any(l => l.Source.StartsWith("igdb:", StringComparison.Ordinal))
+                && !run.Sources.Any(s => s is Igdb);
+            if (cover is not null || !unasked && run is { Silent.Count: 0, KeyRefused: false })
                 game.CoverCheckedAt = time.GetUtcNow().UtcDateTime;
         }, ct);
     }

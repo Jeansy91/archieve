@@ -38,6 +38,8 @@ Das Spiel ist dem falschen Eintrag zugeordnet. Öffne das Spiel unter **Verwaltu
 
 Gleich nach dem Hinzufügen vieler Spiele: abwarten, Steam erlaubt nur wenige Anfragen. Mit einem Schlüssel für [SteamGridDB](metadata.md#cover) findet Archieve mehr, und du kannst immer eine `cover.jpg` in den Ordner legen.
 
+Bleiben viele Spiele unsicher oder ohne Cover, kann [IGDB](metadata.md#igdb) helfen.
+
 ## Die KI schreibt nichts
 
 Die Seite **Verwaltung** > **KI** zeigt Probleme und Pausen. Spiele mit unsicherer Zuordnung lässt sie aus, siehe [was die KI schreiben darf](ai-texts.md#was-die-ki-schreiben-darf).

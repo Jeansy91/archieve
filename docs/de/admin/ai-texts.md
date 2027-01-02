@@ -1,6 +1,6 @@
 # Beschreibungen von einer KI
 
-Das ist freiwillig. Eine KI kann aus den Texten von Steam und GOG Beschreibungen schreiben, für alle Spiele im gleichen Aufbau, auf Deutsch und Englisch. Richtest du [IGDB](metadata.md#igdb) ein, nutzt sie auch dessen Texte.
+Das ist freiwillig. Eine KI kann aus den Texten von Steam und GOG Beschreibungen schreiben, für alle Spiele im gleichen Aufbau, auf Deutsch und Englisch. Richtest du [IGDB](metadata.md#igdb) ein, nutzt sie auch dessen Texte. Jede Beschreibung hat eine Schlagzeile, eine Einleitung, bis zu drei Abschnitte mit Stichpunkten und einen Schlusssatz.
 
 ![Die Seite für die KI](../../screenshots/ai-light.webp)
 

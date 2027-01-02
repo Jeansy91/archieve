@@ -1,6 +1,6 @@
 # Descriptions written by an AI
 
-This is optional. An AI can turn the texts from Steam and GOG, and from [IGDB](metadata.md#igdb) if you set it up, into descriptions with the same structure for all games, in German and English.
+This is optional. An AI can turn the texts from Steam and GOG, and from [IGDB](metadata.md#igdb) if you set it up, into descriptions with the same structure for all games, in German and English. Each has a headline, an introduction, up to three sections with bullet points and a closing sentence.
 
 ![The page for the AI](../screenshots/ai-light.webp)
 

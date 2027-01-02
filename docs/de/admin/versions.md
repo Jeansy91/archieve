@@ -11,6 +11,8 @@ Im Ordner eines Spiels können mehrere Versionen liegen, jede als 7z, als ZIP od
 
 Ohne System im Namen gilt Windows. Dieselben Namen gelten für `.zip` und für Ordner.
 
+Zur [Prüfung](#regeln-und-prüfung) passt ein Name, wenn die Version eine Ziffer und weder Leerzeichen noch `_` hat. Vor eine bloße Zahl gehört ein `v`: `v1.4.7z` statt `1.4.7z`. Namen wie `b25839` oder `update-7` sind in Ordnung.
+
 ```
 Nordlicht (2019)/
   v1.0.7z
@@ -53,6 +55,27 @@ Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
 ```
 
 ![Versionen eines Spiels in der Verwaltung](../../screenshots/edit-versions-light.webp)
+
+## Regeln und Prüfung
+
+Unter **Verwaltung** > **Ablage** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Die Seite zeigt das nur an: In den Spieleordnern wird nichts geändert.
+
+Die Regeln, unter **Regeln**:
+
+| Regel | Auswahl | Am Anfang |
+|---|---|---|
+| **Versionen liegen als** | 7z, ZIP, **Entpackt** oder **Egal** | Egal |
+| **Updates immer inkrementell** | Ja oder Nein. Bei Ja bleibt die älteste Version vollständig, und jede neuere soll ein Update sein. | Nein |
+| **Nur wenn es mindestens spart** | 10, 30 oder 50 %. Darunter ist eine vollständige Version keine Abweichung. | 30 % |
+| **Namen der Spieleordner** | `Titel [Edition] (Jahr)`, `Titel (Jahr)`, `Titel`, ein eigenes Muster oder **Egal** (wird nicht geprüft) | `Titel [Edition] (Jahr)` |
+
+Ein eigenes Muster nutzt die Platzhalter `{Titel}`, `{Edition}` und `{Jahr}`. `{Titel}` muss einmal vorkommen, die anderen höchstens einmal. Edition und Jahr fallen samt ihren Klammern weg, wenn ein Spiel keine hat. Zeichen, die Windows nicht erlaubt, ersetzt Archieve: Aus „Halde 9: Nachtschicht“ wird `Halde 9 - Nachtschicht`. Das Muster darf bis zu 100 Zeichen haben, keines von `/ \ : * ? " < > |`, und nicht mit `.` oder `_` beginnen oder mit `.` oder einem Leerzeichen enden.
+
+**Prüfung** zeigt, was abweicht: Spieleordner, die nicht zum Muster passen, Namen von Versionen, die nicht passen (siehe oben), vollständige Versionen, die Updates sein könnten, und Versionen in einem anderen Format. Archieve prüft nach dem Einlesen der Ordner, nach einer Änderung der Regeln und wenn du auf **Neu prüfen** klickst. Solange die Namen der Versionen nicht passen, sucht es bei diesem Spiel nicht nach möglichen Updates, weil die Reihenfolge dann nicht sicher ist.
+
+**Nur zur Info** listet, was keine Abweichung ist, etwa ein Update, dessen Ausgangsversion fehlt, oder eine Version, die als Update kaum kleiner wäre.
+
+Größen mit **etwa** sind geschätzt. Archieve liest sie aus den Dateilisten der Archive, ohne sie zu entpacken.
 
 ## Was nicht zum Spiel gehört
 

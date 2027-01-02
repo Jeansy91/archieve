@@ -12,6 +12,7 @@ const openGames = computed(
 const links = computed(() => [
   { to: "/verwaltung", title: "Übersicht", on: route.name === "admin" },
   { to: "/verwaltung/spiele", title: "Spiele", on: route.path.startsWith("/verwaltung/spiele"), count: openGames.value },
+  { to: "/verwaltung/ablage", title: "Ablage", on: route.name === "admin-storage" },
   { to: "/verwaltung/wuensche", title: "Wünsche", on: route.name === "admin-wishes", count: wishNews.waiting },
   { to: "/verwaltung/nutzer", title: "Nutzer", on: route.name === "users" },
   { to: "/verwaltung/ki", title: "KI", on: route.name === "ai" },

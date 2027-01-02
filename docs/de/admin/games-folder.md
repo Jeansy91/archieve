@@ -28,6 +28,8 @@ Benennst du einen Ordner um, erkennt Archieve das Spiel wieder. Fehlt ein Ordner
 
 Ordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve.
 
+**Verwaltung** > **Ablage** zeigt, welche Ordner [nicht zu deinem Muster passen](versions.md#regeln-und-prüfung).
+
 ## Was als Spiel zählt
 
 - **Archive:** `.7z` und `.zip`. RAR und geteilte Archive (`.7z.001`) erkennt Archieve nicht.

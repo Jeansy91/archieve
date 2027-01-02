@@ -4071,6 +4071,72 @@ h1:focus:not(:focus-visible) {
   width: 2.75rem;
   padding: 0;
 }
+/* Storage: how versions lie, and what deviates. */
+.storage .head p,
+.storage .block > p {
+  max-width: 70ch;
+}
+.storage .tabs .tab {
+  flex-basis: 13rem;
+}
+.game-rows.findings > li {
+  grid-template-columns: 3.2rem minmax(0, 1fr) minmax(0, 1.35fr) auto;
+}
+.findings .say .from {
+  color: var(--muted);
+}
+.findings .say s {
+  text-decoration-thickness: 1px;
+}
+.findings .say .to {
+  color: var(--ok);
+}
+form.rules {
+  gap: 2rem;
+  max-width: 56rem;
+}
+.rules .card {
+  justify-items: stretch;
+}
+.rules .setting {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: 0.35rem 1.2rem;
+  align-items: start;
+}
+.rules .setting > :first-child {
+  padding-top: 0.6rem;
+  font-weight: 600;
+}
+.rules .setting > div {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.tree {
+  margin: 0;
+  padding: 0.6rem 0;
+  font: 600 0.95rem ui-monospace, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .rules .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rules .setting > :first-child {
+    padding-top: 0;
+  }
+}
+/* Only for screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 @media (max-width: 54rem) {
   .shell {
     grid-template-columns: minmax(0, 1fr);

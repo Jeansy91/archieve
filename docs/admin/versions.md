@@ -11,6 +11,8 @@ A game's folder can hold several versions, each as 7z, as ZIP or unpacked in a s
 
 Without a system in the name it is for Windows. The same names work for `.zip` and for folders.
 
+A name fits the [check](#rules-and-check) if its version has a digit and neither spaces nor `_`. A bare number should get a `v`: `v1.4.7z` instead of `1.4.7z`. Names like `b25839` or `update-7` are fine.
+
 ```
 Nordlicht (2019)/
   v1.0.7z
@@ -53,6 +55,27 @@ The files stay. Archieve notes the choice in the game's `game.nfo`:
 ```
 
 ![Versions of a game in the Verwaltung](../screenshots/edit-versions-light.webp)
+
+## Rules and check
+
+Under **Verwaltung** > **Ablage** you set how versions should be stored, and see what deviates. The page only shows this: nothing in the games folders is changed.
+
+The rules, under **Regeln**:
+
+| Rule | Choices | At first |
+|---|---|---|
+| **Versionen liegen als** (versions are stored as) | 7z, ZIP, **Entpackt** (unpacked) or **Egal** (any) | any |
+| **Updates immer inkrementell** (updates always incremental) | yes or no. If yes, the oldest version stays complete and each newer one should be an update. | no |
+| **Nur wenn es mindestens spart** (only if it saves at least) | 10, 30 or 50 %. Below that, a complete version is no deviation. | 30 % |
+| **Namen der Spieleordner** (names of the game folders) | `Titel [Edition] (Jahr)`, `Titel (Jahr)`, `Titel`, a pattern of your own or **Egal** (not checked) | `Titel [Edition] (Jahr)` |
+
+A pattern of your own uses the placeholders `{Titel}` (title), `{Edition}` and `{Jahr}` (year). `{Titel}` has to appear once, the others at most once. Edition and year are left out, with their brackets, if a game has none. Characters that Windows does not allow are replaced: “Halde 9: Nachtschicht” becomes `Halde 9 - Nachtschicht`. The pattern may have up to 100 characters, none of `/ \ : * ? " < > |`, and must not start with `.` or `_` or end with `.` or a space.
+
+**Prüfung** shows what deviates: game folders that do not match the pattern, names of versions that do not fit (see above), complete versions that could be updates, and versions in another format. Archieve checks after reading in the folders, after you change the rules and when you click **Neu prüfen** (check again). As long as the names of a game's versions do not fit, it does not look for possible updates there, because their order is not certain.
+
+**Nur zur Info** (just so you know) lists what is no deviation, for example an update whose starting version is missing, or a version that an update would hardly make smaller.
+
+Sizes marked **etwa** (about) are estimates. Archieve reads them from the lists of files in the archives, without unpacking them.
 
 ## What does not belong to the game
 

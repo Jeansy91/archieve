@@ -1852,11 +1852,19 @@ mod tests {
                 wait(5).await;
             }
             setup.games.downloads.set_running(true);
-            wait(200).await;
-            let there = done(setup);
+            // What had arrived by then is still written once the limit allows it. Such a piece
+            // can be large, and it is the last one.
+            let before = done(setup);
+            let mut there = before;
+            loop {
+                wait(700).await;
+                match done(setup) {
+                    now if now == there => break,
+                    now => there = now,
+                }
+                assert!(there - before < 900_000, "{then:?}: {before} to {there}");
+            }
             let total = setup.shown(ID).unwrap().total;
-            wait(700).await;
-            assert_eq!(done(setup), there, "{then:?}");
             assert!(there < total, "{there} of {total}");
             match then {
                 Then::TheGameEnds => setup.games.downloads.set_running(false),

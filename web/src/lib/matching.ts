@@ -13,7 +13,7 @@ export const pictureKindList: { kind: PictureKind; title: string; limit: number 
 
 export type PictureOffer = MatchPreview["pictures"][number];
 
-const shops: Record<string, string> = { steam: "Steam", gog: "GOG", wikidata: "Wikipedia" };
+const shops: Record<string, string> = { steam: "Steam", gog: "GOG", igdb: "IGDB", wikidata: "Wikipedia" };
 /** The website of an entry, from a source such as "steam:400". Undefined for an unknown one. */
 export const shopName = (source: string): string | undefined => shops[source.split(":")[0]!];
 
@@ -22,7 +22,7 @@ const hasPictures = (source: string) => !source.startsWith("wiki");
 
 /** The entry a picture comes from, null for SteamGridDB, which belongs to none. */
 export function entryOf(pictureId: string) {
-  const found = /^(steam|gog)-(\d+)-/.exec(pictureId);
+  const found = /^(steam|gog|igdb)-(\d+)-/.exec(pictureId);
   return found && `${found[1]}:${found[2]}`;
 }
 

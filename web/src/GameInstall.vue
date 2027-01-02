@@ -10,7 +10,7 @@ import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
 import { client, type Places } from "./lib/client";
 import { formatSize, startLabel } from "./lib/games";
-import { blocked, installed, isInstalled, percentOf, progressOf, refresh, system, working } from "./lib/installed";
+import { dueMove, installed, isInstalled, moveText, percentOf, progressOf, refresh, startable, system, working } from "./lib/installed";
 import { noteVersions, updateOf } from "./lib/updates";
 
 const props = defineProps<{
@@ -34,7 +34,11 @@ const ready = computed(() => !!game.value && isInstalled(game.value));
 const update = computed(() => game.value?.update ?? null);
 const updating = computed(() => !!update.value && update.value.status !== "failed");
 const available = computed(() => game.value && updateOf(game.value));
-const playable = computed(() => game.value?.status === "ready" && !blocked(update.value));
+const playable = computed(() => !!game.value && startable(game.value));
+const move = computed(() => game.value && dueMove(game.value));
+const failedMove = computed(() => (game.value?.moving?.status === "failed" ? game.value.moving : null));
+/** Its files are on the way, so that nothing can be done with the game. */
+const isMoving = computed(() => move.value?.status === "moving");
 watch(
   () => props.versions,
   (found) => found && noteVersions(props.id, found),
@@ -124,6 +128,8 @@ watch([() => props.id, () => !!game.value || !choices.value.length], () => (aski
 
 const load = (wanted: string | null) => act(() => client.update(props.id, wanted));
 const cancel = () => act(() => client.cancelInstall(props.id));
+const moveTo = (to: string) => act(() => client.moveGame(props.id, to));
+const cancelMove = () => act(() => client.cancelMove(props.id));
 
 const confirming = ref(false);
 const changing = ref(false);
@@ -133,7 +139,7 @@ const program = ref("");
 const search = useAction();
 
 watch(
-  () => `${game.value?.status} ${update.value?.status}`,
+  () => `${game.value?.status} ${update.value?.status} ${game.value?.moving?.status}`,
   () => {
     confirming.value = changing.value = false;
     error.value = "";
@@ -225,6 +231,14 @@ const takeChoice = () =>
         <StatusNote kind="error">{{ update.error }}</StatusNote>
         <p v-if="update.begun">Bis das Update fertig ist, lässt sich das Spiel nicht starten.</p>
       </template>
+      <StatusNote v-if="failedMove" kind="error">{{ failedMove.error }}</StatusNote>
+      <StatusNote v-if="move?.status === 'waiting'" kind="loading">{{ moveText(move) }}</StatusNote>
+      <template v-else-if="move">
+        <p>{{ moveText(move) }}</p>
+        <div class="done" role="progressbar" aria-label="Verschieben" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percentOf(move)">
+          <div :style="{ width: `${percentOf(move) ?? 0}%` }" />
+        </div>
+      </template>
     </template>
 
     <template v-if="job">
@@ -266,20 +280,26 @@ const takeChoice = () =>
           <button v-if="choosing && savable" :disabled="busy" @click="takeChoice">Übernehmen</button>
           <button v-if="changing" class="quiet" data-back @click="close('changing')">Abbrechen</button>
           <template v-else>
-            <span v-if="playable && game!.program" :class="{ split: others.length }">
-              <button :disabled="busy" @click="act(() => client.start(id))">Spielen</button>
-              <StartMenu v-if="others.length" :entries="others" :disabled="busy" @start="(entry) => act(() => client.start(id, entry))" />
+            <span v-if="(playable || (isMoving && game!.status === 'ready')) && game!.program" :class="{ split: others.length }">
+              <button :disabled="busy || isMoving" @click="act(() => client.start(id))">Spielen</button>
+              <StartMenu v-if="others.length" :entries="others" :disabled="busy || isMoving" @start="(entry) => act(() => client.start(id, entry))" />
             </span>
             <button v-if="available" :disabled="busy" @click="load(available.version)">Aktualisieren</button>
             <template v-if="update?.status === 'failed'">
               <button title="Update fortsetzen" :disabled="busy" @click="load(update.version)">Fortsetzen</button>
               <button v-if="!update.begun" class="quiet" :disabled="busy" @click="cancel">Verwerfen</button>
             </template>
+            <button v-if="move" class="quiet" :disabled="busy" @click="cancelMove">Verschieben abbrechen</button>
+            <!-- A failed update comes first, and the settings offer both for the move too. -->
+            <template v-if="failedMove && update?.status !== 'failed'">
+              <button title="Nochmal verschieben" :disabled="busy" @click="moveTo(failedMove.to)">Nochmal</button>
+              <button class="quiet" :disabled="busy" @click="cancelMove">Verwerfen</button>
+            </template>
             <button v-if="updating && update!.status !== 'applying'" class="quiet" :disabled="busy" @click="cancel">Update abbrechen</button>
-            <button v-if="playable && game!.program && !updating" class="quiet symbol" data-program :aria-label="changeLabel" :title="changeLabel" @click="open('changing')">
+            <button v-if="(playable || isMoving) && game!.program && !updating" :disabled="isMoving" class="quiet symbol" data-program :aria-label="changeLabel" :title="changeLabel" @click="open('changing')">
               <MediaIcon name="settings" />
             </button>
-            <button v-if="game!.status === 'ready' && !updating" class="danger symbol" data-uninstall aria-label="Deinstallieren" title="Deinstallieren" @click="open('confirming')">
+            <button v-if="game!.status === 'ready' && !updating" :disabled="!!move" class="danger symbol" data-uninstall aria-label="Deinstallieren" title="Deinstallieren" @click="open('confirming')">
               <MediaIcon name="trash" />
             </button>
           </template>

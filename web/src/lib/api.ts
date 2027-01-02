@@ -180,7 +180,7 @@ export interface Release {
 
 export interface Candidate {
   source: string;
-  shop: "Steam" | "GOG" | "Wikipedia";
+  shop: "Steam" | "GOG" | "IGDB" | "Wikipedia";
   title: string;
   year: number | null;
   picture: string | null;
@@ -242,7 +242,7 @@ export interface MatchChange {
 export interface MatchPreview {
   de: string | null;
   en: string | null;
-  pictures: { id: string; kind: PictureKind; shop: "Steam" | "GOG" | "SteamGridDB"; title: string; preview: string }[];
+  pictures: { id: string; kind: PictureKind; shop: "Steam" | "GOG" | "IGDB" | "SteamGridDB"; title: string; preview: string }[];
   /** A website did not answer. */
   problem: string | null;
 }
@@ -280,6 +280,14 @@ export interface AiChange {
   model: string;
   /** Null keeps the stored one, as long as provider and address stay the same. */
   key: string | null;
+}
+
+export interface IgdbSettings {
+  /** Null if IGDB is not used. */
+  clientId: string | null;
+  hasSecret: boolean;
+  /** German, shown as it is. */
+  problem: string | null;
 }
 
 export interface GameVersion {
@@ -629,6 +637,10 @@ export const api = {
   setAi: (change: AiChange) => request<AiSettings | undefined>("PUT", "/ai", change),
   aiModels: (provider: AiProvider, address: string | null, key: string | null) =>
     request<string[]>("POST", "/ai/models", { provider, address, key }),
+  igdb: () => request<IgdbSettings>("GET", "/igdb"),
+  /** Tries the access first. A client ID of null turns IGDB off, a secret of null keeps the stored one. */
+  setIgdb: (clientId: string | null, clientSecret: string | null) =>
+    request<IgdbSettings>("PUT", "/igdb", { clientId, clientSecret }),
   scanLibrary: () => request<ScanResult>("POST", "/library/scan"),
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),

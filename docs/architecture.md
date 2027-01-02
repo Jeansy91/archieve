@@ -15,12 +15,12 @@ One Docker image contains the server, the built web app and the installer of the
 - **The folder is the truth.** What is known about a game lies next to it, in `game.nfo` and as pictures. The database is a cache for speed and can be built again from the folders. Only accounts, invitations and wishes exist nowhere else, which is why it is copied every day.
 - **The library shows only what can be installed.** A game is in it once it is matched and has a confirmed start file for an offered version. Nothing else is stored as released, so this too is in `game.nfo`.
 - **Game files are never changed.** Neither are pictures of the user and NFO files of other programs.
-- **Only what surely belongs to a game.** Each game is matched with an entry at Steam, GOG or Wikidata. Covers, details and texts follow it, and an admin can choose several entries, and from them the text and each picture. If the match is uncertain, an admin decides.
+- **Only what surely belongs to a game.** Each game is matched with an entry at Steam, GOG or Wikidata, or at IGDB if an admin has set it up. Covers, details and texts follow it, and an admin can choose several entries, and from them the text and each picture. If the match is uncertain, an admin decides.
 
 ## Server
 
 - `Library/LibraryScanner.cs` reads the folders, `GamePackages.cs` finds versions and updates.
-- `Library/GameMatcher.cs` finds the entry of a game. `DetailsFetcher.cs` and `CoverFetcher.cs` load what belongs to it in the background, slowly enough for the limits of the shops.
+- `Library/GameMatcher.cs` finds the entry of a game, and asks IGDB, if set up, only about uncertain ones. `DetailsFetcher.cs` and `CoverFetcher.cs` load what belongs to it in the background, slowly enough for the limits of the shops.
 - `Library/GameMedia.cs` and `GameNfo.cs` write into the games folders. Every change goes through them.
 - `Library/StartGuesser.cs` looks for the start file of games in the background, so that admins only have to confirm it. `Api/ManageEndpoints.cs` tells the Verwaltung what is still to do.
 - `Library/WishList.cs` keeps the wishes of users and ticks them off when the game is in the library.

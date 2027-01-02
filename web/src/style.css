@@ -1239,6 +1239,11 @@ form.toolbar {
   outline: none;
 }
 
+.pick .reason {
+  color: var(--text);
+  font-weight: 700;
+}
+
 /* Drives without a games folder (DrivePicker.vue). */
 .drive-picker {
   display: grid;
@@ -2666,8 +2671,9 @@ button.text:hover:not(:disabled) {
   text-decoration-color: currentColor;
 }
 
-/* Settings of the AI: names of models can be long. */
-.ai {
+/* Settings of the AI and the sources: names of models and keys can be long. */
+.ai,
+.sources {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }
@@ -3670,6 +3676,25 @@ button.text:hover:not(:disabled) {
 }
 .storage-games .size small {
   font-weight: 500;
+}
+/* A move in its row. */
+.storage-games .text .done {
+  display: block;
+  max-width: 20rem;
+  height: 0.5rem;
+  margin: 0.3rem 0.2rem;
+}
+.storage-games .text .done > span {
+  display: block;
+  height: 100%;
+  background: var(--fold);
+}
+.storage-games .text .actions {
+  margin-top: 0.4rem;
+}
+.storage-games .text .move-error {
+  color: var(--text);
+  font-weight: 650;
 }
 /* As large as a finger, around a box of the usual size. */
 .storage-games .check {

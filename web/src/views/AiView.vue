@@ -128,9 +128,9 @@ const pause = computed(() => {
   <main class="page ai">
     <h1>Texte von einer KI</h1>
     <p>
-      Archieve sammelt Texte von Steam, GOG und Wikipedia. Eine KI kann daraus einheitliche Beschreibungen auf Deutsch und
-      Englisch schreiben. Sie darf dafür nur die gesammelten Texte verwenden, und vor dem Speichern wird jeder Text in einem
-      zweiten Schritt mit ihnen abgeglichen.
+      Archieve sammelt Texte von Steam, GOG, Wikipedia und, wenn eingerichtet, IGDB. Eine KI kann daraus einheitliche
+      Beschreibungen auf Deutsch und Englisch schreiben. Sie darf dafür nur die gesammelten Texte verwenden, und vor dem
+      Speichern wird jeder Text in einem zweiten Schritt mit ihnen abgeglichen.
     </p>
     <p>
       Dabei gehen die Titel der Spiele und diese Texte an den gewählten Anbieter. Ohne KI siehst du die gesammelten Texte.

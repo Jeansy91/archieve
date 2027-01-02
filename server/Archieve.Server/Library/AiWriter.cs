@@ -153,7 +153,7 @@ public partial class AiWriter(AiSettings settings, AiClient client) : IDescripti
             var text = StoreText.Plain(source);
             if (text == "")
                 continue;
-            var name = source.Source.Split(':')[0] switch { "steam" => "Steam", "gog" => "GOG", "wikipedia" => "Wikipedia", var other => other };
+            var name = source.Source.Split(':')[0] switch { "steam" => "Steam", "gog" => "GOG", "igdb" => "IGDB", "wikipedia" => "Wikipedia", var other => other };
             result.Append($"\n<source name=\"{name}\" language=\"{source.Language}\">\n{Safe(text)}\n</source>\n");
             numbers.UnionWith(NumbersIn(text));
             length += text.Length;

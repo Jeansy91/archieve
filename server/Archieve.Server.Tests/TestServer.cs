@@ -50,6 +50,7 @@ public sealed class TestServer(
             s.AddSingleton<TimeProvider>(Clock);
             // The real limit runs on real time and would hold up the tests.
             s.AddSingleton(_ => new WikimediaLimit(100_000, TimeSpan.FromSeconds(1), 0));
+            s.AddSingleton(_ => new IgdbLimit(100_000, TimeSpan.FromSeconds(1), 0));
             if (writer is not null)
                 s.AddSingleton(writer);
             if (logs is not null)

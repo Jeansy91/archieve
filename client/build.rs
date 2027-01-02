@@ -26,6 +26,8 @@ fn main() {
         "shortcuts_of",
         "set_shortcuts",
         "start_problem",
+        "move_game",
+        "cancel_move",
         "programs_of",
         "choose_program",
         "refresh_starts",

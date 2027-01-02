@@ -27,6 +27,8 @@ use crate::{
 
 #[path = "load.rs"]
 mod load;
+#[path = "moving.rs"]
+mod moving;
 #[path = "update.rs"]
 mod update;
 
@@ -73,6 +75,10 @@ struct Saved {
     games: Vec<Installed>,
     /// Not finished yet. They can go on after a restart.
     pending: Vec<Wanted>,
+    /// Games being moved within a drive.
+    renaming: Vec<moving::Renaming>,
+    /// What moves left behind and is still to be removed.
+    leftovers: Vec<moving::Leftover>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -195,6 +201,7 @@ pub struct Shown {
     /// The games folder it lies in.
     folder: PathBuf,
     last_played: Option<u64>,
+    moving: Option<moving::Moving>,
 }
 
 /// An update on its way.
@@ -234,6 +241,9 @@ pub struct GamesFolder {
     games: usize,
 }
 
+#[cfg(test)]
+type Meanwhile = Box<dyn Fn(&Games, &Path) + Send + Sync>;
+
 pub struct Games {
     file: PathBuf,
     pictures: PathBuf,
@@ -246,6 +256,14 @@ pub struct Games {
     turn: tokio::sync::Mutex<()>,
     /// Held while a games folder is chosen, so that no two get onto one drive.
     choosing: Mutex<()>,
+    /// Moves that wait, run or failed, in the order they were asked for.
+    moves: Mutex<Vec<moving::Move>>,
+    /// Games are moved one after the other.
+    move_turn: Mutex<()>,
+    /// Held while leftovers of moves are removed.
+    tidying: Mutex<()>,
+    /// Moves the folder of a game within a drive.
+    rename_folder: fn(&Path, &Path) -> io::Result<()>,
     /// Tells the window to look again.
     changed: Box<dyn Fn() + Send + Sync>,
     /// How much is free on the drive of a folder.
@@ -259,6 +277,9 @@ pub struct Games {
     /// Applying an update stops after so many steps, as if the client had died.
     #[cfg(test)]
     crash_after: Option<usize>,
+    /// Called after each file or folder a move has copied.
+    #[cfg(test)]
+    meanwhile: Option<Meanwhile>,
 }
 
 impl Games {
@@ -289,6 +310,13 @@ impl Games {
         saved
             .pending
             .retain(|wanted| valid_id(&wanted.id) && wanted.folder.is_absolute());
+        saved
+            .renaming
+            .retain(|r| valid_id(&r.id) && r.from.is_absolute() && r.to.is_absolute());
+        saved
+            .leftovers
+            .retain(|l| valid_id(&l.id) && l.path.is_absolute());
+        moving::settle(&mut saved, &[]);
         update::restore(&mut saved);
         let jobs = saved.pending.iter().map(|wanted| {
             let mut job = Job::new();
@@ -309,6 +337,10 @@ impl Games {
             shortcuts: None,
             turn: tokio::sync::Mutex::default(),
             choosing: Mutex::default(),
+            moves: Mutex::default(),
+            move_turn: Mutex::default(),
+            tidying: Mutex::default(),
+            rename_folder: |from, to| update::rename(from, to, &mut 10),
             changed: Box::new(changed),
             free_space: |folder| fs4::available_space(folder),
             same_drive: drives::same,
@@ -316,6 +348,8 @@ impl Games {
             pause: Duration::from_secs(1),
             #[cfg(test)]
             crash_after: None,
+            #[cfg(test)]
+            meanwhile: None,
         }
     }
 
@@ -327,6 +361,7 @@ impl Games {
     pub fn overview(&self) -> Overview {
         let saved = self.current();
         let jobs = self.jobs.lock().unwrap();
+        let moves = self.moves.lock().unwrap();
         let busy = self.busy.lock().unwrap();
         let installed = saved.games.iter().map(|game| Shown {
             id: game.id.clone(),
@@ -359,6 +394,7 @@ impl Games {
             aside: game.aside.clone().filter(|a| Path::new(a).is_dir()),
             folder: game.folder.parent().map(PathBuf::from).unwrap_or_default(),
             last_played: game.last_played,
+            moving: moves.iter().find(|m| m.id == game.id).map(|m| m.shown()),
         });
         let installing = saved.pending.iter().filter(|w| !w.update);
         let pending = installing.filter_map(|wanted| {
@@ -378,6 +414,7 @@ impl Games {
                 aside: None,
                 folder: wanted.folder.clone(),
                 last_played: None,
+                moving: None,
             })
         });
         let mut games: Vec<Shown> = installed.chain(pending).collect();
@@ -403,15 +440,20 @@ impl Games {
     }
 
     /// What a restart of the client would cut off, in words for the user. None if no game is
-    /// installing, updating, being removed or running.
+    /// installing, updating, moving, being removed or running.
     pub fn occupied(&self) -> Option<&'static str> {
         let jobs = self.jobs.lock().unwrap();
+        let moves = self.moves.lock().unwrap();
         let busy = self.busy.lock().unwrap();
         if !busy.running.is_empty() {
             Some("Es läuft noch ein Spiel. Beende es und versuche es dann noch einmal.")
         } else if jobs.values().any(|j| j.status != Status::Failed) {
             Some(
                 "Es wird noch ein Spiel installiert oder aktualisiert. Warte, bis das fertig ist, und versuche es dann noch einmal.",
+            )
+        } else if moves.iter().any(|m| m.status != moving::MoveStatus::Failed) {
+            Some(
+                "Es wird noch ein Spiel verschoben. Warte, bis das fertig ist, und versuche es dann noch einmal.",
             )
         } else if !busy.changing.is_empty() {
             Some(
@@ -916,9 +958,14 @@ impl Games {
         self.game(id).ok().map(|game| game.title)
     }
 
-    pub async fn uninstall(&self, id: &str) -> Result<(), String> {
-        let game = self.game(id)?;
+    pub async fn uninstall(self: &Arc<Self>, id: &str) -> Result<(), String> {
+        self.game(id)?;
         let _changing = self.begin_removal(id)?;
+        // An original that a move could not delete gets another try.
+        let (games, moved) = (self.clone(), id.to_owned());
+        let _ = tokio::task::spawn_blocking(move || games.clear_leftovers(Some(&moved))).await;
+        // Read only now, as a move may just have changed its folder.
+        let game = self.game(id)?;
         let leftover = update::workshop_of(&game.folder, id);
         let (folder, protected, owner) = (game.folder, self.protected(id), id.to_owned());
         tokio::task::spawn_blocking(move || delete(&folder, &protected, &owner))
@@ -1047,7 +1094,11 @@ impl Games {
 
     /// Without an entry, the default program starts.
     pub fn start(self: &Arc<Self>, id: &str, entry: Option<Choice>) -> Result<(), String> {
+        self.settle_renames();
         let game = self.game(id)?;
+        if self.is_moving(id) {
+            return Err("Das Spiel wird gerade verschoben.".into());
+        }
         if game.unfinished {
             return Err("Das letzte Update ist noch nicht fertig. Setze es zuerst fort.".into());
         }
@@ -1083,7 +1134,11 @@ impl Games {
                 );
             }
             if busy.changing.contains(id) {
-                return Err("Das Spiel wird gerade aktualisiert oder gelöscht.".into());
+                return Err("Das Spiel wird gerade aktualisiert, verschoben oder gelöscht.".into());
+            }
+            // A move may have ended since the file was looked up.
+            if self.game(id)?.folder != game.folder {
+                return Err("Das Spiel wurde gerade verschoben. Starte es noch einmal.".into());
             }
             if busy.running.iter().any(|r| r == id) {
                 return Err("Das Spiel läuft schon.".into());

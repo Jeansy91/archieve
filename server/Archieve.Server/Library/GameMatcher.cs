@@ -20,14 +20,16 @@ public class Candidate(string source, string address)
     public WikiGame? Entity { get; set; }
     public SteamPage? Page { get; set; }
     public GogProduct? Product { get; set; }
+    public IgdbGame? Igdb { get; set; }
 
     /// <summary>Title and year prove that it is the game.</summary>
     public bool Fits { get; set; }
 
     public string Title => Names.FirstOrDefault() ?? Source;
     public string Shop => source.StartsWith("steam:", StringComparison.Ordinal) ? "Steam"
-        : source.StartsWith("gog:", StringComparison.Ordinal) ? "GOG" : "Wikipedia";
-    public int Rank => Shop switch { "Steam" => 0, "GOG" => 1, _ => 2 };
+        : source.StartsWith("gog:", StringComparison.Ordinal) ? "GOG"
+        : source.StartsWith("igdb:", StringComparison.Ordinal) ? "IGDB" : "Wikipedia";
+    public int Rank => Shop switch { "Steam" => 0, "GOG" => 1, "IGDB" => 2, _ => 3 };
     public int? Year => Years.Count > 0 ? Years[0] : null;
 
     public void Add(string? name)
@@ -46,7 +48,7 @@ public class Candidate(string source, string address)
     {
         Entity = entry;
         // Article titles only name what no shop has: they are no proof for the name of a shop page.
-        foreach (var name in Rank == 2 ? entry.Names.Concat(entry.Articles.Values) : entry.Names)
+        foreach (var name in Rank == 3 ? entry.Names.Concat(entry.Articles.Values) : entry.Names)
             Add(name);
         foreach (var year in entry.Years)
             Add(year);
@@ -64,13 +66,18 @@ public record Matching(List<Candidate> Candidates, Candidate? Choice, bool Sure,
 /// <summary>
 /// Decides which entry online a game is, once for the whole game: covers, details, pictures and texts all follow it.
 /// </summary>
-public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pauses)
+public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pauses, IgdbSettings igdbSettings)
 {
     private const int MaxCandidates = 12;
     // Each one costs a request to Steam, see SteamLimit.
     private const int MaxSteamPages = 3;
     private const int MaxVariants = 4;
     private const int MaxRemembered = 200;
+    // IGDB games whose shop pages are looked at, and how many per shop of each.
+    private const int MaxIgdbLinked = 2;
+    private const int MaxIgdbIds = 2;
+    private const int MaxListedIgdb = 5;
+    private const string IgdbName = "IGDB";
 
     // For the next step, which wants the same answers.
     private readonly ConcurrentDictionary<string, Candidate> _entries = new();
@@ -99,7 +106,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     /// <param name="name">What it is called, for when its shop does not answer.</param>
     public async Task<(Candidate Entry, bool Answered)> EntryAsync(Game game, string source, string? name, CancellationToken ct)
     {
-        if (_entries.GetValueOrDefault(source) is { } known)
+        // Without the access, IGDB does not count as answering.
+        if (_entries.GetValueOrDefault(source) is { } known && (known.Igdb is null || igdbSettings.IsConfigured))
             return (known, true);
         var (found, failed) = await ByIdAsync(game, source, ct);
         if (found is not null)
@@ -116,8 +124,12 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         _pages.TryRemove(source, out _);
     }
 
-    /// <summary>Searches for the game, and by other spellings if nothing is sure.</summary>
-    public async Task<Matching> DecideAsync(Game game, CancellationToken ct)
+    /// <summary>
+    /// Searches for the game, and by other spellings if nothing is sure. IGDB is only asked if that did not make it
+    /// sure.
+    /// </summary>
+    /// <param name="forAdmin">Lists what IGDB has also for a sure game, which does not change the choice.</param>
+    public async Task<Matching> DecideAsync(Game game, CancellationToken ct, bool forAdmin = false)
     {
         var result = await SearchAsync(game, game.Title, ct);
         // The other spellings only widen what is looked at. What counts as proof stays the same.
@@ -132,13 +144,152 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             var (choice, sure) = Choose(game, candidates, result.Choice ?? more.Choice);
             result = new(candidates, choice, sure, [.. result.Failed.Concat(more.Failed).Distinct()]);
         }
+        List<Candidate> igdb = [];
+        if (!result.Sure && igdbSettings.IsConfigured)
+            (result, igdb) = await WithIgdbAsync(game, result, ct);
         if (result is { IsComplete: true, Choice: { } chosen })
             Remember(_entries, chosen.Source, chosen);
         Problem = result.IsComplete
             ? null
             : $"Keine richtige Antwort von {string.Join(" und ", result.Failed)}. Archieve versucht es später wieder.";
-        return result;
+        if (!forAdmin)
+            return result;
+        if (result.Sure && igdbSettings.IsConfigured)
+        {
+            var failed = new List<string>();
+            igdb = await SearchIgdbAsync(game, failed, ct);
+            result = result with { Failed = [.. result.Failed.Union(failed)] };
+        }
+        return result with { Candidates = Listed(result.Candidates, igdb) };
     }
+
+    // The result with what IGDB knows, and its entries for the list.
+    private async Task<(Matching Result, List<Candidate> Igdb)> WithIgdbAsync(Game game, Matching result, CancellationToken ct)
+    {
+        var failed = result.Failed.ToList();
+        var found = await SearchIgdbAsync(game, failed, ct);
+        if (found.Count == 0)
+            return (result with { Failed = [.. failed.Distinct()] }, found);
+
+        var candidates = result.Candidates.ToList();
+        await LinkShopsAsync(candidates, found, failed, ct);
+        candidates.AddRange(found);
+        foreach (var candidate in candidates)
+            candidate.Fits = GameEvidence.IsSure(game, candidate);
+        var guess = result.Choice ?? TitleMatch.Best(game.Title, found, c => c.Title);
+        candidates = Ordered(candidates, GameEvidence.TitleOf(game));
+        var (choice, sure) = Choose(game, candidates, guess);
+        return (new(candidates, choice, sure, [.. failed.Distinct()]), found);
+    }
+
+    // IGDB's entries for the title, and for other spellings until one of them fits.
+    private async Task<List<Candidate>> SearchIgdbAsync(Game game, List<string> failed, CancellationToken ct)
+    {
+        var found = new List<Candidate>();
+        foreach (var term in Variants(game.Title).Take(MaxVariants).Prepend(game.Title))
+        {
+            var hits = await IgdbHitsAsync(game, term, failed, ct);
+            found.AddRange(hits.Where(h => found.All(c => c.Source != h.Source)));
+            if (failed.Contains(IgdbName) || found.Any(c => c.Fits))
+                break;
+        }
+        return found;
+    }
+
+    private async Task<List<Candidate>> IgdbHitsAsync(Game game, string term, List<string> failed, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var igdb = scope.ServiceProvider.GetRequiredService<Igdb>();
+        var games = await AskAsync<List<IgdbGame>>(IgdbName, async () => await igdb.SearchAsync(term, ct), failed, ct) ?? [];
+        var candidates = games.Select(Of).ToList();
+
+        // Loose hits as with GOG.
+        var words = TitleMatch.KeyWords(game.Title);
+        if (words.Count > 0)
+        {
+            words.UnionWith(TitleMatch.KeyWords(term));
+            candidates.RemoveAll(c => !c.Names.Any(n => TitleMatch.HasAny(words, n)));
+        }
+        foreach (var candidate in candidates)
+            candidate.Fits = GameEvidence.IsSure(game, candidate);
+        return candidates;
+    }
+
+    private Candidate Of(IgdbGame game)
+    {
+        var candidate = new Candidate($"igdb:{game.Id}", game.Url) { Igdb = game };
+        foreach (var name in game.Names)
+            candidate.Add(name);
+        foreach (var year in game.Years)
+            candidate.Add(year);
+        if (game.CoverAddress is { } cover)
+            Remember(_pictures, candidate.Source, cover);
+        return candidate;
+    }
+
+    // IGDB names the shop pages of a game, also of one that a shop only knows by another title. A page counts only
+    // if it is called like the game: IGDB also links demos, DLC and soundtracks.
+    private async Task LinkShopsAsync(
+        List<Candidate> candidates, List<Candidate> found, List<string> failed, CancellationToken ct)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
+        var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
+        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+
+        foreach (var hit in found.Where(c => c.Fits).Take(MaxIgdbLinked))
+        {
+            var known = hit.Igdb!;
+            bool IsNamed(string? name) => name is not null && known.Names.Any(n => TitleMatch.IsSame(n, name));
+            // Those already among the candidates first.
+            IEnumerable<long> Few(List<long> ids, string shop) =>
+                ids.OrderBy(id => candidates.All(c => c.Source != $"{shop}:{id}")).Take(MaxIgdbIds).ToList();
+            void Keep(Candidate candidate)
+            {
+                if (!candidates.Contains(candidate))
+                    candidates.Add(candidate);
+                foreach (var name in known.Names)
+                    candidate.Add(name);
+                foreach (var year in known.Years)
+                    candidate.Add(year);
+            }
+
+            foreach (var id in Few(known.SteamIds, "steam"))
+            {
+                var candidate = candidates.Find(c => c.Source == $"steam:{id}") ?? new Candidate($"steam:{id}", SteamAddress(id));
+                if (candidate.Page is null)
+                    await LoadSteamAsync(steam, wikipedia, candidate, failed, ct);
+                if (IsNamed(candidate.Page?.Name))
+                    Keep(candidate);
+            }
+            foreach (var id in Few(known.GogIds, "gog"))
+            {
+                var present = candidates.Find(c => c.Source == $"gog:{id}");
+                if (present?.Product is { } product)
+                {
+                    if (IsNamed(product.Title))
+                        Keep(present);
+                    continue;
+                }
+                var page = await AskAsync("GOG", () => gog.ProductAsync($"{id}", ct), failed, ct);
+                if (page is null || !IsNamed(page.Title))
+                    continue;
+                var candidate = present ?? new Candidate($"gog:{id}", GogAddress(page.Slug));
+                Add(candidate, page);
+                if (candidate.Entity is null)
+                    await LinkAsync(wikipedia, candidate, failed, ct);
+                Keep(candidate);
+            }
+        }
+    }
+
+    // The order of the websites may have left no room for IGDB, but an admin chooses from its entries too.
+    private static List<Candidate> Listed(List<Candidate> candidates, List<Candidate> igdb) =>
+    [
+        .. candidates,
+        .. igdb.Where(i => candidates.All(c => c.Source != i.Source)).OrderBy(i => !i.Fits)
+            .Take(Math.Max(0, MaxListedIgdb - candidates.Count(c => c.Shop == IgdbName))),
+    ];
 
     /// <summary>One search for `term`, judged by the game's own title.</summary>
     public async Task<Matching> SearchAsync(Game game, string term, CancellationToken ct)
@@ -225,6 +376,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
         var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var igdb = scope.ServiceProvider.GetRequiredService<Igdb>();
         var entry = new Entry(game.Title, source, null);
         var failed = new List<string>();
         Candidate? found = null;
@@ -243,6 +395,14 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                 Add(found, page);
                 await LinkAsync(wikipedia, found, failed, ct);
             }
+        }
+        else if (entry.IgdbId is { } number)
+        {
+            // Without the access nobody knows whether there is such a game.
+            if (!igdb.IsConfigured)
+                failed.Add(IgdbName);
+            else if (await AskAsync(IgdbName, () => igdb.ByIdAsync(number, ct), failed, ct) is { } known)
+                found = Of(known);
         }
         else if (Wikidata().Match(source) is { Success: true } match)
         {
@@ -263,7 +423,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     }
 
     /// <summary>The entries an address or id names, or those a search for the title finds.</summary>
-    public async Task<Matching> FindAsync(Game game, string query, CancellationToken ct)
+    /// <param name="forAdmin">IGDB is only asked for admins: a wish cannot be one of its entries.</param>
+    public async Task<Matching> FindAsync(Game game, string query, CancellationToken ct, bool forAdmin = false)
     {
         await using var scope = scopes.CreateAsyncScope();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
@@ -271,6 +432,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var failed = new List<string>();
         string? source = null;
         WikiGame? article = null;
+        Candidate? direct = null;
         var isAddress = true;
         if (IsSource(query))
             source = query;
@@ -294,13 +456,34 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                 article = await AskAsync("Wikipedia", () => wikipedia.BySitelinkAsync(language, title, ct), failed, ct);
                 source = article is null ? null : $"wikidata:{article.Id}";
             }
+            else if (uri.Host is "www.igdb.com" or "igdb.com" && path is ["games", var name, ..] && forAdmin)
+            {
+                var igdb = scope.ServiceProvider.GetRequiredService<Igdb>();
+                if (!igdb.IsConfigured)
+                    failed.Add(IgdbName);
+                else if (await AskAsync(IgdbName, () => igdb.BySlugAsync(name, ct), failed, ct) is { } known)
+                {
+                    direct = Of(known);
+                    direct.Fits = GameEvidence.IsSure(game, direct);
+                    Remember(_entries, direct.Source, direct);
+                }
+            }
         }
         else
             isAddress = false;
 
         if (!isAddress)
-            return await SearchAsync(game, query, ct);
+        {
+            var result = await SearchAsync(game, query, ct);
+            if (!forAdmin || !igdbSettings.IsConfigured)
+                return result;
+            var silent = new List<string>();
+            var hits = await IgdbHitsAsync(game, query, silent, ct);
+            return result with { Candidates = Listed(result.Candidates, hits), Failed = [.. result.Failed.Union(silent)] };
+        }
         var candidates = new List<Candidate>();
+        if (direct is not null)
+            candidates.Add(direct);
         // A game that a shop has is named by the shop's entry, Wikipedia's is offered along with it.
         if (source is not null && IsSource(source) && Wikidata().Match(source) is { Success: true } wikidata)
         {
@@ -312,7 +495,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                     ?.FirstOrDefault(p => p.Slug == slug) is { } product)
                 source = $"gog:{product.Id}";
         }
-        if (source is not null && IsSource(source))
+        if (source is not null && IsSource(source) && (forAdmin || !source.StartsWith("igdb:", StringComparison.Ordinal)))
         {
             var (found, missing) = await ByIdAsync(game, source, ct);
             if (found is not null)
@@ -422,7 +605,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         cache[key] = value;
     }
 
-    // Proven ones first, then by how close the name is to one of the titles, Steam before GOG before Wikidata, then
+    // Proven ones first, then by how close the name is to one of the titles, Steam, GOG, IGDB, Wikidata in that order, then
     // as the websites ordered them. Closeness leaves the proven ones alone: Choose goes by their order.
     private static List<Candidate> Ordered(List<Candidate> candidates, params string[] titles) =>
     [
@@ -485,7 +668,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     [GeneratedRegex(@"^wikidata:(Q[1-9][0-9]{0,11})\z")]
     private static partial Regex Wikidata();
 
-    [GeneratedRegex(@"^((steam|gog):[1-9][0-9]{0,11}|wikidata:Q[1-9][0-9]{0,11})\z")]
+    [GeneratedRegex(@"^((steam|gog|igdb):[1-9][0-9]{0,11}|wikidata:Q[1-9][0-9]{0,11})\z")]
     private static partial Regex SourcePattern();
 
     [GeneratedRegex(@":| - ")]

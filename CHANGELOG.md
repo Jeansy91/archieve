@@ -9,6 +9,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Server
 
 - Signing out asks for confirmation first
+- Admins can add [IGDB as a further source](docs/admin/metadata.md#igdb) under **Verwaltung** > **Quellen**. It helps with uncertain games and brings English texts and pictures.
 - In windows over the page, the buttons sit at the bottom right with the main one last, and actions inside the content are underlined words
 - The library shows only [games that are ready to install](docs/admin/games-folder.md#from-folder-to-library): matched, with a 7z, ZIP or unpacked version whose start file an admin has confirmed. Games with only an installer from GOG wait until the client can run it.
 - Everything admins do is in an area of its own, **Verwaltung**: an overview of what is to do, games, wishes, users and AI. The library and the pages of games have no buttons for editing any more, only one link for admins.
@@ -41,7 +42,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Puts [shortcuts](docs/user/windows-client.md#shortcuts) to games on the desktop and into the start menu, when installing or later with the gear. They start the game even if Archieve is not running yet.
 - Can [limit the speed of downloads](docs/user/windows-client.md#limit-and-pause-downloads), and pauses them while a game is running. Both are in the settings.
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders): add drives as in Steam, one folder each, with a default, and a window for installing a game lets you choose version and folder
-- **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once
+- **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once or moves them to another drive
 - Takes [installations from the web](docs/user/install-from-web.md) if you allow it in the settings. It then starts with Windows and waits next to the clock.
 - Admins get from a game's page to its administration in the browser with [**Im Web bearbeiten**](docs/user/windows-client.md#install-a-game)
 - Your account settings open in the browser. Click your name for them and for signing out. ([Your account](docs/user/account.md))

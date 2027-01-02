@@ -21,6 +21,17 @@ export interface GameUpdate {
   begun: boolean;
 }
 
+/** The move of an installed game to another games folder, while it is due or after it failed. */
+export interface GameMove {
+  /** The games folder it goes to. */
+  to: string;
+  status: "waiting" | "moving" | "failed";
+  /** Bytes, while moving. */
+  done: number;
+  total: number;
+  error: string | null;
+}
+
 /** A named way to start an installed game. */
 export interface InstalledEntry {
   name: string | null;
@@ -45,6 +56,7 @@ export interface InstalledGame {
   /** Changes with the picture. Null if there is none. */
   picture: number | null;
   update: GameUpdate | null;
+  moving: GameMove | null;
   /** The folder with files of the user which the last update set aside. */
   aside: string | null;
   /** The games folder it lies in. */
@@ -195,6 +207,10 @@ export const client = {
   /** Also cancels a running update and discards a failed one. */
   cancelInstall: (id: string) => invoke<void>("cancel_install", { id }),
   uninstall: (id: string) => invoke<void>("uninstall", { id }),
+  /** Returns at once, games are moved one after the other. Fails with a text for the user. */
+  moveGame: (id: string, folder: string) => invoke<void>("move_game", { id, folder }),
+  /** Also dismisses a failed move. */
+  cancelMove: (id: string) => invoke<void>("cancel_move", { id }),
   /** The files that could start the game, best guess first. */
   programsOf: (id: string) => invoke<string[]>("programs_of", { id }),
   chooseProgram: (id: string, program: string) => invoke<void>("choose_program", { id, program }),

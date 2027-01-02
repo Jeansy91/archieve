@@ -32,7 +32,8 @@ use tokio::sync::watch;
 
 use super::{
     Games, Installed as Game, Job, MARKER, Marker, Saved, StartEntry, Status, WORKSHOP, Wanted,
-    blocking, default_program, load::Loaded, not_written, owner, remove, usable,
+    blocking, default_program, load::Loaded, moving::MoveStatus, not_written, owner, remove,
+    usable,
 };
 use crate::{
     connection::{Connection, file_name, write_json},
@@ -625,7 +626,7 @@ fn exists(path: &Path) -> bool {
 
 /// Renames, and on Windows waits a while for a virus scanner to let go. `patience` is shared
 /// by all files of one exchange.
-fn rename(from: &Path, to: &Path, patience: &mut u32) -> io::Result<()> {
+pub(super) fn rename(from: &Path, to: &Path, patience: &mut u32) -> io::Result<()> {
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -804,13 +805,13 @@ fn roll_back(apply: &Apply, places: &Places) -> io::Result<()> {
 }
 
 /// In tests, stops the exchange at one of its points, as if the client had died there.
-struct Crash {
+pub(super) struct Crash {
     #[cfg(test)]
-    after: Option<usize>,
+    pub(super) after: Option<usize>,
 }
 
 impl Crash {
-    fn point(&mut self) -> io::Result<()> {
+    pub(super) fn point(&mut self) -> io::Result<()> {
         #[cfg(test)]
         match &mut self.after {
             Some(0) => return Err(io::Error::other("abgestürzt")),
@@ -859,7 +860,7 @@ fn complete(apply: &mut Apply, places: &Places, id: &str, crash: &mut Crash) -> 
 }
 
 /// Makes sure that the file is on the drive before anything depends on it.
-fn sync(file: &Path) {
+pub(super) fn sync(file: &Path) {
     // Some drives cannot do this, and then there is nothing better to do.
     let _ = File::options()
         .write(true)
@@ -908,28 +909,34 @@ impl Drop for Changing<'_> {
 impl Games {
     /// Notes that an update is wanted. `install` then does the work.
     pub fn prepare_update(&self, id: &str, version: Option<String>) -> Result<(), String> {
-        let game = self.game(id)?;
-        let folder = game
-            .folder
-            .parent()
-            .ok_or("Dieses Spiel ist nicht installiert.")?;
-        {
+        self.game(id)?;
+        let (title, folder) = {
             let mut jobs = self.jobs.lock().unwrap();
             if jobs.get(id).is_some_and(|j| j.status != Status::Failed) {
                 return Err("Dieses Spiel wird schon aktualisiert.".into());
             }
+            if self.is_moving(id) {
+                return Err("Dieses Spiel wird gerade verschoben.".into());
+            }
             if self.busy.lock().unwrap().changing.contains(id) {
                 return Err("Dieses Spiel wird gerade gelöscht.".into());
             }
+            // Read only now, as a move may just have changed its folder.
+            let game = self.game(id)?;
+            let folder = game
+                .folder
+                .parent()
+                .ok_or("Dieses Spiel ist nicht installiert.")?;
             jobs.insert(id.into(), Job::new());
-        }
+            (game.title.clone(), folder.to_path_buf())
+        };
         let noted = self.change(|saved| {
             saved.pending.retain(|w| w.id != id);
             saved.pending.push(Wanted {
                 id: id.into(),
-                title: game.title.clone(),
+                title,
                 version,
-                folder: folder.to_path_buf(),
+                folder,
                 update: true,
                 shortcuts: Default::default(),
             });
@@ -955,10 +962,25 @@ impl Games {
         if jobs.get(id).is_some_and(|j| j.status != Status::Failed) {
             return Err(UPDATING.into());
         }
-        self.mark(id, "Das Spiel läuft noch. Beende es zuerst.", UPDATING)
+        let mut moves = self.moves.lock().unwrap();
+        if moves
+            .iter()
+            .any(|m| m.id == id && m.status == MoveStatus::Moving)
+        {
+            return Err("Das Spiel wird gerade verschoben. Brich das zuerst ab.".into());
+        }
+        let changing = self.mark(id, "Das Spiel läuft noch. Beende es zuerst.", UPDATING)?;
+        // A move that still waits goes with the game.
+        moves.retain(|m| m.id != id);
+        Ok(changing)
     }
 
-    fn mark(&self, id: &str, running: &str, changing: &str) -> Result<Changing<'_>, String> {
+    pub(super) fn mark(
+        &self,
+        id: &str,
+        running: &str,
+        changing: &str,
+    ) -> Result<Changing<'_>, String> {
         let mut busy = self.busy.lock().unwrap();
         if busy.running.iter().any(|r| r == id) {
             return Err(running.into());
@@ -1189,7 +1211,7 @@ enum Failure {
 }
 
 /// Nothing is touched unless it is the folder Archieve made for this game.
-fn check_folder(folder: &Path, id: &str) -> Result<(), String> {
+pub(super) fn check_folder(folder: &Path, id: &str) -> Result<(), String> {
     let shown = folder.display();
     match fs::symlink_metadata(folder) {
         Err(_) => Err(format!(

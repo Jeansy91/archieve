@@ -24,6 +24,8 @@ Pictures and texts are downloaded once and then come from your server. The fonts
 ## What is stored
 
 - **Passwords** only as hashes (PBKDF2).
+- **The key of the two-factor sign-in** in plain text in the database, because the server calculates the codes from it. Recovery codes only as hashes.
+- **Passkeys** only as public keys, with their name, the address they belong to, and when they were made and last used. The secret part stays on the device.
 - **Sessions** last 30 days and are renewed when used. Changing the password signs out all other devices.
 - **Invitations** are valid for 7 days and for one account.
 - **Wishes** with the names of those who share them. Only admins see the names.

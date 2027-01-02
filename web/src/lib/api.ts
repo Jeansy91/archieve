@@ -12,6 +12,39 @@ export interface User {
   createdAt: string;
   /** The language this account reads descriptions in. */
   descriptionLanguage: Language;
+  /** Signing in also asks for a code. */
+  twoFactor: boolean;
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+/** For an authenticator app. Nothing is stored until it is confirmed with a code. */
+export interface TwoFactorSecret {
+  secret: string;
+  uri: string;
+}
+
+/** Shown once, each works once. */
+export interface RecoveryCodes {
+  recoveryCodes: string[];
+}
+
+export interface Passkey {
+  id: string;
+  name: string;
+  /** The page it works on, like location.origin: scheme, host name and port. */
+  origin: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+
+/** What the browser is asked with. The token goes back with its answer. */
+export interface Ceremony<T> {
+  token: string;
+  options: T;
 }
 
 export interface Status {
@@ -590,6 +623,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The password was right, but the code for the second step is missing, wrong or blocked. */
+    readonly secondFactor = false,
   ) {
     super(message);
   }
@@ -629,7 +664,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (response.status < 200 || response.status > 299) {
     // Only 4xx texts come from us. Server errors carry technical English text.
     const known = response.status < 500 ? data?.detail : undefined;
-    throw new ApiError(known ?? "Das hat nicht geklappt. Bitte versuche es noch einmal.", response.status);
+    throw new ApiError(known ?? "Das hat nicht geklappt. Bitte versuche es noch einmal.", response.status, data?.secondFactor === true);
   }
   return data as T;
 }
@@ -713,12 +748,28 @@ export const api = {
   clientInstaller: () => request<{ installer: ClientInstaller | null }>("GET", "/client"),
   setup: (token: string, name: string, password: string) =>
     request<User>("POST", "/setup", { token, name, password }),
-  login: (name: string, password: string) => request<User>("POST", "/login", { name, password }),
+  login: (name: string, password: string, code?: string) => request<User>("POST", "/login", { name, password, code }),
   register: (token: string, name: string, password: string) =>
     request<User>("POST", "/register", { token, name, password }),
   logout: () => request<void>("POST", "/logout"),
   changePassword: (current: string, next: string) =>
     request<void>("PUT", "/account/password", { current, new: next }),
+  twoFactor: () => request<TwoFactorStatus>("GET", "/account/two-factor"),
+  twoFactorSecret: () => request<TwoFactorSecret>("POST", "/account/two-factor/secret"),
+  enableTwoFactor: (password: string, secret: string, code: string) =>
+    request<RecoveryCodes>("PUT", "/account/two-factor", { password, secret, code }),
+  newRecoveryCodes: (password: string, code: string) =>
+    request<RecoveryCodes>("POST", "/account/two-factor/recovery-codes", { password, code }),
+  disableTwoFactor: (password: string, code: string) =>
+    request<void>("POST", "/account/two-factor/disable", { password, code }),
+  passkeys: () => request<Passkey[]>("GET", "/account/passkeys"),
+  passkeyOptions: (password: string, code?: string) =>
+    request<Ceremony<PublicKeyCredentialCreationOptionsJSON>>("POST", "/account/passkeys/options", { password, code }),
+  addPasskey: (token: string, name: string, credential: object) =>
+    request<Passkey>("POST", "/account/passkeys", { token, name, credential }),
+  deletePasskey: (id: string) => request<void>("DELETE", `/account/passkeys/${id}`),
+  passkeyLoginOptions: () => request<Ceremony<PublicKeyCredentialRequestOptionsJSON>>("POST", "/login/passkey/options"),
+  passkeyLogin: (token: string, credential: object) => request<User>("POST", "/login/passkey", { token, credential }),
   library,
   game: (id: string) => page("GET", `/games/${id}`),
   /** With `all`, admins also get the hidden ones. */
@@ -790,6 +841,7 @@ export const api = {
   users: () => request<User[]>("GET", "/users"),
   setAdmin: (id: string, isAdmin: boolean) => request<void>("PUT", `/users/${id}/role`, { isAdmin }),
   deleteUser: (id: string) => request<void>("DELETE", `/users/${id}`),
+  resetTwoFactor: (id: string) => request<void>("DELETE", `/users/${id}/two-factor`),
   invites: () => request<Invite[]>("GET", "/invites"),
   createInvite: () => request<NewInvite>("POST", "/invites"),
   deleteInvite: (id: string) => request<void>("DELETE", `/invites/${id}`),

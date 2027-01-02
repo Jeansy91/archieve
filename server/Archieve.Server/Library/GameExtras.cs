@@ -1,11 +1,13 @@
 namespace Archieve.Server.Library;
 
+/// <summary>One file among the extras of a game.</summary>
 /// <param name="Path">Relative to the game's folder, with "/" between folders.</param>
 /// <param name="Group">The folders below the kind, for example the name of an album. Empty if there are none.</param>
 /// <param name="View">How it can be looked at: "image", "pdf", "audio" or "video". Null if only downloading makes sense.</param>
 /// <param name="Version">Changes with the file, so a browser may keep it.</param>
 public record ExtraFile(string Path, string Name, string Group, string? View, long Size, string Version);
 
+/// <summary>The extras of one kind.</summary>
 /// <param name="Kind">One of <see cref="GameExtras.Kinds"/>.</param>
 public record GameExtra(string Kind, List<ExtraFile> Files);
 
@@ -35,6 +37,7 @@ public class GameExtras(GamesFolder folder)
 
     public static bool IsFolder(string name) => name.Equals(Folder, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The extras of a game by kind.</summary>
     /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
     public List<GameExtra> List(string game)

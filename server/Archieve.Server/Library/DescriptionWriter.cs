@@ -10,6 +10,7 @@ public record GameSection(string Heading, string Lead, IReadOnlyList<GamePoint> 
 
 public record GamePoint(string Keyword, string Text);
 
+/// <summary>The written description of a game in both languages.</summary>
 /// <param name="By">Stored with the texts, for example the name of the model.</param>
 public record GameTexts(GameText? German, GameText? English, string By);
 
@@ -18,6 +19,7 @@ public interface IDescriptionWriter
 {
     bool IsConfigured { get; }
 
+    /// <summary>Writes the description of one game.</summary>
     /// <param name="sources">Never empty.</param>
     /// <returns>Null if there is nothing to write from these sources.</returns>
     /// <exception cref="WriterException">The writer is unreachable, refuses the request or answers nonsense.</exception>
@@ -55,16 +57,15 @@ public class WriterException(WriterFailure failure, string message, TimeSpan? re
 /// <summary>The one layout of all written descriptions.</summary>
 public static class DescriptionMarkdown
 {
+    /// <summary>Turns a written description into Markdown.</summary>
     /// <returns>Null if the text is empty.</returns>
     public static string? Render(GameText text, string title)
     {
         var result = new StringBuilder();
         Add(Bold(Collapse(text.Headline)));
         Add(Intro(text.Intro, Collapse(title)));
-        foreach (var section in text.Sections ?? [])
+        foreach (var section in (text.Sections ?? []).OfType<GameSection>())
         {
-            if (section is null)
-                continue;
             var lead = Line(section.Lead);
             var points = string.Join('\n', (section.Points ?? []).Select(Point).Where(p => p != ""));
             if (lead == "" && points == "")

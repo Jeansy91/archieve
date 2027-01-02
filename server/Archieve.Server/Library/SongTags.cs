@@ -3,6 +3,7 @@ using ATL;
 
 namespace Archieve.Server.Library;
 
+/// <summary>The tags of one music file.</summary>
 /// <param name="Path">The path of the <see cref="ExtraFile"/>.</param>
 /// <param name="Title">Null, like everything else, if the file does not say.</param>
 /// <param name="Seconds">How long it plays. 0 if unknown.</param>

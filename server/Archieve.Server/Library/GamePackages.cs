@@ -16,6 +16,7 @@ namespace Archieve.Server.Library;
 public record GamePackage(
     string Name, string? Version, string? From, string System, bool IsArchive, long Size, DateTime ChangedAt);
 
+/// <summary>One installable version of a game for one system.</summary>
 /// <param name="Packages">What has to be installed in this order: a complete version, then perhaps updates.</param>
 /// <param name="IsNewest">The newest of the offered versions of its system.</param>
 /// <param name="IsOffered">No admin has hidden it.</param>
@@ -26,6 +27,7 @@ public record GameVersion(
     public List<string> Formerly { get; init; } = [];
 }
 
+/// <summary>The versions and packages found in a game's folder.</summary>
 /// <param name="Versions">Empty if there is nothing that can be installed, for example only a disc image.</param>
 public record GameContent(List<GameVersion> Versions, List<GamePackage> Packages, bool IsSortedByHand);
 
@@ -44,6 +46,7 @@ public partial class GamePackages(GamesFolder folder)
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
+    /// <summary>Reads a game's folder and arranges its packages into versions.</summary>
     /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
     /// <param name="order">See <see cref="Data.Game.VersionOrder"/>.</param>
     /// <param name="hidden">See <see cref="Data.Game.HiddenVersions"/>.</param>
@@ -87,6 +90,7 @@ public partial class GamePackages(GamesFolder folder)
     public static bool IsArchive(string name) =>
         Path.GetExtension(name).ToLowerInvariant() is ".7z" or ".zip";
 
+    /// <summary>The downloads that a game's folder offers.</summary>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
     /// <exception cref="UnauthorizedAccessException">See above.</exception>
     public List<GamePackage> PackagesOf(string game)

@@ -54,6 +54,7 @@ public class Candidate(string source, string address)
     }
 }
 
+/// <summary>The outcome of searching a game online.</summary>
 /// <param name="Candidates">Best first.</param>
 /// <param name="Choice">The sure entry, otherwise the best guess, or null if nothing was found.</param>
 /// <param name="Failed">Websites that did not answer.</param>
@@ -244,9 +245,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
         var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
 
-        foreach (var hit in found.Where(c => c.Fits).Take(MaxIgdbLinked))
+        foreach (var known in found.Where(c => c.Fits).Take(MaxIgdbLinked).Select(c => c.Igdb!))
         {
-            var known = hit.Igdb!;
             bool IsNamed(string? name) => name is not null && known.Names.Any(n => TitleMatch.IsSame(n, name));
             // Those already among the candidates first.
             IEnumerable<long> Few(List<long> ids, string shop) =>
@@ -427,7 +427,6 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     {
         await using var scope = scopes.CreateAsyncScope();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
-        var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
         var failed = new List<string>();
         string? source = null;
         Candidate? direct = null;

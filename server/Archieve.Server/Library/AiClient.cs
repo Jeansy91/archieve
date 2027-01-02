@@ -29,6 +29,7 @@ public class AiClient(IHttpClientFactory clients, IHttpMessageHandlerFactory han
     // Long enough for an answer of that size in one piece.
     private static readonly TimeSpan ClaudeTimeout = TimeSpan.FromMinutes(15);
 
+    /// <summary>Sends one request to the configured AI.</summary>
     /// <param name="careful">Worth more thought, if the model can be told so.</param>
     /// <returns>The answer, which should be JSON that fits the schema.</returns>
     /// <exception cref="WriterException"/>
@@ -38,6 +39,7 @@ public class AiClient(IHttpClientFactory clients, IHttpMessageHandlerFactory han
             ? AskClaudeAsync(config, system, user, schema, careful ? Effort.High : Effort.Medium, ct)
             : AskOpenAiAsync(config, system, user, schema, ct), ct);
 
+    /// <summary>The models the configured provider offers.</summary>
     /// <exception cref="WriterException"/>
     public Task<List<string>> ModelsAsync(AiConfig config, CancellationToken ct) =>
         SafelyAsync(config, () => config.Provider == AiSettings.Claude ? ClaudeModelsAsync(config, ct) : OpenAiModelsAsync(config, ct), ct);

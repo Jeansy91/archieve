@@ -7,11 +7,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
+/// <summary>What the client reports about its PC.</summary>
 /// <param name="Games">The games installed on the PC.</param>
 public record DeviceRegistration(string? Name, string? System, List<DeviceFolder>? Folders, List<Guid>? Games);
 
 public record DeviceId(Guid Id);
 
+/// <summary>The install orders waiting for a PC.</summary>
 /// <param name="Orders">The active ones, oldest first.</param>
 public record DeviceOrders(Guid Device, string Revision, List<DeviceOrder> Orders);
 
@@ -22,6 +24,7 @@ public record OrderReport(string? State, long Done, long Total, string? Error);
 public record DeviceInfo(
     Guid Id, string Name, string System, bool IsOnline, DateTime LastSeenAt, List<DeviceFolder> Folders, List<Guid> Games);
 
+/// <summary>An order to install a game on one of the user's PCs.</summary>
 /// <param name="Folder">Null: the default folder of the PC.</param>
 public record InstallRequest(Guid GameId, Guid DeviceId, string? Folder);
 
@@ -76,9 +79,9 @@ public static class DeviceEndpoints
         DeviceRegistration? body, ClaimsPrincipal principal, ArchieveDb db, DeviceHub hub, TimeProvider time)
     {
         var name = body?.Name?.Trim() ?? "";
-        if (name.Length is 0 or > MaxName || name.Any(char.IsControl))
+        if (body is null || name.Length is 0 or > MaxName || name.Any(char.IsControl))
             return Problems.Invalid($"Der Name des PCs muss 1 bis {MaxName} Zeichen lang sein.");
-        if (body!.System is not { } system || !GamePackages.Systems.Contains(system))
+        if (body.System is not { } system || !GamePackages.Systems.Contains(system))
             return Problems.Invalid("Als System gibt es windows, linux und mac.");
         if (body.Folders is not { Count: <= MaxFolders } folders
             || folders.Any(f => f?.Path is not { Length: > 0 and <= MaxPath } path || path.Any(char.IsControl) || f.Free < 0)

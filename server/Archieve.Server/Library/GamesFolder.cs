@@ -20,8 +20,9 @@ public record GamesFolder(string Path, string? More)
             yield return (folder.Name + "/", folder.FullName);
     }
 
+    /// <summary>The full path of a game's folder or file.</summary>
     /// <exception cref="DirectoryNotFoundException">There are no other folders any more.</exception>
     public string PathOf(string key) => key.Contains('/')
-        ? System.IO.Path.Combine([More ?? throw new DirectoryNotFoundException(key), .. key.Split('/')])
-        : System.IO.Path.Combine(Path, key);
+        ? System.IO.Path.Join([More ?? throw new DirectoryNotFoundException(key), .. key.Split('/')])
+        : System.IO.Path.Join(Path, key);
 }

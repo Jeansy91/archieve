@@ -58,6 +58,7 @@ public enum IgdbAccess { Accepted, Refused, Silent }
 
 public enum IgdbArt { Artwork, KeyArt, KeyArtWithLogo, Logo, Cover, Ignored }
 
+/// <summary>A picture that IGDB has of a game.</summary>
 /// <param name="Type">The name of the type, only letters in lower case.</param>
 public record IgdbArtwork(string ImageId, long Width, long Height, IgdbArt Kind, string Type)
 {

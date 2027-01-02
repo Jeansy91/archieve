@@ -7,9 +7,11 @@ using Microsoft.Net.Http.Headers;
 
 namespace Archieve.Server.Api;
 
+/// <summary>The order of a game's versions, as an admin sorted them.</summary>
 /// <param name="Versions">All versions, newest first. Null lets Archieve sort again.</param>
 public record VersionOrderChange(List<string>? Versions);
 
+/// <summary>The versions of a game that an admin wants to hide.</summary>
 /// <param name="Hidden">All versions that are not offered.</param>
 public record HiddenVersionsChange(List<HiddenVersion?>? Hidden);
 
@@ -149,7 +151,7 @@ public static class DownloadEndpoints
             }
             // With "If-Range" a file that has changed in the meantime is sent from the start.
             return Results.File(
-                new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, useAsync: true),
+                GameFiles.OpenShared(file),
                 "application/octet-stream",
                 entityTag: entityTag,
                 enableRangeProcessing: true);

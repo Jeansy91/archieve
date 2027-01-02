@@ -478,7 +478,9 @@ async fn a_crash_at_any_point_of_a_copy_leaves_one_whole_game() {
         }
         points += 1;
     }
-    assert!(points >= 20, "{points}");
+    // The two links of the game are only there on Unix.
+    let links = if cfg!(unix) { 2 } else { 0 };
+    assert!(points >= 18 + links, "{points}");
 }
 
 #[tokio::test]

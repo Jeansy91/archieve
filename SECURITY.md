@@ -22,6 +22,7 @@ Only the latest release and the current `main` branch receive security fixes.
 
 - The first account needs a token from the server's log. Do not pass that log on before you have created the account.
 - Do not expose Archieve to the internet without HTTPS. Use a [reverse proxy](docs/admin/reverse-proxy.md) or, better, a VPN.
+- Turn on the [two-factor sign-in](docs/user/account.md#two-factor-sign-in), at least for admins.
 - Enter your proxy in `ARCHIEVE_TRUSTED_PROXIES`, and only that.
-- Keep the backups of the database private. They contain the hashes of the passwords.
+- Keep the backups of the database private. They contain the hashes of the passwords and the keys of the two-factor sign-in.
 - Every account can download every game, so invite only people you trust.

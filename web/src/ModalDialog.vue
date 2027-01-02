@@ -3,7 +3,8 @@ import { nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useId, useTempl
 import MediaIcon from "./MediaIcon.vue";
 
 /** A window over the page. It is open as long as it is mounted; `close` asks the parent to remove it. */
-const props = defineProps<{ title: string; busy?: boolean }>();
+// With `sticky`, only the caller's own buttons close: for what would be lost.
+const props = defineProps<{ title: string; busy?: boolean; sticky?: boolean }>();
 const emit = defineEmits<{ close: [] }>();
 
 const heading = useId();
@@ -11,7 +12,12 @@ const dialog = useTemplateRef("dialog");
 const opener = document.activeElement as HTMLElement | null;
 
 function close() {
-  if (!props.busy) emit("close");
+  if (!props.busy && !props.sticky) emit("close");
+}
+
+// A browser may close a dialog on its own, for example with the back gesture.
+function reopen() {
+  if (props.sticky && dialog.value?.isConnected && !dialog.value.open) dialog.value.showModal();
 }
 
 // Calm buttons and checkboxes in the content are side matters, so they never get the first focus.
@@ -67,13 +73,14 @@ onUnmounted(() => {
     class="modal"
     :aria-labelledby="heading"
     @cancel.prevent="close"
+    @close="reopen"
     @mousedown="beside = $event.target === dialog"
     @click="beside && $event.target === dialog && close()"
   >
     <div class="modal-panel">
       <header>
         <h2 :id="heading">{{ title }}</h2>
-        <button type="button" class="icon" aria-label="Schließen" title="Schließen" :disabled="busy" @click="close">
+        <button v-if="!sticky" type="button" class="icon" aria-label="Schließen" title="Schließen" :disabled="busy" @click="close">
           <MediaIcon name="close" />
         </button>
       </header>

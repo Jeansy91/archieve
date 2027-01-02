@@ -16,6 +16,9 @@
   --danger: #ff9aa6;
   --ok: #8fe0b0;
   --hit: #ff8a5c;
+  /* A QR code is read best dark on light, so both schemes keep these. */
+  --qr-bg: #fff8ea;
+  --qr-fg: #101c33;
   --lean: -8deg;
   --gutter: clamp(1rem, 3vw, 2.5rem);
   /* Height of the sticky top bar, set by TopBar.vue. */
@@ -2756,6 +2759,41 @@ button.text:hover:not(:disabled) {
   text-decoration-color: currentColor;
 }
 
+/* Setting up two-factor sign-in (TwoFactorDialog.vue). The QR code stands straight, so that cameras read it. */
+.qr {
+  display: block;
+  justify-self: center;
+  width: min(14rem, 100%);
+  height: auto;
+  background: var(--qr-bg);
+  fill: var(--qr-fg);
+}
+.secret {
+  font-size: 1.1rem;
+  user-select: all;
+}
+.app-link {
+  display: none;
+  font-weight: 650;
+}
+@media (pointer: coarse) {
+  .app-link {
+    display: inline-block;
+    padding: 0.5rem 0;
+  }
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.35rem 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-family: ui-monospace, Consolas, monospace;
+  list-style: none;
+  background: var(--bg);
+}
+
 /* Settings of the AI and the sources: names of models and keys can be long. */
 .ai,
 .sources {
@@ -3575,6 +3613,11 @@ button.text:hover:not(:disabled) {
 }
 .rows small {
   display: block;
+}
+/* Account: passkeys (PasskeyCard.vue). Names and hosts can be long. */
+.passkeys {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
 }
 /* Settings: the drives with games (StorageCard.vue). Paths and titles can be long. */
 .storage {

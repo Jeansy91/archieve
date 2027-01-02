@@ -52,6 +52,8 @@ There is only an installer, a disc image or an archive of an unknown kind in the
 
 Ten per minute and address are allowed. If this happens to everybody at once, your [reverse proxy](reverse-proxy.md#tell-archieve-about-the-proxy) is not entered.
 
+After five wrong codes of the [two-factor sign-in](../user/account.md#two-factor-sign-in), this account accepts no codes from the app for 15 minutes. Recovery codes still work. The log then names the account. If it was not its owner, somebody knows the password, so change it.
+
 ## The client
 
 See [Windows client](../user/windows-client.md#if-something-does-not-work).
@@ -68,6 +70,16 @@ docker compose up -d
 ```
 
 Then create the admin account with the [token from the log](installation.md#start) and click **Ordner einlesen** under **Verwaltung** > **Übersicht**.
+
+## The only admin has lost the phone
+
+This turns off the two-factor sign-in of one account, here `Alex`. Nothing else changes, and the server keeps running.
+
+```sh
+docker compose exec archieve dotnet Archieve.Server.dll --reset-two-factor "Alex"
+```
+
+Then sign in with your password and set it up again. This works for every account, whoever can run commands on the server can do it.
 
 ## Report a bug
 

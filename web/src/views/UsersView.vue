@@ -45,6 +45,17 @@ const toggleAdmin = (user: User) =>
   });
 
 const pendingDelete = ref("");
+const pendingReset = ref("");
+const ask = (id: string, reset = false) => {
+  pendingDelete.value = reset ? "" : id;
+  pendingReset.value = reset ? id : "";
+};
+const resetTwoFactor = (user: User) =>
+  run(async () => {
+    await api.resetTwoFactor(user.id);
+    pendingReset.value = "";
+    await refresh();
+  });
 const remove = (user: User) =>
   run(async () => {
     await api.deleteUser(user.id);
@@ -64,6 +75,7 @@ const remove = (user: User) =>
           <div>
             <strong>{{ user.name }}</strong>
             <span v-if="user.isAdmin" class="tag">Admin</span>
+            <span v-if="user.twoFactor" class="tag">2FA</span>
             <small>dabei seit {{ formatDate(user.createdAt) }}</small>
           </div>
           <div v-if="user.id === session.user?.id"><small>Das bist du</small></div>
@@ -71,11 +83,16 @@ const remove = (user: User) =>
             <button class="danger" :disabled="busy" @click="remove(user)">Endgültig löschen</button>
             <button class="quiet" @click="pendingDelete = ''">Abbrechen</button>
           </div>
+          <div v-else-if="pendingReset === user.id" class="actions">
+            <button class="danger" :disabled="busy" @click="resetTwoFactor(user)">Wirklich zurücksetzen</button>
+            <button class="quiet" @click="pendingReset = ''">Abbrechen</button>
+          </div>
           <div v-else class="actions">
             <button class="quiet" :disabled="busy" @click="toggleAdmin(user)">
               {{ user.isAdmin ? "Adminrechte entziehen" : "Zum Admin machen" }}
             </button>
-            <button class="quiet" @click="pendingDelete = user.id">Löschen</button>
+            <button v-if="user.twoFactor" class="quiet" @click="ask(user.id, true)">2FA zurücksetzen</button>
+            <button class="quiet" @click="ask(user.id)">Löschen</button>
           </div>
         </li>
       </ul>

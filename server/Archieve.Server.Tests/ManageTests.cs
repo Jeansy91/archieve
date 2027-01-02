@@ -32,7 +32,7 @@ public class ManageTests
 
     private static void Write(TestServer server, string path, byte[]? content = null)
     {
-        var file = Path.Combine(server.Games, path);
+        var file = Path.Join(server.Games, path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllBytes(file, content ?? []);
     }
@@ -91,7 +91,7 @@ public class ManageTests
         foreach (var (name, content) in files)
         {
             Write(server, $"Alpha/{name}", content);
-            File.SetLastWriteTimeUtc(Path.Combine(server.Games, "Alpha", name), day = day.AddDays(1));
+            File.SetLastWriteTimeUtc(Path.Join(server.Games, "Alpha", name), day = day.AddDays(1));
         }
         var admin = await server.CreateAdminAsync();
         await ScanAsync(admin);
@@ -141,7 +141,7 @@ public class ManageTests
         Assert.All(list.Games, g => Assert.Equal((g.Title, null), (g.Folder, g.Suggestion)));
         // A guess releases nothing, and neither does an installer from GOG.
         Assert.Equal([Id("Bereit")], await LibraryAsync(admin));
-        Assert.DoesNotContain("Klar.exe", await File.ReadAllTextAsync(Path.Combine(server.Games, "Klar", "game.nfo"), Ct));
+        Assert.DoesNotContain("Klar.exe", await File.ReadAllTextAsync(Path.Join(server.Games, "Klar", "game.nfo"), Ct));
 
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
         var page = await PageAsync(member, Id("Klar"));
@@ -152,7 +152,7 @@ public class ManageTests
         // Nobody has looked into the folder yet.
         await using (var scope = server.Services.CreateAsyncScope())
             await scope.ServiceProvider.GetRequiredService<ArchieveDb>().Games.Where(g => g.Title == "Klar")
-                .ExecuteUpdateAsync(s => s.SetProperty(g => g.StartGuessState, (string?)null), Ct);
+                .ExecuteUpdateAsync(s => s.SetProperty(g => g.StartGuessState, default(string)), Ct);
         Assert.Equal("checking", (await GameAsync(admin, "Klar")).State);
     }
 
@@ -205,7 +205,7 @@ public class ManageTests
         Assert.Equal([id], await ReleasesAsync(admin, "releases", release, new Release(Guid.NewGuid(), "windows", "a.exe")));
         Assert.Equal([id], await LibraryAsync(admin));
         Assert.Equal([new StartEntry("windows", "Bin/Alpha.exe")], (await PageAsync(admin, id)).StartEntries);
-        var nfo = Path.Combine(server.Games, "Alpha", "game.nfo");
+        var nfo = Path.Join(server.Games, "Alpha", "game.nfo");
         Assert.Equal("Bin/Alpha.exe", XDocument.Load(nfo).Root!.Element("startfiles")!.Element("windows")!.Value);
         // A game that has an entry keeps it.
         Assert.Empty(await ReleasesAsync(admin, "releases", new Release(id, "windows", "b.exe")));
@@ -260,7 +260,7 @@ public class ManageTests
         }
         Assert.Equal("v1.0.zip", (await GameAsync(admin, "Alpha")).Package);
 
-        var nfo = Path.Combine(server.Games, "Alpha", "game.nfo");
+        var nfo = Path.Join(server.Games, "Alpha", "game.nfo");
         Assert.Equal(
             [("windows", "V1.1"), ("windows", "v9")],
             XDocument.Load(nfo).Root!.Element("hiddenversions")!.Elements("version")
@@ -287,7 +287,7 @@ public class ManageTests
 
         foreach (var body in new[] { "{}", "null", """{"hidden":[null]}""", """{"hidden":[{"system":"amiga"}]}""" })
         {
-            var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+            using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
             Assert.Equal(HttpStatusCode.BadRequest,
                 (await admin.PutAsync($"/api/games/{id}/versions/hidden", content, Ct)).StatusCode);
         }
@@ -317,7 +317,7 @@ public class ManageTests
         await TestServer.ReleaseAsync(admin, id);
 
         await using var second = new TestServer();
-        Directory.Move(Path.Combine(server.Games, "Alpha"), Path.Combine(second.Games, "Alpha"));
+        Directory.Move(Path.Join(server.Games, "Alpha"), Path.Join(second.Games, "Alpha"));
         var admin2 = await second.CreateAdminAsync();
         await ScanAsync(admin2);
 
@@ -325,7 +325,7 @@ public class ManageTests
         Assert.Equal("v1.0", Assert.Single((await VersionsAsync(admin2, id)).Versions).Version);
 
         // A missing element says nothing, an empty one that nothing is hidden.
-        var nfo = Path.Combine(second.Games, "Alpha", "game.nfo");
+        var nfo = Path.Join(second.Games, "Alpha", "game.nfo");
         async Task<int> EditedAsync(Action<XElement> edit)
         {
             var document = XDocument.Load(nfo);
@@ -351,7 +351,7 @@ public class ManageTests
         Write(server, "Neu/v1.0.zip", Zip("Neu.exe"));
         var (ready, open, gone) = (Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         var options = new DbContextOptionsBuilder<ArchieveDb>()
-            .UseSqlite($"Data Source={Path.Combine(server.Data, "archieve.db")};Pooling=False").Options;
+            .UseSqlite($"Data Source={Path.Join(server.Data, "archieve.db")};Pooling=False").Options;
         await using (var db = new ArchieveDb(options))
         {
             await db.GetService<IMigrator>().MigrateAsync(BeforeManage, Ct);

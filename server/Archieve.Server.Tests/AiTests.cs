@@ -335,16 +335,16 @@ public class AiTests
         Assert.True(await WriteAsync(server));
         Assert.Equal("gpt-test", (await PageAsync(admin, id)).DescriptionBy);
 
-        var file = Path.Combine(server.Data, "ai.json");
+        var file = Path.Join(server.Data, "ai.json");
         Assert.Contains(Key, await File.ReadAllTextAsync(file, Ct));
         if (!OperatingSystem.IsWindows())
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
         Assert.DoesNotContain(Key, await admin.GetStringAsync("/api/ai", Ct));
-        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Combine(server.Games, "Portal", "game.nfo"), Ct));
+        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Join(server.Games, "Portal", "game.nfo"), Ct));
         Assert.Contains("answered 401", logs.ToString());
         Assert.DoesNotContain(Key, logs.ToString());
         server.Services.GetRequiredService<Backups>().Save();
-        Assert.NotEmpty(Directory.GetFiles(Path.Combine(server.Data, "backups")));
+        Assert.NotEmpty(Directory.GetFiles(Path.Join(server.Data, "backups")));
         foreach (var other in Directory.EnumerateFiles(server.Data, "*", SearchOption.AllDirectories).Where(f => f != file))
         {
             FileStream stream;
@@ -358,7 +358,8 @@ public class AiTests
                 continue;
             }
             await using var _stream = stream;
-            Assert.DoesNotContain(Key, await new StreamReader(stream, Encoding.Latin1).ReadToEndAsync(Ct));
+            using var reader = new StreamReader(stream, Encoding.Latin1);
+            Assert.DoesNotContain(Key, await reader.ReadToEndAsync(Ct));
         }
     }
 
@@ -384,7 +385,7 @@ public class AiTests
         var response = await PutAsync(admin, null);
         info = (await response.Content.ReadFromJsonAsync<AiInfo>(Ct))!;
         Assert.Equal((null, false, ""), (info.Provider, info.HasKey, info.Model));
-        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Combine(server.Data, "ai.json"), Ct));
+        Assert.DoesNotContain(Key, await File.ReadAllTextAsync(Path.Join(server.Data, "ai.json"), Ct));
 
         foreach (var (provider, address, key) in new (string, string?, string?)[]
         {
@@ -782,7 +783,7 @@ public class AiTests
 
         var writing = Fetcher(server).WriteNextAsync(Ct);
         await asked.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Quake"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Quake"));
         await ScanAsync(admin);
         Assert.True(await Fetcher(server).FetchNextAsync(Ct).WaitAsync(TimeSpan.FromSeconds(30), Ct));
         var quake = (await TestServer.AllGamesAsync(admin)).Games.Single(g => g.Title == "Quake");
@@ -810,7 +811,7 @@ public class AiTests
         }
         Assert.Single(writer.Calls);
         Assert.Equal("Testmodell", (await PageAsync(admin, id)).DescriptionBy);
-        Assert.Equal("Testmodell", (string?)XDocument.Load(Path.Combine(server.Games, "Portal", "game.nfo")).Root!.Element("descriptionby"));
+        Assert.Equal("Testmodell", (string?)XDocument.Load(Path.Join(server.Games, "Portal", "game.nfo")).Root!.Element("descriptionby"));
     }
 
     [Theory]
@@ -851,8 +852,8 @@ public class AiTests
         web["store.steampowered.com/api/appdetails?l=german"] = Steam("Rätsel mit Portalen.", "<p>Neuer langer Text.</p>");
         web.Failures["de.wikipedia.org"] = HttpStatusCode.ServiceUnavailable;
         await using var server = new TestServer(web: web);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Portal")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(folder, "game.nfo"),
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"),
             $"<game><source>steam:400</source><description>{stored}</description></game>", Ct);
         var (admin, id) = await AddGameAsync(server);
 

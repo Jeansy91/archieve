@@ -15,9 +15,8 @@ public class ExtraTests
 
     private static async Task<(HttpClient Admin, string Url)> AddAsync(TestServer server, params string[] files)
     {
-        foreach (var file in files)
+        foreach (var path in files.Select(file => Path.Join(server.Games, "Anno 1800", file)))
         {
-            var path = Path.Combine(server.Games, "Anno 1800", file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(path, "0123456789", Ct);
         }
@@ -56,7 +55,7 @@ public class ExtraTests
         var (admin, url) = await AddAsync(server, "anno.exe", "extras/manual/a & b.pdf", "extras/other/seite.html", "Anno - Artbook/a.pdf");
 
         var pdf = $"{url}/extra?path={Uri.EscapeDataString("extras/manual/a & b.pdf")}";
-        var request = new HttpRequestMessage(HttpMethod.Get, pdf) { Headers = { Range = new RangeHeaderValue(2, 4) } };
+        using var request = new HttpRequestMessage(HttpMethod.Get, pdf) { Headers = { Range = new RangeHeaderValue(2, 4) } };
         var part = await admin.SendAsync(request, Ct);
         Assert.Equal((HttpStatusCode.PartialContent, "234"), (part.StatusCode, await part.Content.ReadAsStringAsync(Ct)));
         Assert.Equal(("application/pdf", null), (part.Content.Headers.ContentType!.MediaType, part.Content.Headers.ContentDisposition));
@@ -80,7 +79,7 @@ public class ExtraTests
     {
         await using var server = new TestServer();
         var (admin, url) = await AddAsync(server, "extras/soundtrack/Vol 1/2.mp3", "extras/soundtrack/Vol 2/x.mp3", "extras/soundtrack/Vol 1/1.wav");
-        var wav = Path.Combine(server.Games, "Anno 1800", "extras", "soundtrack", "Vol 1", "1.wav");
+        var wav = Path.Join(server.Games, "Anno 1800", "extras", "soundtrack", "Vol 1", "1.wav");
         // Three seconds of silence.
         await using (var writer = new BinaryWriter(File.Create(wav)))
         {
@@ -130,7 +129,7 @@ public class ExtraTests
         await using var server = new TestServer();
         var (admin, url) = await AddAsync(server, "extras/wallpaper/kaputt.jpg");
         using (var picture = Image.Black(3000, 1000, bands: 3))
-            picture.WriteToFile(Path.Combine(server.Games, "Anno 1800", "extras", "wallpaper", "gross" + extension));
+            picture.WriteToFile(Path.Join(server.Games, "Anno 1800", "extras", "wallpaper", "gross" + extension));
 
         foreach (var (options, width) in new[] { ("", 480), ("", 480), ("&large=true", 2560) })
         {

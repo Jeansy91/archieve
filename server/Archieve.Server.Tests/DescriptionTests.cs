@@ -68,7 +68,7 @@ public class DescriptionTests
 
     internal static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, string title = "Portal")
     {
-        Directory.CreateDirectory(Path.Combine(server.Games, title));
+        Directory.CreateDirectory(Path.Join(server.Games, title));
         var admin = await server.CreateAdminAsync();
         await ScanAsync(admin);
         return (admin, Assert.Single((await TestServer.AllGamesAsync(admin)).Games).Id);
@@ -99,7 +99,7 @@ public class DescriptionTests
     private static Task<HttpResponseMessage> SpeakAsync(HttpClient client, string? language) =>
         client.PutAsJsonAsync("/api/account/description-language", new LanguageChange(language), Ct);
 
-    private static string NfoOf(TestServer server) => Path.Combine(server.Games, "Portal", "game.nfo");
+    private static string NfoOf(TestServer server) => Path.Join(server.Games, "Portal", "game.nfo");
 
     private static void EditNfo(TestServer server, Action<XElement> edit)
     {
@@ -264,8 +264,8 @@ public class DescriptionTests
     {
         var silent = new FakeWeb();
         await using var server = new TestServer(web: silent);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Portal")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(folder, "game.nfo"), $"<game>{content}</game>", Ct);
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"), $"<game>{content}</game>", Ct);
         var (admin, id) = await AddGameAsync(server);
 
         var page = await PageAsync(admin, id);
@@ -287,7 +287,7 @@ public class DescriptionTests
         var silent = new FakeWeb();
         var unused = new FakeWriter();
         await using var second = new TestServer(web: silent, writer: unused);
-        Directory.Move(Path.Combine(server.Games, "Portal"), Path.Combine(second.Games, "Portal"));
+        Directory.Move(Path.Join(server.Games, "Portal"), Path.Join(second.Games, "Portal"));
         var (admin2, _) = await AddGameAsync(second);
         var after = await PageAsync(admin2, id);
         Assert.Equal(before.Descriptions, after.Descriptions);

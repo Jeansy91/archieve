@@ -22,11 +22,11 @@ public class StartEntryTests
     /// <summary>A game "Empire Earth" with these files in its folder.</summary>
     private static async Task<(HttpClient Admin, Guid Id)> AddGameAsync(TestServer server, params (string Name, byte[] Content)[] files)
     {
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Empire Earth")).FullName;
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Empire Earth")).FullName;
         var day = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         foreach (var (name, content) in files)
         {
-            var file = Path.Combine(folder, name);
+            var file = Path.Join(folder, name);
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             await File.WriteAllBytesAsync(file, content, Ct);
             File.SetLastWriteTimeUtc(file, day = day.AddDays(1));
@@ -51,7 +51,7 @@ public class StartEntryTests
         return content.ToArray();
     }
 
-    private static byte[] Fixture() => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "programs.7z"));
+    private static byte[] Fixture() => File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", "programs.7z"));
 
     private static byte[] Text(string text = "x") => Encoding.UTF8.GetBytes(text);
 
@@ -82,7 +82,7 @@ public class StartEntryTests
         Assert.Equal(expected, page.StartEntries);
         Assert.Equal(new StartFiles("Empire Earth.exe", "start.sh", null), page.StartFiles);
 
-        var start = XDocument.Load(Path.Combine(server.Games, "Empire Earth", "game.nfo")).Root!.Element("startfiles")!;
+        var start = XDocument.Load(Path.Join(server.Games, "Empire Earth", "game.nfo")).Root!.Element("startfiles")!;
         Assert.Equal(
             ["Empire Earth.exe", "AOC/EE-AOC.exe", "Editor.exe"], start.Elements("windows").Select(e => e.Value));
         var expansion = start.Elements("windows").ElementAt(1);
@@ -93,7 +93,7 @@ public class StartEntryTests
         // People read the file, so entries do not end up side by side.
         await PutAsync(admin, id, "windows", new StartEntryChange("b.exe"), new StartEntryChange("a.exe"));
         await PutAsync(admin, id, "windows", new StartEntryChange("a.exe"), new StartEntryChange("b.exe"), new StartEntryChange("c.exe"));
-        var lines = await File.ReadAllLinesAsync(Path.Combine(server.Games, "Empire Earth", "game.nfo"), Ct);
+        var lines = await File.ReadAllLinesAsync(Path.Join(server.Games, "Empire Earth", "game.nfo"), Ct);
         Assert.Equal(
             ["    <windows>a.exe</windows>", "    <windows>b.exe</windows>", "    <windows>c.exe</windows>", "    <linux>start.sh</linux>", "    <mac />"],
             lines.SkipWhile(l => !l.Contains("<startfiles>")).Skip(1).TakeWhile(l => !l.Contains("</startfiles>")));
@@ -101,7 +101,7 @@ public class StartEntryTests
         // An empty list removes the system and leaves the others.
         await PutAsync(admin, id, "windows");
         Assert.Equal([new("linux", "start.sh")], (await PageAsync(admin, id)).StartEntries);
-        start = XDocument.Load(Path.Combine(server.Games, "Empire Earth", "game.nfo")).Root!.Element("startfiles")!;
+        start = XDocument.Load(Path.Join(server.Games, "Empire Earth", "game.nfo")).Root!.Element("startfiles")!;
         Assert.Equal("", Assert.Single(start.Elements("windows")).Value);
     }
 
@@ -128,7 +128,7 @@ public class StartEntryTests
             Assert.Equal(HttpStatusCode.BadRequest, (await PutAsync(admin, id, "windows", entries)).StatusCode);
         foreach (var body in new[] { "{}", """{"entries":null}""", "null" })
         {
-            var content = new StringContent(body, Encoding.UTF8, "application/json");
+            using var content = new StringContent(body, Encoding.UTF8, "application/json");
             Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsync($"/api/games/{id}/start-files/windows", content, Ct)).StatusCode);
         }
         Assert.Equal(51, (await PageAsync(admin, id)).StartEntries.Count);
@@ -140,7 +140,7 @@ public class StartEntryTests
         await using var server = new TestServer();
         var (admin, id) = await AddGameAsync(server);
         await PutAsync(admin, id, "windows", new StartEntryChange("old.exe"));
-        var nfo = Path.Combine(server.Games, "Empire Earth", "game.nfo");
+        var nfo = Path.Join(server.Games, "Empire Earth", "game.nfo");
 
         async Task<List<StartEntry>> EditAsync(string startfiles)
         {
@@ -194,7 +194,7 @@ public class StartEntryTests
         var entries = (await PageAsync(admin, id)).StartEntries;
 
         await using var second = new TestServer();
-        Directory.Move(Path.Combine(server.Games, "Empire Earth"), Path.Combine(second.Games, "Empire Earth"));
+        Directory.Move(Path.Join(server.Games, "Empire Earth"), Path.Join(second.Games, "Empire Earth"));
         var admin2 = await second.CreateAdminAsync();
         (await admin2.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         await TestServer.WaitForBackgroundAsync(admin2);
@@ -220,8 +220,8 @@ public class StartEntryTests
         const string windows = "Spiele's \"Ordner\"/Über.exe";
         await using var server = new TestServer();
         var id = Guid.CreateVersion7();
-        Directory.CreateDirectory(Path.Combine(server.Games, "Alt"));
-        await using (var db = Database(Path.Combine(server.Data, "archieve.db")))
+        Directory.CreateDirectory(Path.Join(server.Games, "Alt"));
+        await using (var db = Database(Path.Join(server.Data, "archieve.db")))
             await InsertOldGameAsync(db, id, windows, null, "A.app/Contents/MacOS/A");
 
         var admin = await server.CreateAdminAsync();
@@ -234,7 +234,7 @@ public class StartEntryTests
     public async Task Going_back_keeps_the_first_entry_of_each_system()
     {
         var folder = Directory.CreateTempSubdirectory("archieve-migration-").FullName;
-        await using (var db = Database(Path.Combine(folder, "archieve.db")))
+        await using (var db = Database(Path.Join(folder, "archieve.db")))
         {
             await InsertOldGameAsync(db, Guid.CreateVersion7(), null, null, null);
             await db.Database.MigrateAsync(Ct);
@@ -292,7 +292,7 @@ public class StartEntryTests
             list.Files);
         Assert.Equal(new StartCandidateList([], true).Files, (await CandidatesAsync(admin, id, "linux")).Files);
 
-        var archive = Path.Combine(server.Games, "Empire Earth", "v1.0.7z");
+        var archive = Path.Join(server.Games, "Empire Earth", "v1.0.7z");
         foreach (var broken in new[] { Text("spiel"), Fixture()[..^20], [] })
         {
             await File.WriteAllBytesAsync(archive, broken, Ct);
@@ -313,11 +313,11 @@ public class StartEntryTests
         Assert.Empty((await CandidatesAsync(admin, id, "mac")).Files);
 
         // Without version folders, the files lie directly in the game's folder.
-        var folder = Path.Combine(server.Games, "Empire Earth");
-        Directory.Delete(Path.Combine(folder, "v1.0"), recursive: true);
-        Directory.Delete(Path.Combine(folder, "v1.1-linux"), recursive: true);
-        Directory.CreateDirectory(Path.Combine(folder, "bin"));
-        await File.WriteAllTextAsync(Path.Combine(folder, "bin", "Game.exe"), "x", Ct);
+        var folder = Path.Join(server.Games, "Empire Earth");
+        Directory.Delete(Path.Join(folder, "v1.0"), recursive: true);
+        Directory.Delete(Path.Join(folder, "v1.1-linux"), recursive: true);
+        Directory.CreateDirectory(Path.Join(folder, "bin"));
+        await File.WriteAllTextAsync(Path.Join(folder, "bin", "Game.exe"), "x", Ct);
         Assert.Equal([new("bin/Game.exe", false)], (await CandidatesAsync(admin, id)).Files);
 
         Directory.Delete(folder, recursive: true);

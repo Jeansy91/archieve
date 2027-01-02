@@ -529,14 +529,13 @@ public class PictureChoiceTests
     }
 
     [Fact]
-    public async Task The_preview_of_a_Wikipedia_entry_shows_its_articles()
+    public async Task A_Wikidata_entry_has_no_preview()
     {
         await using var server = new TestServer(web: DescriptionTests.Web());
         var (admin, id) = await AddGameAsync(server);
 
-        var preview = (await admin.GetFromJsonAsync<EntryPreview>($"/api/games/{id}/match/preview/wikidata:Q1", Ct))!;
-        Assert.Equal(("Portal ist ein Computerspiel von Valve.", "Portal is a video game by Valve."), (preview.De, preview.En));
-        Assert.Empty(preview.Pictures);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await admin.GetAsync($"/api/games/{id}/match/preview/wikidata:Q1", Ct)).StatusCode);
     }
 
     // The offers of entries that need not belong to the game yet.

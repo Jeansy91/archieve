@@ -30,7 +30,7 @@ export const copy = {
     },
     pages: {
       title: 'A page for every game',
-      text: 'Cover, banner and screenshots, with a description in German or English from Steam, GOG or Wikipedia, and from IGDB if you set it up. If you like, an AI of your choice writes the description and checks it against those sources in a second step. It can still get things wrong, and you can edit every text.',
+      text: 'Cover, banner and screenshots, with a description in German or English from Steam or GOG, and from IGDB if you set it up. If you like, an AI of your choice writes the description and checks it against those sources in a second step. It can still get things wrong, and you can edit every text.',
       matching: 'Where Archieve is not sure which game a folder is, it says so and an admin picks the right entry. A game appears in the library once it is identified and can be installed.',
       more: 'Covers, texts and matching',
       gameAlt: 'The page of one game with banner, cover, genre and description',
@@ -71,7 +71,7 @@ export const copy = {
     },
     privacy: {
       title: 'What leaves your server',
-      text: 'There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG, Wikidata and Wikipedia, and to SteamGridDB if you enter a key. If you set up IGDB, it gets titles and search texts, and Twitch the access data. If you set up an AI, it gets the title, the edition and the collected texts.',
+      text: 'There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG and Wikidata, and to SteamGridDB if you enter a key. If you set up IGDB, it gets titles and search texts, and Twitch the access data. If you set up an AI, it gets the title, the edition and the collected texts.',
       more: 'Privacy in detail',
     },
     planned: {
@@ -141,7 +141,7 @@ export const copy = {
     },
     pages: {
       title: 'Eine Seite für jedes Spiel',
-      text: 'Cover, Banner und Screenshots, dazu eine Beschreibung auf Deutsch oder Englisch aus Steam, GOG oder Wikipedia, und aus IGDB, wenn du es einrichtest. Auf Wunsch schreibt eine KI deiner Wahl die Beschreibung und prüft sie in einem zweiten Schritt gegen diese Quellen. Fehler sind trotzdem möglich, und du kannst jeden Text bearbeiten.',
+      text: 'Cover, Banner und Screenshots, dazu eine Beschreibung auf Deutsch oder Englisch aus Steam oder GOG, und aus IGDB, wenn du es einrichtest. Auf Wunsch schreibt eine KI deiner Wahl die Beschreibung und prüft sie in einem zweiten Schritt gegen diese Quellen. Fehler sind trotzdem möglich, und du kannst jeden Text bearbeiten.',
       matching: 'Ist Archieve nicht sicher, welches Spiel in einem Ordner liegt, sagt es das, und ein Admin wählt den richtigen Eintrag. In der Bibliothek erscheint ein Spiel, sobald es zugeordnet ist und sich installieren lässt.',
       more: 'Cover, Texte und Zuordnung',
       gameAlt: 'Die Seite eines Spiels mit Banner, Cover, Genre und Beschreibung',
@@ -182,7 +182,7 @@ export const copy = {
     },
     privacy: {
       title: 'Was deinen Server verlässt',
-      text: 'Es gibt keine Telemetrie. Um Cover und Texte zu finden, schickt dein Server die Titel deiner Spiele an Steam, GOG, Wikidata und Wikipedia, und an SteamGridDB, wenn du einen Schlüssel einträgst. Richtest du IGDB ein, bekommt es Titel und Suchtexte, und Twitch die Zugangsdaten. Richtest du eine KI ein, bekommt sie Titel, Edition und die gesammelten Texte.',
+      text: 'Es gibt keine Telemetrie. Um Cover und Texte zu finden, schickt dein Server die Titel deiner Spiele an Steam, GOG und Wikidata, und an SteamGridDB, wenn du einen Schlüssel einträgst. Richtest du IGDB ein, bekommt es Titel und Suchtexte, und Twitch die Zugangsdaten. Richtest du eine KI ein, bekommt sie Titel, Edition und die gesammelten Texte.',
       more: 'Datenschutz im Einzelnen',
     },
     planned: {

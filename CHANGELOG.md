@@ -8,8 +8,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
-- **Verwaltung** > **Ablage**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. No file is changed.
+- **Verwaltung** > **Spieldateien**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. No file is changed.
+- Wikipedia is no longer a source. Wikidata is still asked, to find games that are called differently at Steam or GOG. For existing games, entries of Wikipedia and Wikidata are removed, and a game with no entry left is searched again. If nothing certain is found, it is missing from the library until an admin matches it. Texts taken directly from Wikipedia disappear or are replaced by texts of the shops. Your own texts and texts by an AI stay, the latter with their link to Wikipedia until they are written anew.
+- On a game's page and in the administration, the platforms of a game are shown as icons of Steam, GOG and IGDB instead of their names. Each icon leads to the entry.
 - Signing out asks for confirmation first
+- **Meine PCs** has a link back to where you came from
 - Admins can add [IGDB as a further source](docs/admin/metadata.md#igdb) under **Verwaltung** > **Quellen**. It helps with uncertain games and brings English texts and pictures.
 - In windows over the page, the buttons sit at the bottom right with the main one last, and actions inside the content are underlined words
 - The library shows only [games that are ready to install](docs/admin/games-folder.md#from-folder-to-library): matched, with a 7z, ZIP or unpacked version whose start file an admin has confirmed. Games with only an installer from GOG wait until the client can run it.
@@ -33,19 +36,20 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Admins [match a game on a page of its own](docs/admin/metadata.md#matching): they mark all entries that are right, also from several shops, and choose the text among them. The list of uncertain games names the folder of each.
 - On the same page, admins can [choose cover, banner, logo and gameplay pictures by hand](docs/admin/metadata.md#choosing-pictures-by-hand), mixed from all marked entries and in their own order
 - Users can [install games on their own PCs from the browser](docs/user/install-from-web.md), also from the phone, and watch the progress. If the PC is off, the installation waits.
-- Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts from Wikipedia keep a small link to the article.
+- Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts based on Wikipedia keep a small link to the article.
 - The button for a [new text by the AI](docs/admin/ai-texts.md) shows that it is being written. The finished text appears by itself, and a failure is shown with its reason.
 
 ### Windows client
 
 - [Updates itself](docs/user/windows-client.md#new-versions-of-the-client) from your server, in the background and only when nothing is running. **Version 0.1.0 cannot do that yet: download the client once more** and install it over the old one.
 - Can [start with Windows](docs/user/windows-client.md#start-close-and-quit). Closing the window leaves it next to the clock, and only **Beenden** there quits it.
+- Puts [shortcuts](docs/user/windows-client.md#shortcuts) to games on the desktop and into the start menu, when installing or later with the gear. They start the game even if Archieve is not running yet.
 - Can [limit the speed of downloads](docs/user/windows-client.md#limit-and-pause-downloads), and pauses them while a game is running. Both are in the settings.
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders): add drives as in Steam, one folder each, with a default, and a window for installing a game lets you choose version and folder
 - **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once or moves them to another drive
 - Takes [installations from the web](docs/user/install-from-web.md) if you allow it in the settings. It then starts with Windows and waits next to the clock.
 - Admins get from a game's page to its administration in the browser with [**Im Web bearbeiten**](docs/user/windows-client.md#install-a-game)
-- Your account settings open in the browser. Click your name for them and for signing out. ([Your account](docs/user/account.md))
+- Click your name for your account settings and for signing out. The settings have the language of the descriptions, the password is changed in the browser. ([Your account](docs/user/account.md))
 - Starts the default with **Spielen** and offers the other start files of a game in a menu next to it
 - Updates installed games, with small updates or the complete version, and loads and writes only what is needed
 - Keeps files that you have added or changed when updating

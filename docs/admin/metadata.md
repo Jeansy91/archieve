@@ -4,7 +4,7 @@ Archieve looks up each game and loads a cover, banner, logo, screenshots, genre,
 
 ## Matching
 
-Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. If you have set up [IGDB](#igdb), it helps with games that are still uncertain after that. Everything that comes from the internet follows this entry, unless an admin [chooses pictures by hand](#choosing-pictures-by-hand).
+Archieve looks for the entry of each game at Steam and GOG. It also asks Wikidata, to find games that are called differently there. If you have set up [IGDB](#igdb), it helps with games that are still uncertain after that. Everything that comes from the internet follows this entry, unless an admin [chooses pictures by hand](#choosing-pictures-by-hand).
 
 With a large library, the first matching can take an hour or more, because Steam and Wikidata limit the number of requests. It continues by itself in the background.
 
@@ -15,7 +15,7 @@ Admins find uncertain games under **Verwaltung** > **Spiele** > **Nicht zugeordn
 
 ### Which entries are this game
 
-Mark all entries that are right, also from several shops, up to five, for example the ones at Steam and at GOG. If yours is missing, search for another term or paste the address of a page at Steam, GOG, Wikipedia or Wikidata. With [IGDB](#igdb) set up, its entries are offered for every game too, and addresses like `https://www.igdb.com/games/...` work. Title and folder of the game stay as they are.
+Mark all entries that are right, also from several shops, up to five, for example the ones at Steam and at GOG. If yours is missing, search for another term or paste the address of a page at Steam or GOG. With [IGDB](#igdb) set up, its entries are offered for every game too, and addresses like `https://www.igdb.com/games/...` work. Title and folder of the game stay as they are.
 
 - If you mark nothing, Archieve looks nothing up for this game. It counts as matched and can be released.
 - **Automatisch suchen** (search automatically) gives a game you have decided on back to Archieve.
@@ -135,9 +135,17 @@ The path starts in the folder of the installed game. `linux` and `mac` work the 
 
 ## Descriptions
 
-Archieve collects German and English texts from Steam, GOG and Wikipedia, and English ones from [IGDB](#igdb), as far as they belong to the entries, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
+Archieve collects German and English texts from Steam and GOG, and English ones from [IGDB](#igdb), as far as they belong to the entries, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
 
 With **Beschreibung bearbeiten** on the tab **Metadaten**, admins write their own text in Markdown. The one that was found is kept and can be brought back at any time. An [AI](ai-texts.md) can write uniform texts from the sources.
+
+### Updating from a version with Wikipedia
+
+Wikipedia is no longer a source. For games you already have:
+
+- Entries of Wikipedia and Wikidata are removed. A game that has no entry left is searched again. If nothing certain is found, the game is missing from the library until you match it under **Nicht zugeordnet**, or confirm it there without an entry.
+- Texts taken directly from Wikipedia disappear or are replaced by texts of the shops.
+- Your own texts and texts by an AI stay. A text by an AI that used Wikipedia keeps its link to the article until it is written anew.
 
 ## Edition
 

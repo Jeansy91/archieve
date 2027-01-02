@@ -58,7 +58,7 @@ The files stay. Archieve notes the choice in the game's `game.nfo`:
 
 ## Rules and check
 
-Under **Verwaltung** > **Ablage** you set how versions should be stored, and see what deviates. The page only shows this: nothing in the games folders is changed.
+Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. The page only shows this: nothing in the games folders is changed.
 
 The rules, under **Regeln**:
 

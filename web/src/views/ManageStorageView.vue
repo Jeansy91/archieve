@@ -293,9 +293,9 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
 <template>
   <main class="page storage">
     <header class="head">
-      <h1>Ablage</h1>
+      <h1>Spieldateien</h1>
       <p>
-        Hier legst du fest, wie Versionen in den Spieleordnern liegen sollen. Archieve zeigt hier nur, was abweicht, und
+        Hier legst du fest, wie Ordner und Versionen heißen und gepackt sein sollen. Archieve zeigt hier nur, was abweicht, und
         ändert keine Datei.
       </p>
     </header>

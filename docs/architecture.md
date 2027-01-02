@@ -15,7 +15,7 @@ One Docker image contains the server, the built web app and the installer of the
 - **The folder is the truth.** What is known about a game lies next to it, in `game.nfo` and as pictures. The database is a cache for speed and can be built again from the folders. Only accounts, invitations and wishes exist nowhere else, which is why it is copied every day.
 - **The library shows only what can be installed.** A game is in it once it is matched and has a confirmed start file for an offered version. Nothing else is stored as released, so this too is in `game.nfo`.
 - **Game files are never changed.** Neither are pictures of the user and NFO files of other programs.
-- **Only what surely belongs to a game.** Each game is matched with an entry at Steam, GOG or Wikidata, or at IGDB if an admin has set it up. Covers, details and texts follow it, and an admin can choose several entries, and from them the text and each picture. If the match is uncertain, an admin decides.
+- **Only what surely belongs to a game.** Each game is matched with an entry at Steam or GOG, or at IGDB if an admin has set it up. Wikidata helps to find games that are called differently there. Covers, details and texts follow it, and an admin can choose several entries, and from them the text and each picture. If the match is uncertain, an admin decides.
 
 ## Server
 
@@ -37,6 +37,8 @@ The pages come from `web/`. They reach the server only through the Rust part, wh
 Archives are unpacked while they are downloaded and never stored. The client has its own LZMA2 decoder (`lzma.rs`), because it has to save its state every few seconds: this is how a download continues in the middle of a large 7z archive. Names of files from the server and from archives cannot lead out of the game's folder.
 
 `orders.rs` carries out the orders from the web, if the user has allowed it. It can only begin an installation and cancel what an order has begun. `shell.rs` keeps the client running next to the clock.
+
+`shortcuts.rs` puts games on the desktop and into the start menu. A shortcut opens `archieve://start/<id>`, which the installer registers for the client (`plugins.deep-link` in `tauri.conf.json`, read by the bundler of Tauri). Any website can open such an address, so it names only an installed game: no path, no arguments. The window loads pictures from `archieve://` too, but that never leaves the client.
 
 `renewal.rs` keeps the client itself up to date, from the installer in the server's image. All builds of `main` have the same version, so what counts is the build number, the number of commits. It is part of the comment that is signed together with the installer, so a server can neither offer a changed file nor an old one as new. The client has the public key (`client/update.pub`), the private one is only in the environment `client-signing` on GitHub.
 

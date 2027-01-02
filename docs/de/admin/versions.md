@@ -58,7 +58,7 @@ Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
 
 ## Regeln und Prüfung
 
-Unter **Verwaltung** > **Ablage** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Die Seite zeigt das nur an: In den Spieleordnern wird nichts geändert.
+Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Die Seite zeigt das nur an: In den Spieleordnern wird nichts geändert.
 
 Die Regeln, unter **Regeln**:
 

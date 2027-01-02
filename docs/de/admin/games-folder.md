@@ -28,7 +28,7 @@ Benennst du einen Ordner um, erkennt Archieve das Spiel wieder. Fehlt ein Ordner
 
 Ordner, deren Name mit `_` oder `.` beginnt, überspringt Archieve.
 
-**Verwaltung** > **Ablage** zeigt, welche Ordner [nicht zu deinem Muster passen](versions.md#regeln-und-prüfung).
+**Verwaltung** > **Spieldateien** zeigt, welche Ordner [nicht zu deinem Muster passen](versions.md#regeln-und-prüfung).
 
 ## Was als Spiel zählt
 

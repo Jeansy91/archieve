@@ -84,7 +84,7 @@ export interface GamePage extends Omit<Game, "picture"> {
   descriptionLanguage: Language | null;
   /** The model that wrote the found texts, or null. */
   descriptionBy: string | null;
-  /** Separated by spaces, for example "steam:400 wikipedia:de:Portal_(Computerspiel)". */
+  /** Separated by spaces, for example "steam:400 gog:9". */
   descriptionSources: string | null;
   descriptions: Record<Language, { text: string | null; isOwn: boolean }>;
   developer: string | null;
@@ -180,7 +180,7 @@ export interface Release {
 
 export interface Candidate {
   source: string;
-  shop: "Steam" | "GOG" | "IGDB" | "Wikipedia";
+  shop: "Steam" | "GOG" | "IGDB";
   title: string;
   year: number | null;
   picture: string | null;

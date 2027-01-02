@@ -28,8 +28,8 @@ public class Candidate(string source, string address)
     public string Title => Names.FirstOrDefault() ?? Source;
     public string Shop => source.StartsWith("steam:", StringComparison.Ordinal) ? "Steam"
         : source.StartsWith("gog:", StringComparison.Ordinal) ? "GOG"
-        : source.StartsWith("igdb:", StringComparison.Ordinal) ? "IGDB" : "Wikipedia";
-    public int Rank => Shop switch { "Steam" => 0, "GOG" => 1, "IGDB" => 2, _ => 3 };
+        : source.StartsWith("igdb:", StringComparison.Ordinal) ? "IGDB" : "";
+    public int Rank => Shop switch { "Steam" => 0, "GOG" => 1, _ => 2 };
     public int? Year => Years.Count > 0 ? Years[0] : null;
 
     public void Add(string? name)
@@ -47,8 +47,7 @@ public class Candidate(string source, string address)
     public void Add(WikiGame entry)
     {
         Entity = entry;
-        // Article titles only name what no shop has: they are no proof for the name of a shop page.
-        foreach (var name in Rank == 3 ? entry.Names.Concat(entry.Articles.Values) : entry.Names)
+        foreach (var name in entry.Names)
             Add(name);
         foreach (var year in entry.Years)
             Add(year);
@@ -61,6 +60,12 @@ public class Candidate(string source, string address)
 public record Matching(List<Candidate> Candidates, Candidate? Choice, bool Sure, List<string> Failed)
 {
     public bool IsComplete => Failed.Count == 0;
+
+    /// <summary>
+    /// Games that only Wikidata knows and that fit title and year. Nobody can choose them, but they keep a shop's game
+    /// from counting as the sure one.
+    /// </summary>
+    public List<WikiGame> Rivals { get; init; } = [];
 }
 
 /// <summary>
@@ -78,6 +83,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     private const int MaxIgdbIds = 2;
     private const int MaxListedIgdb = 5;
     private const string IgdbName = "IGDB";
+    internal const string WikidataName = "Wikidata";
 
     // For the next step, which wants the same answers.
     private readonly ConcurrentDictionary<string, Candidate> _entries = new();
@@ -141,8 +147,9 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             var candidates = Ordered(
                 [.. result.Candidates, .. more.Candidates.Where(c => result.Candidates.All(k => k.Source != c.Source))],
                 GameEvidence.TitleOf(game));
-            var (choice, sure) = Choose(game, candidates, result.Choice ?? more.Choice);
-            result = new(candidates, choice, sure, [.. result.Failed.Concat(more.Failed).Distinct()]);
+            List<WikiGame> rivals = [.. result.Rivals.Concat(more.Rivals).DistinctBy(r => r.Id)];
+            var (choice, sure) = Choose(game, candidates, rivals, result.Choice ?? more.Choice);
+            result = new(candidates, choice, sure, [.. result.Failed.Concat(more.Failed).Distinct()]) { Rivals = rivals };
         }
         List<Candidate> igdb = [];
         if (!result.Sure && igdbSettings.IsConfigured)
@@ -178,8 +185,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             candidate.Fits = GameEvidence.IsSure(game, candidate);
         var guess = result.Choice ?? TitleMatch.Best(game.Title, found, c => c.Title);
         candidates = Ordered(candidates, GameEvidence.TitleOf(game));
-        var (choice, sure) = Choose(game, candidates, guess);
-        return (new(candidates, choice, sure, [.. failed.Distinct()]), found);
+        var (choice, sure) = Choose(game, candidates, result.Rivals, guess);
+        return (new(candidates, choice, sure, [.. failed.Distinct()]) { Rivals = result.Rivals }, found);
     }
 
     // IGDB's entries for the title, and for other spellings until one of them fits.
@@ -235,7 +242,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         await using var scope = scopes.CreateAsyncScope();
         var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
-        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
 
         foreach (var hit in found.Where(c => c.Fits).Take(MaxIgdbLinked))
         {
@@ -258,7 +265,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             {
                 var candidate = candidates.Find(c => c.Source == $"steam:{id}") ?? new Candidate($"steam:{id}", SteamAddress(id));
                 if (candidate.Page is null)
-                    await LoadSteamAsync(steam, wikipedia, candidate, failed, ct);
+                    await LoadSteamAsync(steam, wikidata, candidate, failed, ct);
                 if (IsNamed(candidate.Page?.Name))
                     Keep(candidate);
             }
@@ -277,7 +284,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                 var candidate = present ?? new Candidate($"gog:{id}", GogAddress(page.Slug));
                 Add(candidate, page);
                 if (candidate.Entity is null)
-                    await LinkAsync(wikipedia, candidate, failed, ct);
+                    await LinkAsync(wikidata, candidate, failed, ct);
                 Keep(candidate);
             }
         }
@@ -297,7 +304,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         await using var scope = scopes.CreateAsyncScope();
         var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
-        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
         var candidates = new List<Candidate>();
         var failed = new List<string>();
 
@@ -312,8 +319,9 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         bool Wanted(IEnumerable<string> names) => Named(game, names) || names.Any(n => TitleMatch.IsSame(term, n));
 
         // Wikidata knows the names in other languages and leads to the shop pages.
-        var entries = await AskAsync<List<WikiGame>>("Wikipedia", async () => await wikipedia.SearchByTitleAsync(term, ct), failed, ct) ?? [];
-        foreach (var entry in entries.Where(e => Wanted(e.Names.Concat(e.Articles.Values))))
+        var entries = await AskAsync<List<WikiGame>>(WikidataName, async () => await wikidata.SearchByTitleAsync(term, ct), failed, ct) ?? [];
+        var rivals = new List<WikiGame>();
+        foreach (var entry in entries.Where(e => Wanted(e.Names)))
         {
             var linked = false;
             foreach (var id in entry.SteamIds.Take(2))
@@ -333,8 +341,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                 candidate.Add(entry);
                 linked = true;
             }
-            if (!linked)
-                Get(candidates, $"wikidata:{entry.Id}", WikidataAddress(entry.Id)).Add(entry);
+            if (!linked && GameEvidence.IsSure(game, entry.Names, entry.Years))
+                rivals.Add(entry);
         }
 
         // Steam tells the year only on the page of a game.
@@ -342,14 +350,14 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         if (named.Count == 0 && candidates.Find(c => c.Rank == 0) is { Entity: null } first)
         {
             // Wikidata may know the top hit by the game's title.
-            await LinkAsync(wikipedia, first, failed, ct);
+            await LinkAsync(wikidata, first, failed, ct);
             if (Named(game, first.Names))
                 named.Add(first);
         }
         foreach (var candidate in named)
-            await LoadSteamAsync(steam, wikipedia, candidate, failed, ct);
+            await LoadSteamAsync(steam, wikidata, candidate, failed, ct);
         foreach (var candidate in candidates.Where(c => c.Rank == 1 && c.Entity is null && Wanted(c.Names)).Take(MaxSteamPages))
-            await LinkAsync(wikipedia, candidate, failed, ct);
+            await LinkAsync(wikidata, candidate, failed, ct);
 
         // GOG's search is loose and hits on "Definitive Edition" alone. Steam's is not: it also knows foreign titles.
         var words = TitleMatch.KeyWords(game.Title);
@@ -365,8 +373,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var guess = TitleMatch.Best(game.Title, candidates.Where(c => c.Rank == 0).ToList(), c => c.Title)
             ?? TitleMatch.Best(game.Title, candidates.Where(c => c.Rank == 1).ToList(), c => c.Title);
         candidates = Ordered(candidates, GameEvidence.TitleOf(game), term);
-        var (choice, sure) = Choose(game, candidates, guess);
-        return new(candidates, choice, sure, [.. failed.Distinct()]);
+        var (choice, sure) = Choose(game, candidates, rivals, guess);
+        return new(candidates, choice, sure, [.. failed.Distinct()]) { Rivals = rivals };
     }
 
     /// <summary>One entry by its source, null if it does not exist.</summary>
@@ -375,7 +383,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         await using var scope = scopes.CreateAsyncScope();
         var steam = scope.ServiceProvider.GetRequiredService<SteamStore>();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
-        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
         var igdb = scope.ServiceProvider.GetRequiredService<Igdb>();
         var entry = new Entry(game.Title, source, null);
         var failed = new List<string>();
@@ -383,7 +391,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         if (entry.SteamId is { } app)
         {
             var candidate = new Candidate(source, SteamAddress(app));
-            await LoadSteamAsync(steam, wikipedia, candidate, failed, ct);
+            await LoadSteamAsync(steam, wikidata, candidate, failed, ct);
             found = candidate.Page is null ? null : candidate;
         }
         else if (entry.GogId is { } id)
@@ -393,7 +401,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             {
                 found = new Candidate(source, GogAddress(page.Slug));
                 Add(found, page);
-                await LinkAsync(wikipedia, found, failed, ct);
+                await LinkAsync(wikidata, found, failed, ct);
             }
         }
         else if (entry.IgdbId is { } number)
@@ -403,15 +411,6 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                 failed.Add(IgdbName);
             else if (await AskAsync(IgdbName, () => igdb.ByIdAsync(number, ct), failed, ct) is { } known)
                 found = Of(known);
-        }
-        else if (Wikidata().Match(source) is { Success: true } match)
-        {
-            var known = await AskAsync("Wikipedia", () => wikipedia.ByIdAsync(match.Groups[1].Value, ct), failed, ct);
-            if (known is not null)
-            {
-                found = new Candidate(source, WikidataAddress(known.Id));
-                found.Add(known);
-            }
         }
         if (found is not null)
         {
@@ -428,10 +427,9 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     {
         await using var scope = scopes.CreateAsyncScope();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
-        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
+        var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
         var failed = new List<string>();
         string? source = null;
-        WikiGame? article = null;
         Candidate? direct = null;
         var isAddress = true;
         if (IsSource(query))
@@ -447,14 +445,6 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
                 var product = (await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(slug.Replace('_', ' '), ct), failed, ct))
                     ?.FirstOrDefault(p => p.Slug == slug);
                 source = product is null ? null : $"gog:{product.Id}";
-            }
-            else if (uri.Host is "www.wikidata.org" or "wikidata.org" && path is [.., var item])
-                source = $"wikidata:{item}";
-            else if (uri.Host.Split('.') is [var language and ("de" or "en"), .., "wikipedia", "org"] && path is ["wiki", .. var page])
-            {
-                var title = HttpUtility.UrlDecode(string.Join('/', page)).Replace('_', ' ');
-                article = await AskAsync("Wikipedia", () => wikipedia.BySitelinkAsync(language, title, ct), failed, ct);
-                source = article is null ? null : $"wikidata:{article.Id}";
             }
             else if (uri.Host is "www.igdb.com" or "igdb.com" && path is ["games", var name, ..] && forAdmin)
             {
@@ -484,61 +474,27 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         var candidates = new List<Candidate>();
         if (direct is not null)
             candidates.Add(direct);
-        // A game that a shop has is named by the shop's entry, Wikipedia's is offered along with it.
-        if (source is not null && IsSource(source) && Wikidata().Match(source) is { Success: true } wikidata)
-        {
-            article ??= await AskAsync("Wikipedia", () => wikipedia.ByIdAsync(wikidata.Groups[1].Value, ct), failed, ct);
-            if (article is { SteamIds.Count: > 0 })
-                source = $"steam:{article.SteamIds[0]}";
-            else if (article is { GogSlugs: [var slug, ..] }
-                && (await AskAsync<List<GogProduct>>("GOG", async () => await gog.ProductsAsync(slug.Replace('_', ' '), ct), failed, ct))
-                    ?.FirstOrDefault(p => p.Slug == slug) is { } product)
-                source = $"gog:{product.Id}";
-        }
         if (source is not null && IsSource(source) && (forAdmin || !source.StartsWith("igdb:", StringComparison.Ordinal)))
         {
             var (found, missing) = await ByIdAsync(game, source, ct);
             if (found is not null)
-            {
-                found.Entity ??= article;
                 candidates.Add(found);
-            }
             failed.AddRange(missing);
         }
         return new(candidates, candidates.FirstOrDefault(), false, [.. failed.Distinct()]);
     }
-
-    /// <summary>
-    /// The candidates and, behind them, Wikipedia's entry of each game they are about that has none of its own there.
-    /// Only for admins to choose from: which entry a game gets by itself does not depend on it.
-    /// </summary>
-    public static List<Candidate> WithWikipedia(Game game, List<Candidate> candidates) =>
-    [
-        .. candidates,
-        .. candidates.Select(c => c.Entity).OfType<WikiGame>().DistinctBy(e => e.Id)
-            .Where(e => candidates.All(c => c.Source != $"wikidata:{e.Id}"))
-            .Select(e =>
-            {
-                var candidate = new Candidate($"wikidata:{e.Id}", WikidataAddress(e.Id));
-                candidate.Add(e);
-                candidate.Fits = GameEvidence.IsSure(game, candidate);
-                return candidate;
-            }),
-    ];
 
     public static bool IsSource(string source) => SourcePattern().IsMatch(source);
 
     public static string? AddressOf(string? source) => source?.Split(':') switch
     {
         ["steam", var id] when long.TryParse(id, out var app) => SteamAddress(app),
-        ["wikidata", var id] => WikidataAddress(id),
         _ => null,
     };
 
     private static string SteamAddress(long id) => $"https://store.steampowered.com/app/{id}/";
     private static string GogAddress(string? slug) =>
         slug is null ? "https://www.gog.com/" : $"https://www.gog.com/de/game/{Uri.EscapeDataString(slug)}";
-    private static string WikidataAddress(string id) => $"https://www.wikidata.org/wiki/{Uri.EscapeDataString(id)}";
 
     /// <summary>Candidates whose name fits are the ones worth a closer look.</summary>
     private static bool Named(Game game, IEnumerable<string> names) =>
@@ -562,7 +518,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     }
 
     private async Task LoadSteamAsync(
-        SteamStore steam, Wikipedia wikipedia, Candidate candidate, List<string> failed, CancellationToken ct)
+        SteamStore steam, Wikidata wikidata, Candidate candidate, List<string> failed, CancellationToken ct)
     {
         var id = StoreText.IdIn(candidate.Source, "steam")!.Value;
         candidate.Page = PageOf(candidate.Source)
@@ -575,18 +531,18 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
         candidate.Add(page.Name);
         candidate.Add(StoreText.YearIn(page.ReleaseDate?.Date));
         if (candidate.Entity is null)
-            await LinkAsync(wikipedia, candidate, failed, ct);
+            await LinkAsync(wikidata, candidate, failed, ct);
     }
 
     // What Wikidata says about a shop page.
-    private async Task LinkAsync(Wikipedia wikipedia, Candidate candidate, List<string> failed, CancellationToken ct)
+    private async Task LinkAsync(Wikidata wikidata, Candidate candidate, List<string> failed, CancellationToken ct)
     {
         var claim = candidate.Rank == 0 ? $"P1733={StoreText.IdIn(candidate.Source, "steam")}"
             : candidate.Address.Split("/game/") is [_, var slug] ? $"P2725=game/{slug}" : null;
         if (claim is null)
             return;
         var title = candidate.Title;
-        if (await AskAsync("Wikipedia", () => wikipedia.FindByClaimAsync(claim, title, ct), failed, ct) is { } entry)
+        if (await AskAsync(WikidataName, () => wikidata.FindByClaimAsync(claim, title, ct), failed, ct) is { } entry)
             candidate.Add(entry);
     }
 
@@ -615,7 +571,8 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             .Take(MaxCandidates),
     ];
 
-    private static (Candidate? Choice, bool Sure) Choose(Game game, List<Candidate> candidates, Candidate? guess)
+    private static (Candidate? Choice, bool Sure) Choose(
+        Game game, List<Candidate> candidates, List<WikiGame> rivals, Candidate? guess)
     {
         var proven = candidates.Where(c => c.Fits).ToList();
         if (proven.Count == 0)
@@ -629,21 +586,31 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             else
                 games.Add([candidate]);
         }
-        if (games.Count > 1)
+        // The years of each game. One that only Wikidata knows counts as well, but cannot be chosen.
+        var years = games.Select(g => g.SelectMany(c => c.Years).ToList()).ToList();
+        foreach (var rival in rivals)
         {
-            if (game.Year is not { } year)
-                return (proven[0], false);
-            var nearest = games.Select(g => (Games: g, Off: g.SelectMany(c => c.Years).Select(y => Math.Abs(y - year)).DefaultIfEmpty(int.MaxValue).Min()))
-                .OrderBy(g => g.Off).ToList();
-            if (nearest[0].Off == nearest[1].Off)
-                return (proven[0], false);
-            return (nearest[0].Games[0], true);
+            var same = games.FindIndex(g => g.Any(c => c.Entity?.Id == rival.Id || Overlap(c.Years, rival.Years)));
+            if (same < 0)
+                years.Add([.. rival.Years]);
+            else
+                years[same].AddRange(rival.Years);
         }
-        return (games[0][0], true);
+        if (years.Count == 1)
+            return (games[0][0], true);
+        if (game.Year is not { } year)
+            return (proven[0], false);
+        var nearest = years.Select((all, at) => (At: at, Off: all.Select(y => Math.Abs(y - year)).DefaultIfEmpty(int.MaxValue).Min()))
+            .OrderBy(g => g.Off).ToList();
+        return nearest[0].Off == nearest[1].Off || nearest[0].At >= games.Count
+            ? (proven[0], false)
+            : (games[nearest[0].At][0], true);
 
         static bool IsSameGame(Candidate a, Candidate b) =>
-            a.Entity is not null && a.Entity.Id == b.Entity?.Id
-            || a.Rank != b.Rank && (a.Years.Count == 0 || b.Years.Count == 0 || a.Years.Any(x => b.Years.Any(y => Math.Abs(x - y) <= 1)));
+            a.Entity is not null && a.Entity.Id == b.Entity?.Id || a.Rank != b.Rank && Overlap(a.Years, b.Years);
+
+        static bool Overlap(List<int> a, List<int> b) =>
+            a.Count == 0 || b.Count == 0 || a.Any(x => b.Any(y => Math.Abs(x - y) <= 1));
     }
 
     /// <summary>Other ways to write a title, for searches that found nothing with it.</summary>
@@ -665,10 +632,7 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
             .DistinctBy(TitleMatch.Query, StringComparer.OrdinalIgnoreCase);
     }
 
-    [GeneratedRegex(@"^wikidata:(Q[1-9][0-9]{0,11})\z")]
-    private static partial Regex Wikidata();
-
-    [GeneratedRegex(@"^((steam|gog|igdb):[1-9][0-9]{0,11}|wikidata:Q[1-9][0-9]{0,11})\z")]
+    [GeneratedRegex(@"^(steam|gog|igdb):[1-9][0-9]{0,11}\z")]
     private static partial Regex SourcePattern();
 
     [GeneratedRegex(@":| - ")]

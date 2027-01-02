@@ -204,7 +204,7 @@ public partial class Igdb(HttpClient http, IgdbSettings settings, IgdbTokens tok
         if (entry.Source == "")
             return null;
         var found = (await SearchAsync(game.Title, ct))
-            .FirstOrDefault(g => GameEvidence.FitsTo(entry, game, null, g.Names, g.Years));
+            .FirstOrDefault(g => GameEvidence.FitsTo(entry, game, g.Names, g.Years));
         return found is null ? null : Details(found);
     }
 

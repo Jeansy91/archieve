@@ -76,11 +76,10 @@ public static class MatchEndpoints
         var result = await matcher.DecideAsync(game, ct, forAdmin: true);
         var candidates = result.Candidates;
         var failed = result.Failed;
-        var offered = GameMatcher.WithWikipedia(game, candidates);
         var assigned = new Dictionary<string, CandidateInfo>();
         foreach (var link in game.TextLinks().Concat(game.PictureEntries).DistinctBy(l => l.Source))
         {
-            var entry = offered.Find(c => c.Source == link.Source);
+            var entry = candidates.Find(c => c.Source == link.Source);
             if (entry is null)
             {
                 (entry, var missing) = await matcher.ByIdAsync(game, link.Source, ct);
@@ -99,7 +98,7 @@ public static class MatchEndpoints
         // The choice is the best one, wherever the order of the shops put it.
         if (result.Choice is { } best && candidates.Remove(best))
             candidates.Insert(0, best);
-        var infos = GameMatcher.WithWikipedia(game, candidates).Select(c => Info(c, matcher)).ToList();
+        var infos = candidates.Select(c => Info(c, matcher)).ToList();
         return Results.Ok(new MatchDetails(
             game.Folder, game.DetailsSource, game.MatchState, infos.Find(c => c.Source == game.DetailsSource), infos,
             TitleMatch.SearchTerm(game.Title), media.UnknownPictures(game), ProblemOf(failed),
@@ -120,7 +119,7 @@ public static class MatchEndpoints
             return NoGame();
         var result = await matcher.FindAsync(game, term, ct, forAdmin: true);
         return Results.Ok(new CandidateSearch(
-            [.. GameMatcher.WithWikipedia(game, result.Candidates).Select(c => Info(c, matcher))], ProblemOf(result.Failed)));
+            [.. result.Candidates.Select(c => Info(c, matcher))], ProblemOf(result.Failed)));
     }
 
     private static async Task<IResult> Preview(
@@ -179,8 +178,6 @@ public static class MatchEndpoints
             return NoEntry();
         if (texts.Distinct().Count() < texts.Count || pictures.Distinct().Count() < pictures.Count)
             return Problems.Invalid("Wähle jeden Eintrag nur einmal.");
-        if (pictures.Any(s => s!.StartsWith("wikidata:", StringComparison.Ordinal)))
-            return Problems.Invalid("Wikipedia liefert keine Bilder. Wähle dafür einen Eintrag bei Steam, GOG oder IGDB.");
 
         var chosen = new Dictionary<string, List<ChosenPicture>>();
         if (choosesPictures && body.Picks is not null)

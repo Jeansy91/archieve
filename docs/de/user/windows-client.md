@@ -15,7 +15,7 @@ Der Client zeigt dieselbe Bibliothek wie der Browser und kann Spiele außerdem i
 
 Du bekommst den Client, der zur Version deines Servers gehört. Hat der Server keinen, etwa weil sein Image selbst gebaut ist, führt der Knopf zur [neuesten Version](https://github.com/Jeansy91/archieve/releases/latest) auf GitHub: Nimm dort die Datei mit der Endung `-setup.exe`. Dort steht auch ihre SHA-256-Prüfsumme.
 
-Über deinen Namen oben meldest du dich ab oder änderst [dein Konto](account.md) im Browser.
+Über deinen Namen oben meldest du dich ab oder öffnest die Einstellungen für [dein Konto](account.md).
 
 ## Starten, schließen und beenden
 
@@ -40,6 +40,8 @@ Version 0.1.0 kann das noch nicht. Lade den Client dafür noch einmal von deinem
 ## Ein Spiel installieren
 
 Öffne seine Seite und klicke auf **Installieren**. Es öffnet sich ein Fenster mit der Version und dem Ordner, in den das Spiel kommt, samt freiem Platz. Gibt es mehrere Versionen oder Ordner, wählst du sie dort aus. **Installieren** in diesem Fenster startet den Download, **Abbrechen** schließt es.
+
+Darunter wählst du, ob das Spiel [Verknüpfungen](#verknüpfungen) bekommt.
 
 Beim ersten Mal zeigt das Fenster bei **Installieren in** deine Laufwerke. Wähle eines aus: Archieve schlägt darauf einen Ordner vor, über **Ändern** nimmst du einen anderen auf demselben Laufwerk. **Installieren** fügt das Laufwerk hinzu und startet den Download. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Ordner, die schon da sind, bleiben unberührt.
 
@@ -94,11 +96,21 @@ Bricht die Verbindung ab oder beendest du den Client, klicke auf **Fortsetzen**.
 
 ## Spielen
 
-**Spielen** startet das Spiel. Ist nicht klar, welche Datei das tut, fragt der Client einmal. Mit dem Zahnrad (**Startdatei ändern**) kannst du das später ändern.
+**Spielen** startet das Spiel. Ist nicht klar, welche Datei das tut, fragt der Client einmal. Mit dem Zahnrad (**Startdatei und Verknüpfungen**) kannst du das später ändern.
 
 Hat ein Spiel mehr zu starten, etwa eine Erweiterung oder einen Karteneditor, zeigt es der Pfeil neben **Spielen** (**Anderes starten**). Admins [legen diese Einträge](../admin/metadata.md#welche-dateien-das-spiel-starten) auf dem Server fest. Änderungen übernimmt der Client, wenn du die Seite des Spiels öffnest.
 
 Die Leiste links zeigt alle Spiele auf diesem Computer. Dort startest du sie auch, wenn der Server nicht erreichbar ist. Installierte Spiele funktionieren auch weiter, wenn sie nicht mehr in der Bibliothek stehen.
+
+### Verknüpfungen
+
+Bei **Verknüpfungen** im Fenster zum Installieren wählst du, ob das Spiel eine Verknüpfung auf dem Desktop (**Auf dem Desktop**) und im Startmenü (**Im Startmenü**) bekommt, dort im Ordner `Archieve`. Archieve merkt sich deine Auswahl für das nächste Spiel. Über das Zahnrad auf der Seite des Spiels legst du Verknüpfungen später an oder entfernst sie.
+
+Eine Verknüpfung startet das Spiel, ohne dass sich das Fenster von Archieve öffnet. Läuft Archieve noch nicht, startet es neben der Uhr. Lässt sich das Spiel nicht starten, öffnet sich das Fenster und nennt den Grund.
+
+Du kannst Verknüpfungen umbenennen. Beim Deinstallieren des Spiels werden sie gelöscht, außer du hast sie in einen anderen Ordner verschoben. Spiele, die du [aus dem Web](install-from-web.md) installierst, bekommen zunächst keine. Deinstallierst du Archieve selbst, lösche übrige Verknüpfungen von Hand.
+
+Verknüpfungen öffnen eine Adresse wie `archieve://start/…`. Sie kann nur ein Spiel starten, das schon installiert ist, und nur mit der eingestellten Startdatei.
 
 ## Ein Spiel aktualisieren
 
@@ -136,4 +148,4 @@ Der Client löscht nur Ordner, die er selbst angelegt hat. Er erkennt sie an der
 
 **Nicht genug Platz.** Die Meldung nennt, wie viel fehlt. Mach Platz frei und klicke auf **Fortsetzen**. Oder klicke auf **Verwerfen**, [trag einen Ordner](#installationsordner) auf einem anderen Laufwerk ein, klicke wieder auf **Installieren** und wähle ihn bei **Installieren in**. Mit **Als Standard** landen auch die nächsten Spiele dort.
 
-**Ein Spiel startet nicht.** Wähle mit dem Zahnrad (**Startdatei ändern**) eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.
+**Ein Spiel startet nicht.** Wähle mit dem Zahnrad (**Startdatei und Verknüpfungen**) eine andere Datei. Manche Spiele brauchen Software, die auf deinem Computer fehlt, siehe oben.

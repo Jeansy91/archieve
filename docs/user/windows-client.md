@@ -41,7 +41,7 @@ Version 0.1.0 cannot do this yet. Download the client from your server once more
 
 Open its page and click **Installieren**. A window opens that shows the version and the folder the game goes to, with its free space. If there are several versions or folders, you choose them there. **Installieren** in that window starts the download, **Abbrechen** closes it.
 
-The first time, the window shows your drives under **Installieren in**. Pick one: Archieve suggests a folder on it, and **Anderen Ordner wählen** takes another one on the same drive. **Installieren** adds the drive and starts the download. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
+The first time, the window shows your drives under **Installieren in**. Pick one: Archieve suggests a folder on it, and **Ändern** lets you take another one on the same drive. **Installieren** adds the drive and starts the download. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
 
 Games are installed one after another.
 
@@ -58,7 +58,7 @@ Admins also see **Im Web bearbeiten** (edit in the browser) at the top right of 
 **Einstellungen** (settings) at the top of the client shows your games folders under **Speicherplatz** (storage), one for each drive, with its free space. Click one to open it.
 
 - You need at least one drive. **Laufwerk hinzufügen** adds another. As in Steam, it only offers drives that have no folder yet, so each drive has at most one.
-- Archieve suggests a folder on the drive, **Anderen Ordner wählen** takes another one there. If a disk is missing, plug it in and click **Neu suchen**. A network drive shows up once it is connected in Windows.
+- Archieve suggests a folder on the drive, **Ändern** lets you take another one there. If a disk is missing, plug it in and click **Neu suchen**. A network drive shows up once it is connected in Windows.
 - New games go into the default folder, marked **Standard**. **Als Standard** makes another one the default.
 - If you have several folders, you can choose one under **Installieren in** in the window for installing a game.
 - **Ändern** picks another folder on the same drive in place of one, **Entfernen** takes it off the list. Neither moves or deletes files: games that are installed there stay in their folder and keep working.

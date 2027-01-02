@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from "vue";
+import MediaIcon from "./MediaIcon.vue";
 import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told } from "./lib/api";
@@ -66,12 +67,25 @@ onMounted(async () => {
     box.value?.querySelector<HTMLElement>("input:checked")?.focus();
 });
 
+const countText = computed(() => {
+  const count = drives.value?.length;
+  if (!count) return "";
+  return count === 1 ? "1 freies Laufwerk" : `${count} freie Laufwerke`;
+});
+
 const rootText = (root: string) => (system === "windows" ? root.replace(/\\$/, "") : root);
 const used = ({ free, total }: Drive) => (total ? Math.floor((1 - free / total) * 100) : 0);
 </script>
 
 <template>
   <div ref="box" class="drive-picker">
+    <div class="drive-row">
+      <small>{{ countText }}</small>
+      <!-- Stays while searching again, so that it keeps the focus. -->
+      <button v-if="searched" type="button" class="text" :aria-disabled="search.busy.value" :disabled="disabled" @click="load">
+        <MediaIcon name="update" />Neu suchen
+      </button>
+    </div>
     <StatusNote v-if="search.busy.value" kind="loading">Laufwerke werden gesucht …</StatusNote>
     <StatusNote v-else-if="search.error.value" kind="error">{{ search.error.value }}</StatusNote>
     <template v-else-if="drives?.length">
@@ -93,18 +107,17 @@ const used = ({ free, total }: Drive) => (total ? Math.floor((1 - free / total) 
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 7 7.5.6-5.7 4.9 1.8 7.5L12 18l-6.6 4 1.8-7.5L1.5 9.6 9 9z" /></svg>
         </label>
       </div>
-      <p class="target">Ordner: {{ folder }}</p>
+      <div class="drive-row">
+        <div>
+          <small>Ordner</small>
+          <strong>{{ folder }}</strong>
+        </div>
+        <button v-if="drive" type="button" class="text" aria-label="Ordner ändern" :disabled="disabled" @click="other">Ändern</button>
+      </div>
       <StatusNote v-if="pick.error.value" kind="error">{{ pick.error.value }}</StatusNote>
     </template>
     <StatusNote v-else-if="drives" kind="empty" icon="folder">
       Alle Laufwerke haben schon einen Ordner. Ein Netzlaufwerk erscheint hier, sobald es in Windows verbunden ist.
     </StatusNote>
-    <div v-if="searched" class="actions">
-      <button v-if="drive && !search.busy.value" type="button" class="quiet" :disabled="disabled" @click="other">
-        Anderen Ordner wählen
-      </button>
-      <!-- Stays while searching again, so that it keeps the focus. -->
-      <button type="button" class="quiet" :aria-disabled="search.busy.value" :disabled="disabled" @click="load">Neu suchen</button>
-    </div>
   </div>
 </template>

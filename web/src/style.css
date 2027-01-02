@@ -1265,8 +1265,28 @@ form.toolbar {
 .drive-picker .pick:has(:checked) .done > div {
   background: var(--on-fold);
 }
-.drive-picker .target {
+/* As high as a button from the start, so that nothing moves when it appears. */
+.drive-picker .drive-row {
+  display: flex;
+  justify-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+.drive-row > :first-child {
+  min-width: 0;
+}
+.drive-row small {
+  display: block;
+}
+.drive-row strong {
+  display: block;
   margin: 0;
+  font-weight: 700;
+}
+.drive-row button {
+  flex: none;
 }
 
 /* Installations: one row per PC and game. */
@@ -2093,6 +2113,11 @@ input[type="range"]::-moz-range-thumb {
   gap: 1rem;
   justify-items: start;
 }
+/* The way out first, the main action last and furthest right. */
+.modal-actions {
+  justify-content: flex-end;
+  padding-top: 0.75rem;
+}
 .modal .field p {
   font-weight: 500;
 }
@@ -2619,6 +2644,26 @@ button.quiet:hover:not(:disabled)::before,
 a.button.quiet:hover::before,
 button.danger::before {
   border-color: currentColor;
+}
+
+/* Actions inside the content of a dialog: underlined words, so that the dialog's own buttons stand out. */
+button.text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.25rem;
+  font-weight: 600;
+  font-stretch: 100%;
+  color: var(--text);
+  text-decoration: underline 2px var(--line);
+  text-underline-offset: 5px;
+}
+button.text::before {
+  content: none;
+}
+button.text:hover:not(:disabled) {
+  text-decoration-color: currentColor;
 }
 
 /* Settings of the AI: names of models can be long. */

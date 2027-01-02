@@ -16,8 +16,8 @@ const emit = defineEmits<{ close: []; signOut: [] }>();
     <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
 
     <template #actions>
-      <button :disabled="busy" @click="emit('signOut')">Abmelden</button>
       <button class="quiet" :disabled="busy" @click="emit('close')">Abbrechen</button>
+      <button :disabled="busy" @click="emit('signOut')">Abmelden</button>
     </template>
   </ModalDialog>
 </template>

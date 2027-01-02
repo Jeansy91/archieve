@@ -189,8 +189,8 @@ async function install() {
       <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
 
       <template #actions>
-        <button v-if="remote.devices.length" :disabled="busy || !folder" @click="install">Installieren</button>
         <button class="quiet" :disabled="busy" @click="choosing = false">Abbrechen</button>
+        <button v-if="remote.devices.length" :disabled="busy || !folder" @click="install">Installieren</button>
       </template>
     </ModalDialog>
   </section>

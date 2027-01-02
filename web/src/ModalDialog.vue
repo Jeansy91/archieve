@@ -14,9 +14,11 @@ function close() {
   if (!props.busy) emit("close");
 }
 
+// Calm buttons in the content are side actions, so they never get the first focus.
 const focusFirst = () =>
   (
-    dialog.value?.querySelector<HTMLElement>(".modal-body :is(input, select, textarea, button):enabled") ??
+    dialog.value?.querySelector<HTMLElement>(".modal-body :is(input, select, textarea, button:not(.text)):enabled") ??
+    dialog.value?.querySelector<HTMLElement>(".modal-actions button:not(.quiet):enabled") ??
     dialog.value?.querySelector<HTMLElement>(".modal-actions button:enabled") ??
     dialog.value?.querySelector<HTMLElement>("button:enabled")
   )?.focus();

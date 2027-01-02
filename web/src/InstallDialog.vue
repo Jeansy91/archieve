@@ -103,8 +103,8 @@ async function install() {
     <StatusNote v-if="error || adding.error.value" kind="error">{{ error || adding.error.value }}</StatusNote>
 
     <template #actions>
-      <button :disabled="waiting || !ready" @click="install">Installieren</button>
       <button class="quiet" :disabled="waiting" @click="emit('close')">Abbrechen</button>
+      <button :disabled="waiting || !ready" @click="install">Installieren</button>
     </template>
   </ModalDialog>
 </template>

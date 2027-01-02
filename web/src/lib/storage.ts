@@ -1,6 +1,6 @@
 import { reactive } from "vue";
 import { client, type DriveSpace, type InstalledGame } from "./client";
-import { isInstalled } from "./installed";
+import { isInstalled, system } from "./installed";
 
 /** The drive of each games folder. Undefined while unknown, null if it cannot be reached. */
 export const drives = reactive<Record<string, DriveSpace | null | undefined>>({});
@@ -19,6 +19,18 @@ export function loadDrive(folder: string) {
       // A slow answer must not replace a newer one.
       if (latest[folder] === question) drives[folder] = found;
     });
+}
+
+/** The drive of a folder as the system writes it, or the folder while that is unknown. */
+export function rootOf(folder: string) {
+  const root = drives[folder]?.root;
+  if (!root) return folder;
+  return system === "windows" ? root.replace(/\\$/, "") : root;
+}
+
+export function nameOf(folder: string) {
+  const name = drives[folder]?.name;
+  return name ? `${rootOf(folder)} ${name}` : rootOf(folder);
 }
 
 /** What can change the size of a game. Progress does not count. */

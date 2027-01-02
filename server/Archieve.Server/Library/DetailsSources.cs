@@ -18,6 +18,7 @@ public record SourceText(string Source, string Language, string? Summary, string
 public interface IDetailsSource
 {
     string Name { get; }
+    bool IsConfigured => true;
 
     /// <summary>
     /// The details of the entry, if it is one of this shop. Otherwise those of the shop's page that fits to it,

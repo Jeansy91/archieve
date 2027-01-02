@@ -23,6 +23,8 @@ fn main() {
         "update",
         "cancel_install",
         "uninstall",
+        "move_game",
+        "cancel_move",
         "programs_of",
         "choose_program",
         "refresh_starts",

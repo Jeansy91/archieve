@@ -8,7 +8,7 @@ namespace Archieve.Server.Library;
 
 /// <summary>One picture online that an admin can choose.</summary>
 /// <param name="Kind">One of <see cref="GameMedia.Kinds"/>.</param>
-/// <param name="Shop">"Steam", "GOG" or "SteamGridDB".</param>
+/// <param name="Shop">"Steam", "GOG", "IGDB" or "SteamGridDB".</param>
 /// <param name="Title">What the entry is called.</param>
 /// <param name="Preview">The address of a small version, or of the picture itself.</param>
 /// <param name="Full">The address of what is saved.</param>
@@ -104,6 +104,7 @@ public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matc
             {
                 "Steam" => services.GetRequiredService<SteamStore>().PictureAsync(address, ct),
                 "GOG" => services.GetRequiredService<GogCatalog>().PictureAsync(address, ct),
+                "IGDB" => services.GetRequiredService<Igdb>().PictureAsync(address, ct),
                 _ => services.GetRequiredService<SteamGridDb>().PictureAsync(address, ct),
             });
             return picture is { Length: <= (int)PictureStore.MaxBytes } && PictureStore.TypeOf(picture) is not null ? picture : null;
@@ -142,6 +143,8 @@ public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matc
             PictureOffer Steam(string kind, string full, string? preview = null) =>
                 Offer($"steam-{app}", kind, steam.Name, title, preview ?? full, full);
         }
+        if (asked.IgdbId is { } number)
+            return await OfIgdbAsync(scope.ServiceProvider.GetRequiredService<Igdb>(), entry, number, title, failed, ct);
         if (asked.GogId is not { } id)
             return [];
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
@@ -156,6 +159,25 @@ public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matc
 
         PictureOffer Gog(string kind, string full, string preview) => Offer($"gog-{id}", kind, gog.Name, title, preview, full);
     }
+
+    private async Task<List<PictureOffer>> OfIgdbAsync(
+        Igdb igdb, Candidate entry, long number, string title, List<string> failed, CancellationToken ct) =>
+        await AskAsync(igdb.Name, async () =>
+        {
+            if ((entry.Igdb ??= await igdb.ByIdAsync(number, ct)) is not { } known)
+                return [];
+            List<PictureOffer> offers =
+            [
+                .. known.Covers().Take(MaxPerGrid).Select(c => Igdb(GameMedia.CoverKind, c.Full, c.Preview)),
+                .. known.Banners().Take(MaxPerGrid).Select(b => Igdb(PictureStore.Banner, b.Full, b.Preview)),
+                .. known.Logos().Take(MaxPerGrid).Select(l => Igdb(PictureStore.Logo, l, l)),
+                .. known.Shots().Take(MaxPerGrid).Select(s => Igdb(GameMedia.ScreenshotKind, s.Full, s.Preview)),
+            ];
+            return offers;
+
+            PictureOffer Igdb(string kind, string full, string preview) =>
+                Offer($"igdb-{number}", kind, igdb.Name, title, preview, full);
+        }, failed, ct);
 
     private async Task<List<PictureOffer>> AskAsync(
         string name, Func<Task<List<PictureOffer>?>> ask, List<string> failed, CancellationToken ct)
@@ -178,6 +200,6 @@ public partial class PictureOffers(IServiceScopeFactory scopes, GameMatcher matc
             _listed[(game, offer.Id)] = offer;
     }
 
-    [GeneratedRegex(@"^(steam|gog|steamgriddb)-[0-9]{1,19}-[0-9a-f]{12}\z")]
+    [GeneratedRegex(@"^(steam|gog|igdb|steamgriddb)-[0-9]{1,19}-[0-9a-f]{12}\z")]
     private static partial Regex IdPattern();
 }

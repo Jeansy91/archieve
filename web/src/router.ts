@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { inClient } from "./lib/client";
 import { loadSession, manages, session } from "./lib/session";
 import AiView from "./views/AiView.vue";
+import SourcesView from "./views/SourcesView.vue";
 import AccountView from "./views/AccountView.vue";
 import ClientView from "./views/ClientView.vue";
 import ConnectView from "./views/ConnectView.vue";
@@ -83,6 +84,7 @@ export const router = createRouter({
         { path: "ablage", name: "admin-storage", component: ManageStorageView },
         { path: "wuensche", name: "admin-wishes", component: WishesView, props: { admin: true } },
         { path: "nutzer", name: "users", component: UsersView },
+        { path: "quellen", name: "admin-sources", component: SourcesView },
         { path: "ki", name: "ai", component: AiView },
       ],
     },

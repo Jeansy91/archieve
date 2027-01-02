@@ -69,7 +69,13 @@ Auch **Ordner verwalten** in diesem Fenster führt dorthin.
 
 Ein aufgeklappter Ordner zeigt mit einem Balken, wie viel des Laufwerks deine Spiele belegen (**Spiele**), wie viel alles andere belegt (**Anderes**) und wie viel frei ist (**Frei**). Darunter stehen die Spiele im Ordner mit ihrer Größe und wann du sie zuletzt gespielt hast, sortiert nach Größe, **Zuletzt gespielt** oder Name. Bei großen Spielen dauert die Größe einen Moment.
 
-Um Platz zu schaffen, hakst du Spiele an und klickst unter der Liste auf **Deinstallieren**. Sie werden nacheinander entfernt, siehe [Ein Spiel entfernen](#ein-spiel-entfernen). Spiele, die gerade laufen, installiert oder aktualisiert werden, lassen sich nicht anhaken.
+Um Platz zu schaffen, hakst du Spiele an und klickst unter der Liste auf **Deinstallieren**. Sie werden nacheinander entfernt, siehe [Ein Spiel entfernen](#ein-spiel-entfernen). Spiele, die gerade laufen, installiert, aktualisiert oder verschoben werden, lassen sich nicht anhaken.
+
+Um Spiele wie in Steam auf ein anderes Laufwerk zu verschieben, hakst du sie an und klickst auf **Verschieben**. Wähle den Ordner, in den sie sollen. Ein Laufwerk mit zu wenig Platz oder eines, das nicht erreichbar ist, lässt sich nicht wählen. Hast du nur ein Laufwerk, fügst du über **Laufwerk hinzufügen** zuerst ein zweites hinzu.
+
+Die Spiele werden nacheinander verschoben, den Client kannst du währenddessen weiter benutzen. Die Liste, die Leiste links und die Seite des Spiels zeigen, wie weit es ist. Während ein Spiel verschoben wird, kannst du es nicht spielen, aktualisieren oder deinstallieren. Eines, das noch wartet, lässt sich spielen. **Abbrechen** bricht das Verschieben ab.
+
+Das Original wird erst gelöscht, wenn alles kopiert ist. Geht etwas schief, oder wird der Client oder der Computer mittendrin beendet, liegt das Spiel noch in seinem alten Ordner. Die Liste zeigt dann, was passiert ist: **Nochmal** versucht es erneut, **Verwerfen** entfernt die Meldung.
 
 Liegen noch Spiele in einem Ordner, den du geändert oder entfernt hast, stehen sie unter diesem Ordner mit der Markierung **Nicht mehr in der Liste**.
 

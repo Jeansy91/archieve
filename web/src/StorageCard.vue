@@ -7,8 +7,8 @@ import { useAction } from "./lib/action";
 import { told } from "./lib/api";
 import { client, type DriveSpace } from "./lib/client";
 import { formatSize } from "./lib/games";
-import { installed, refresh, system } from "./lib/installed";
-import { drives, loadDrive, measure, outdateSizes, sizes, sizeState } from "./lib/storage";
+import { installed, refresh } from "./lib/installed";
+import { drives, loadDrive, measure, nameOf, outdateSizes, sizes, sizeState } from "./lib/storage";
 
 /** The folders of the list, then those that still hold games although they are not in it anymore. */
 const groups = computed(() => {
@@ -40,7 +40,7 @@ watch(
 );
 
 const contents = (list: Group[]) =>
-  JSON.stringify(list.map((g) => [g.path, g.games.map((game) => [game.id, sizeState(game)])]));
+  JSON.stringify(list.map((g) => [g.path, g.games.map((game) => [game.id, sizeState(game), game.moving?.status])]));
 // As text, because the overview is replaced with every bit of progress.
 watch(
   () => contents(groups.value),
@@ -53,13 +53,6 @@ watch(
   () => groups.value.filter((g) => opened[g.path]).forEach((g) => void measure(g.path, g.games)),
   { immediate: true },
 );
-
-function nameOf(path: string) {
-  const drive = drives[path];
-  if (!drive) return path;
-  const root = system === "windows" ? drive.root.replace(/\\$/, "") : drive.root;
-  return drive.name ? `${root} ${drive.name}` : root;
-}
 
 function spaceOf(path: string) {
   const drive = drives[path];
@@ -256,7 +249,7 @@ async function keep(path: string) {
             </template>
           </template>
 
-          <StorageGames :games="group.games" />
+          <StorageGames :games="group.games" :folder="group.path" @add="add" />
         </div>
       </div>
     </div>

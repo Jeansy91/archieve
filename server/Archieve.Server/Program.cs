@@ -65,6 +65,9 @@ services.AddHostedService(s => s.GetRequiredService<CoverFetcher>());
 services.AddSingleton<SteamLimit>();
 services.AddSingleton<WikimediaLimit>();
 services.AddSingleton<SourcePauses>();
+services.AddSingleton(s => new IgdbSettings(Path.Combine(dataDir, "igdb.json"), s.GetRequiredService<ILogger<IgdbSettings>>()));
+services.AddSingleton<IgdbTokens>();
+services.AddSingleton<IgdbLimit>();
 services.AddSingleton<GameMatcher>();
 services.AddSingleton<PictureOffers>();
 services.AddSingleton<WishList>();
@@ -73,9 +76,12 @@ services.AddSingleton<DeviceHub>();
 AddCoverSource<SteamGridDb>();
 AddCoverSource<GogCatalog>();
 AddCoverSource<SteamStore>();
+// Redirects would carry the secret or the token elsewhere.
+WithoutRedirects(AddCoverSource<Igdb>());
 // Steam comes first here, because its texts are in German.
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IDetailsSource>(s => s.GetRequiredService<GogCatalog>());
+services.AddTransient<IDetailsSource>(s => s.GetRequiredService<Igdb>());
 // Wikimedia asks programs to say what they are and where to reach their makers.
 services.AddHttpClient<Wikipedia>(c =>
 {
@@ -83,6 +89,7 @@ services.AddHttpClient<Wikipedia>(c =>
     c.DefaultRequestHeaders.UserAgent.ParseAdd("Archieve/1.0 (self-hosted game library; +https://github.com/Jeansy91/archieve)");
 }).RemoveAllLoggers();
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamStore>());
+services.AddTransient<IArtSource>(s => s.GetRequiredService<Igdb>());
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());
 services.AddSingleton(s => new AiSettings(Path.Combine(dataDir, "ai.json"), s.GetRequiredService<ILogger<AiSettings>>()));
 services.AddSingleton<AiClient>();
@@ -186,6 +193,7 @@ DownloadEndpoints.Map(api);
 ClientEndpoints.Map(api);
 ExtraEndpoints.Map(api);
 AiEndpoints.Map(api);
+IgdbEndpoints.Map(api);
 MatchEndpoints.Map(api);
 PictureEndpoints.Map(api);
 WishEndpoints.Map(api);
@@ -215,28 +223,31 @@ async Task ScanAfterRestoreAsync()
 }
 
 void AddAiClient(string name, TimeSpan timeout) =>
-    services.AddHttpClient(name, c =>
+    WithoutRedirects(services.AddHttpClient(name, c =>
         {
             c.Timeout = timeout;
             c.MaxResponseContentBufferSize = AiClient.MaxResponseBytes;
-        })
-        .ConfigurePrimaryHttpMessageHandler((handler, _) =>
+        }))
+        .RemoveAllLoggers();
+
+static IHttpClientBuilder WithoutRedirects(IHttpClientBuilder client) =>
+    client.ConfigurePrimaryHttpMessageHandler((handler, _) =>
         {
             if (handler is HttpClientHandler client)
                 client.AllowAutoRedirect = false;
             else if (handler is SocketsHttpHandler sockets)
                 sockets.AllowAutoRedirect = false;
-        })
-        .RemoveAllLoggers();
+        });
 
-void AddCoverSource<T>() where T : class, ICoverSource
+IHttpClientBuilder AddCoverSource<T>() where T : class, ICoverSource
 {
-    services.AddHttpClient<T>(c =>
+    var client = services.AddHttpClient<T>(c =>
     {
         c.Timeout = TimeSpan.FromSeconds(30);
         c.MaxResponseContentBufferSize = PictureStore.MaxBytes;
     }).RemoveAllLoggers();
     services.AddTransient<ICoverSource>(s => s.GetRequiredService<T>());
+    return client;
 }
 
 public partial class Program;

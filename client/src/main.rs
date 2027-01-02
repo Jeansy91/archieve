@@ -312,6 +312,26 @@ async fn uninstall(id: String, games: State<'_, Arc<Games>>) -> Result<(), Strin
     games.uninstall(&id).await
 }
 
+/// Returns at once. How it goes is part of `games`.
+#[tauri::command]
+async fn move_game(
+    id: String,
+    folder: PathBuf,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<(), String> {
+    background(&games, move |games| games.prepare_move(&id, &folder)).await??;
+    let _ = app.emit("games", ());
+    let games = games.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || games.run_moves());
+    Ok(())
+}
+
+#[tauri::command]
+fn cancel_move(id: String, games: State<'_, Arc<Games>>) {
+    games.cancel_move(&id);
+}
+
 #[tauri::command]
 async fn programs_of(id: String, games: State<'_, Arc<Games>>) -> Result<Vec<String>, String> {
     background(&games, move |games| games.programs(&id)).await?
@@ -498,6 +518,8 @@ fn main() {
             update,
             cancel_install,
             uninstall,
+            move_game,
+            cancel_move,
             programs_of,
             choose_program,
             refresh_starts,
@@ -536,6 +558,8 @@ fn main() {
                 agent.notify_one();
             }));
             app.manage(games.clone());
+            let tidied = games.clone();
+            tauri::async_runtime::spawn_blocking(move || tidied.clear_leftovers(None));
             let host = shell::App(app.handle().clone());
             let orders = Arc::new(Orders::load(&folder, games, connection, wake, host));
             app.manage(orders.clone());

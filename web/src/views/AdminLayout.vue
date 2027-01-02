@@ -15,6 +15,7 @@ const links = computed(() => [
   { to: "/verwaltung/ablage", title: "Ablage", on: route.name === "admin-storage" },
   { to: "/verwaltung/wuensche", title: "Wünsche", on: route.name === "admin-wishes", count: wishNews.waiting },
   { to: "/verwaltung/nutzer", title: "Nutzer", on: route.name === "users" },
+  { to: "/verwaltung/quellen", title: "Quellen", on: route.name === "admin-sources" },
   { to: "/verwaltung/ki", title: "KI", on: route.name === "ai" },
 ]);
 

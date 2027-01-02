@@ -1,7 +1,7 @@
 import { reactive, watch } from "vue";
 import { api, type GameVersions } from "./api";
 import { inClient, type InstalledGame } from "./client";
-import { installed, isInstalled, system } from "./installed";
+import { dueMove, installed, isInstalled, system } from "./installed";
 import { session } from "./session";
 
 /** The newest version of each game for this computer, as far as the server has told. */
@@ -16,7 +16,7 @@ export function noteVersions(id: string, { versions }: GameVersions) {
 
 /** What an installed game can be updated to. Null if nothing, or if an update is already under way. */
 export function updateOf(game: InstalledGame) {
-  if (!isInstalled(game) || game.update || !newest.has(game.id)) return null;
+  if (!isInstalled(game) || game.update || dueMove(game) || !newest.has(game.id)) return null;
   const version = newest.get(game.id)!;
   return version?.toLowerCase() === game.version?.toLowerCase() ? null : { version };
 }

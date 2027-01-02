@@ -1,6 +1,6 @@
 # Beschreibungen von einer KI
 
-Das ist freiwillig. Eine KI kann aus den Texten von Steam, GOG und Wikipedia Beschreibungen schreiben, für alle Spiele im gleichen Aufbau, auf Deutsch und Englisch.
+Das ist freiwillig. Eine KI kann aus den Texten von Steam, GOG und Wikipedia, und von [IGDB](metadata.md#igdb), wenn du es einrichtest, Beschreibungen schreiben, für alle Spiele im gleichen Aufbau, auf Deutsch und Englisch.
 
 ![Die Seite für die KI](../../screenshots/ai-light.webp)
 
@@ -22,7 +22,7 @@ Das läuft im Hintergrund, ein Spiel nach dem anderen. Ist das Limit des Anbiete
 
 ## Was gesendet wird
 
-An den gewählten Anbieter gehen Titel, Edition und die Texte von Steam, GOG und Wikipedia. Sonst nichts.
+An den gewählten Anbieter gehen Titel, Edition und die Texte von Steam, GOG, Wikipedia und IGDB. Sonst nichts.
 
 Der Schlüssel liegt nur in `/data/ai.json`, nicht in der Datenbank und damit nicht in den [Sicherungen](backup-and-updates.md). Änderst du den Anbieter oder die Adresse, musst du ihn neu eingeben.
 

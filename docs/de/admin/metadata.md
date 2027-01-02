@@ -4,7 +4,7 @@ Archieve sucht zu jedem Spiel ein Cover, Banner, Logo, Screenshots, Genre, Entwi
 
 ## Zuordnung
 
-Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Alles, was aus dem Netz kommt, folgt diesem Eintrag, außer ein Admin [wählt Bilder von Hand](#bilder-von-hand-auswählen).
+Archieve sucht zu jedem Spiel den passenden Eintrag bei Steam und GOG und, wenn kein Shop es hat, bei Wikidata. Hast du [IGDB](#igdb) eingerichtet, hilft es bei Spielen, die danach noch unsicher sind. Alles, was aus dem Netz kommt, folgt diesem Eintrag, außer ein Admin [wählt Bilder von Hand](#bilder-von-hand-auswählen).
 
 Bei einer großen Bibliothek kann die erste Zuordnung eine Stunde oder länger dauern, weil Steam und Wikidata die Zahl der Anfragen begrenzen. Sie läuft von selbst im Hintergrund weiter.
 
@@ -15,7 +15,7 @@ Admins finden unsichere Spiele unter **Verwaltung** > **Spiele** > **Nicht zugeo
 
 ### Welche Einträge sind dieses Spiel
 
-Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zum Beispiel die von Steam und von GOG. Fehlt deiner, suche nach einem anderen Begriff oder füge die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata ein. Titel und Ordner des Spiels bleiben.
+Markiere alle richtigen Einträge, auch von mehreren Shops, höchstens fünf, zum Beispiel die von Steam und von GOG. Fehlt deiner, suche nach einem anderen Begriff oder füge die Adresse einer Seite bei Steam, GOG, Wikipedia oder Wikidata ein. Ist [IGDB](#igdb) eingerichtet, werden seine Einträge auch bei jedem Spiel angeboten, und Adressen wie `https://www.igdb.com/games/...` gehen ebenfalls. Titel und Ordner des Spiels bleiben.
 
 - Markierst du nichts, sucht Archieve für dieses Spiel nichts mehr. Es gilt als zugeordnet und lässt sich freigeben.
 - **Automatisch suchen** gibt ein Spiel, über das du entschieden hast, wieder an Archieve.
@@ -46,7 +46,8 @@ Archieve nimmt das erste, das es findet:
 1. das Cover im Ordner des Spiels
 2. SteamGridDB, wenn du einen Schlüssel einträgst
 3. Steam oder GOG, aus den Einträgen für die Bilder
-4. sonst eine Zeichnung
+4. [IGDB](#igdb), wenn das Spiel dort einen Eintrag hat
+5. sonst eine Zeichnung
 
 SteamGridDB hat die größte Auswahl, auch für alte Spiele. Der Schlüssel ist kostenlos: Melde dich auf [steamgriddb.com](https://www.steamgriddb.com) an, erstelle ihn in den Einstellungen unter **API** und trage ihn in die `.env` ein:
 
@@ -57,6 +58,25 @@ ARCHIEVE_STEAMGRIDDB_KEY=dein-schluessel
 Starte danach mit `docker compose up -d` neu.
 
 Nach dem Hinzufügen vieler Spiele erscheinen die Cover nach und nach, weil Steam nur wenige Anfragen erlaubt. Für die Angaben braucht Archieve etwa eine Minute für zehn Spiele.
+
+## IGDB
+
+[IGDB](https://www.igdb.com) ist eine zusätzliche Quelle, wenn du willst. Ohne sie ändert sich nichts. Sie ist nur für nicht kommerzielle Nutzung kostenlos, und du brauchst eine kostenlose Anwendung bei Twitch:
+
+1. Du brauchst ein Twitch-Konto mit Zwei-Faktor-Authentifizierung.
+2. Registriere unter [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps) eine Anwendung, mit `https://localhost` als **OAuth Redirect URL** und **Vertraulich** (Confidential) als Client-Typ.
+3. Kopiere die **Client-ID** und erzeuge mit **New Secret** ein Geheimnis.
+4. Öffne als Admin **Verwaltung** > **Quellen**, trage beides in der Karte **IGDB** ein und speichere. Archieve prüft den Zugang beim Speichern.
+
+- Gleich danach werden alle unsicheren Spiele neu gesucht. Später fragt Archieve IGDB von selbst nur für Spiele, die nach Steam, GOG und Wikidata noch unsicher sind.
+- IGDB führt auch zum richtigen Eintrag bei Steam oder GOG, wenn ein Spiel dort anders heißt.
+- Sichere Zuordnungen und von dir gewählte Einträge ändern sich dadurch nie.
+- Aus seinen Einträgen kommen ein englischer Text (kein deutscher), Genre, Entwickler, Jahr, Cover, Banner, Logo und Gameplay-Bilder. Von selbst nimmt Archieve sie nur aus dem IGDB-Eintrag eines Spiels.
+
+Der Zugang liegt im Klartext in `/data/igdb.json`, lesbar nur auf dem Server. Er steht nicht in der Datenbank und nicht in ihren Sicherungen, und die Oberfläche zeigt ihn nie wieder an. Lehnt Twitch ihn später ab, ist IGDB aus, und die Seite **Quellen** sagt das. [Wünsche](wishes.md) nutzen IGDB nicht.
+
+> [!NOTE]
+> Die Verbindung zu IGDB ist bisher mit nachgestellten Antworten getestet. Melde dich bitte, wenn sie nicht funktioniert.
 
 ## Was im Ordner liegt
 
@@ -87,7 +107,7 @@ Eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler und Beschreibungen. D
 |---|---|
 | `title`, `edition`, `year`, `genre`, `developer` | wie auf der Seite gezeigt |
 | `description`, `description_en` | deutscher und englischer Text in Markdown. Änderst du ihn, gilt er als dein eigener und wird nie überschrieben. |
-| `source` | der Eintrag, zum Beispiel `<source match="manual">steam:400</source>`. Mehrere sind möglich: Der erste geht vor und gibt Genre, Entwickler und Jahr vor, die anderen ergänzen Texte. |
+| `source` | der Eintrag, zum Beispiel `<source match="manual">steam:400</source>`, bei IGDB `igdb:<Nummer>`. Mehrere sind möglich: Der erste geht vor und gibt Genre, Entwickler und Jahr vor, die anderen ergänzen Texte. |
 | `picturesource` | freiwillig, Einträge für die Bilder, zum Beispiel `<picturesource>gog:9</picturesource>`, auch mehrere. Fehlt es oder ist es leer, folgen die Bilder den Texten. |
 | `picked` | schreibt Archieve: [von Hand gewählte](#bilder-von-hand-auswählen) Arten von Bildern, zum Beispiel `<picked kind="cover">…</picked>` |
 | `startfiles` | welche Dateien das Spiel starten, siehe unten |
@@ -115,7 +135,7 @@ Der Pfad gilt ab dem Ordner des installierten Spiels. `linux` und `mac` gehen ge
 
 ## Beschreibungen
 
-Archieve sammelt deutsche und englische Texte von Steam, GOG und Wikipedia, soweit sie zu den Einträgen gehören, und zeigt den ersten davon aufgeräumt an. Jeder Nutzer wählt eine [Sprache](../user/account.md#sprache-der-beschreibungen).
+Archieve sammelt deutsche und englische Texte von Steam, GOG und Wikipedia, dazu englische von [IGDB](#igdb), soweit sie zu den Einträgen gehören, und zeigt den ersten davon aufgeräumt an. Jeder Nutzer wählt eine [Sprache](../user/account.md#sprache-der-beschreibungen).
 
 Mit **Beschreibung bearbeiten** auf dem Reiter **Metadaten** schreiben Admins einen eigenen Text in Markdown. Der gefundene bleibt gespeichert und lässt sich jederzeit zurückholen. Eine [KI](ai-texts.md) kann aus den Quellen einheitliche Texte schreiben.
 

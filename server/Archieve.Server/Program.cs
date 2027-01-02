@@ -24,6 +24,17 @@ if (args is ["--healthcheck"])
     }
 }
 
+// For the only admin who lost the phone. Works next to the running server.
+if (args is ["--reset-two-factor", ..])
+{
+    if (args.Length != 2)
+    {
+        Console.WriteLine("Usage: dotnet Archieve.Server.dll --reset-two-factor <name>");
+        return 1;
+    }
+    return await TwoFactorReset.RunAsync(args[1], Environment.GetEnvironmentVariable("ARCHIEVE_DATA") ?? "data", Console.Out);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
 
@@ -104,6 +115,8 @@ services.AddHostedService<DetailsBackground>();
 services.AddHostedService<WriterBackground>();
 services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 services.AddSingleton<SetupToken>();
+services.AddSingleton<TwoFactorGuard>();
+services.AddScoped<TwoFactor>();
 services.Configure<PasswordHasherOptions>(o => o.IterationCount = 210_000);
 services.AddProblemDetails();
 
@@ -187,6 +200,7 @@ var api = app.MapGroup("/api");
 api.MapGet("/health", () => Results.Ok());
 AccountEndpoints.Map(api);
 AdminEndpoints.Map(api);
+TwoFactorEndpoints.Map(api);
 LibraryEndpoints.Map(api);
 ManageEndpoints.Map(api);
 StorageEndpoints.Map(api);

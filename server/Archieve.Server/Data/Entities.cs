@@ -16,7 +16,21 @@ public class User
 
     public DateTime CreatedAt { get; init; }
 
+    /// <summary>Base32 secret of the two-factor sign-in, null while it is off.</summary>
+    public string? TotpSecret { get; set; }
+
+    /// <summary>The time step of the last accepted code, so that none is accepted twice.</summary>
+    public long? TotpLastStep { get; set; }
+
     public static string KeyFor(string name) => name.Trim().ToLowerInvariant();
+}
+
+/// <summary>Replaces a time-based code once, for a lost phone. Only its hash is stored.</summary>
+public class RecoveryCode
+{
+    public Guid Id { get; init; } = Guid.CreateVersion7();
+    public Guid UserId { get; init; }
+    public required string CodeHash { get; init; }
 }
 
 /// <summary>A signed-in browser or client. Only the hash of its token is stored.</summary>

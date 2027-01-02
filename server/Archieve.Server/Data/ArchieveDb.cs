@@ -9,6 +9,7 @@ namespace Archieve.Server.Data;
 public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(options)
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<RecoveryCode> RecoveryCodes => Set<RecoveryCode>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<Invite> Invites => Set<Invite>();
     public DbSet<Game> Games => Set<Game>();
@@ -21,6 +22,7 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
     {
         model.Entity<User>().HasIndex(u => u.NameKey).IsUnique();
         model.Entity<User>().Property(u => u.DescriptionLanguage).HasDefaultValue("de");
+        model.Entity<RecoveryCode>().HasOne<User>().WithMany().HasForeignKey(c => c.UserId);
         model.Entity<Session>().HasIndex(s => s.TokenHash).IsUnique();
         model.Entity<Invite>().HasIndex(i => i.TokenHash).IsUnique();
         model.Entity<Game>().HasIndex(g => g.Folder).IsUnique();

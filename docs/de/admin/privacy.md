@@ -24,6 +24,7 @@ Bilder und Texte werden einmal geladen und kommen danach von deinem Server. Die 
 ## Was gespeichert wird
 
 - **Passwörter** nur als Prüfwert (PBKDF2).
+- **Der Schlüssel der Zwei-Faktor-Anmeldung** im Klartext in der Datenbank, weil der Server daraus die Codes berechnet. Wiederherstellungscodes nur als Prüfwert.
 - **Anmeldungen** gelten 30 Tage und verlängern sich bei Nutzung. Wer sein Passwort ändert, meldet damit alle anderen Geräte ab.
 - **Einladungen** gelten 7 Tage und für ein Konto.
 - **Wünsche** mit den Namen derer, die sie teilen. Die Namen sehen nur Admins.

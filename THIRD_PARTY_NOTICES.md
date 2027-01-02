@@ -10,7 +10,7 @@ Archieve is licensed under the [GNU Affero General Public License v3.0](LICENSE)
 
 ## Web app, also in the client
 
-- [Vue](https://vuejs.org) and [Vue Router](https://router.vuejs.org) (MIT), [markdown-it](https://github.com/markdown-it/markdown-it) (MIT)
+- [Vue](https://vuejs.org) and [Vue Router](https://router.vuejs.org) (MIT), [markdown-it](https://github.com/markdown-it/markdown-it) (MIT), [uqr](https://github.com/unjs/uqr) (MIT)
 - [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0)
 - [Archivo](https://github.com/Omnibus-Type/Archivo), © The Archivo Project Authors (SIL Open Font License 1.1)
 

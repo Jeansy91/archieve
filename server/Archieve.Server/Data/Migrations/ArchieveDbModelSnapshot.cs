@@ -294,6 +294,26 @@ namespace Archieve.Server.Data.Migrations
                     b.ToTable("Invites");
                 });
 
+            modelBuilder.Entity("Archieve.Server.Data.RecoveryCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RecoveryCodes");
+                });
+
             modelBuilder.Entity("Archieve.Server.Data.Session", b =>
                 {
                     b.Property<Guid>("Id")
@@ -351,6 +371,12 @@ namespace Archieve.Server.Data.Migrations
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("TotpLastStep")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TotpSecret")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -476,6 +502,15 @@ namespace Archieve.Server.Data.Migrations
                     b.Navigation("Device");
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("Archieve.Server.Data.RecoveryCode", b =>
+                {
+                    b.HasOne("Archieve.Server.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Archieve.Server.Data.Session", b =>

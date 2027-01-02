@@ -31,8 +31,8 @@ async function toggle() {
   if (open.value) return;
   await nextTick();
   update();
-  // The top bar covers the upper edge of the window.
-  const edge = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar")) || 0;
+  // The top bar and a game's slim banner cover the upper edge of the window, see style.css.
+  const edge = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
   if (root.value!.getBoundingClientRect().top < edge) root.value!.scrollIntoView({ block: "nearest" });
 }
 

@@ -130,6 +130,19 @@ watch(
           </div>
         </div>
       </div>
+      <!-- Shows under the top bar once the banner has scrolled away. The h1 names the page already. -->
+      <div class="title-bar" aria-hidden="true">
+        <img v-if="game.pictures[0]" :src="game.pictures[0]" alt="" />
+        <GamePicture v-else :game="game" wide />
+        <div class="planes">
+          <div>
+            <b>{{ game.title }}</b>
+          </div>
+          <div>
+            <strong>{{ formatSize(game.size) }}</strong>
+          </div>
+        </div>
+      </div>
       <div class="about">
         <div>
           <GameInstall v-if="inClient" :id="id" :title="game.title" :versions="content" :is-ready="game.isReady !== false" />

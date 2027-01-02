@@ -68,7 +68,7 @@ public class WikipediaRemovalTests
             Assert.True(++runs < 5);
     }
 
-    private static string Nfo(TestServer server) => File.ReadAllText(Path.Combine(server.Games, "Alpha (2000)", "game.nfo"));
+    private static string Nfo(TestServer server) => File.ReadAllText(Path.Join(server.Games, "Alpha (2000)", "game.nfo"));
 
     [Fact]
     public async Task Nothing_is_asked_of_Wikipedia()
@@ -171,7 +171,7 @@ public class WikipediaRemovalTests
 
         var page = await PageAsync(admin, id);
         Assert.Equal(
-            hasOther ? ("Text german.", "steam:1") : ((string?)null, (string?)null), (page.Description, page.DescriptionSources));
+            hasOther ? ("Text german.", "steam:1") : (null, null), (page.Description, page.DescriptionSources));
         Assert.DoesNotContain("Aus Wikipedia.", Nfo(server));
     }
 
@@ -206,9 +206,9 @@ public class WikipediaRemovalTests
     {
         var writer = new FakeWriter();
         await using var server = new TestServer(web: Web(), writer: writer);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Alpha (2000)")).FullName;
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Alpha (2000)")).FullName;
         // With the hash of the text, as Archieve writes found texts.
-        await File.WriteAllTextAsync(Path.Combine(folder, "game.nfo"),
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"),
             $"<game>{sources}<description hash=\"de2b48013991\">Aus Wikipedia.</description><descriptionsources>{Article}</descriptionsources></game>", Ct);
         var (admin, id) = await LoadedAsync(server);
 

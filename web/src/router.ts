@@ -16,6 +16,7 @@ import LibraryView from "./views/LibraryView.vue";
 import MatchView from "./views/MatchView.vue";
 import AdminLayout from "./views/AdminLayout.vue";
 import ManageGamesView from "./views/ManageGamesView.vue";
+import ManageStorageView from "./views/ManageStorageView.vue";
 import ManageGameView from "./views/ManageGameView.vue";
 import ManageMetadataView from "./views/ManageMetadataView.vue";
 import ManageVersionsView from "./views/ManageVersionsView.vue";
@@ -81,6 +82,7 @@ export const router = createRouter({
           ],
         },
         { path: "spiele/:id/zuordnung", name: "match", component: MatchView, props: true },
+        { path: "spieldateien", name: "admin-storage", component: ManageStorageView },
         { path: "wuensche", name: "admin-wishes", component: WishesView, props: { admin: true } },
         { path: "nutzer", name: "users", component: UsersView },
         { path: "quellen", name: "admin-sources", component: SourcesView },

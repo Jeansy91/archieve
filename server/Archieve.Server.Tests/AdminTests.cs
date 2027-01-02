@@ -56,9 +56,11 @@ public class AdminTests
         var admin = await server.CreateAdminAsync();
         var (member, _) = await server.CreateMemberAsync(admin, "Mia");
 
-        var asMember = await member.SendAsync(new HttpRequestMessage(new HttpMethod(method), url), Ct);
+        using var memberRequest = new HttpRequestMessage(new HttpMethod(method), url);
+        var asMember = await member.SendAsync(memberRequest, Ct);
         Assert.Equal(HttpStatusCode.Forbidden, asMember.StatusCode);
-        var asStranger = await server.CreateClient().SendAsync(new HttpRequestMessage(new HttpMethod(method), url), Ct);
+        using var strangerRequest = new HttpRequestMessage(new HttpMethod(method), url);
+        var asStranger = await server.CreateClient().SendAsync(strangerRequest, Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, asStranger.StatusCode);
     }
 

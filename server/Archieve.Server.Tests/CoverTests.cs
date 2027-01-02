@@ -14,7 +14,7 @@ public class CoverTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static string AddGame(TestServer server, string folder) =>
-        Directory.CreateDirectory(Path.Combine(server.Games, folder)).FullName;
+        Directory.CreateDirectory(Path.Join(server.Games, folder)).FullName;
 
     /// <summary>Scans and waits until the background work is done.</summary>
     private static async Task<LibraryInfo> ScanAsync(HttpClient admin)
@@ -29,7 +29,7 @@ public class CoverTests
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
         var folder = AddGame(server, "Anno 1404");
-        await File.WriteAllBytesAsync(Path.Combine(folder, "Cover.JPG"), Jpeg, Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "Cover.JPG"), Jpeg, Ct);
 
         var first = Assert.Single((await ScanAsync(admin)).Games).Cover!;
         var response = await admin.GetAsync(first, Ct);
@@ -38,12 +38,12 @@ public class CoverTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync(first, Ct)).StatusCode);
 
         // A new picture needs a new address, because browsers keep the old one.
-        await File.WriteAllBytesAsync(Path.Combine(folder, "Cover.JPG"), Png, Ct);
+        await File.WriteAllBytesAsync(Path.Join(folder, "Cover.JPG"), Png, Ct);
         var second = Assert.Single((await ScanAsync(admin)).Games).Cover!;
         Assert.NotEqual(first, second);
         Assert.Equal("image/png", (await admin.GetAsync(second, Ct)).Content.Headers.ContentType!.MediaType);
 
-        File.Delete(Path.Combine(folder, "Cover.JPG"));
+        File.Delete(Path.Join(folder, "Cover.JPG"));
         Assert.Null(Assert.Single((await ScanAsync(admin)).Games).Cover);
     }
 
@@ -52,7 +52,7 @@ public class CoverTests
     {
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
-        await File.WriteAllTextAsync(Path.Combine(AddGame(server, "Anno 1404"), "cover.jpg"), "<script>", Ct);
+        await File.WriteAllTextAsync(Path.Join(AddGame(server, "Anno 1404"), "cover.jpg"), "<script>", Ct);
 
         var game = Assert.Single((await ScanAsync(admin)).Games);
         Assert.Null(game.Cover);

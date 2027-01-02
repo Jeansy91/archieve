@@ -16,7 +16,7 @@ public class PackageTests
         var day = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         foreach (var name in files)
         {
-            var file = Path.Combine(server.Games, "Balatro (2024)", name);
+            var file = Path.Join(server.Games, "Balatro (2024)", name);
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             File.WriteAllText(file, name);
             File.SetLastWriteTimeUtc(file, day = day.AddDays(1));
@@ -91,7 +91,7 @@ public class PackageTests
         Assert.Equal("b7 v2.3 v2.1", await OrderAsync(await admin.GetAsync($"{url}/versions", Ct)));
         Assert.Equal("v2.3 v2.1 b7", await OrderAsync(await SortAsync(admin, "v2.3", "V2.1", "b7", "gibt es nicht")));
 
-        File.WriteAllText(Path.Combine(server.Games, "Balatro (2024)", "v2.4.7z"), "neu");
+        File.WriteAllText(Path.Join(server.Games, "Balatro (2024)", "v2.4.7z"), "neu");
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         Assert.Equal("v2.4 v2.3 v2.1 b7", await OrderAsync(await admin.GetAsync($"{url}/versions", Ct)));
         Assert.Equal("v2.4 b7 v2.3 v2.1", await OrderAsync(await SortAsync(admin, null)));
@@ -165,7 +165,7 @@ public class PackageTests
         var (client, url) = await AddGameAsync(server, "v1.7z");
         Assert.Equal(HttpStatusCode.Unauthorized, (await server.CreateClient().GetAsync($"{url}/versions", Ct)).StatusCode);
 
-        Directory.Delete(Path.Combine(server.Games, "Balatro (2024)"), recursive: true);
+        Directory.Delete(Path.Join(server.Games, "Balatro (2024)"), recursive: true);
         Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync($"{url}/versions", Ct)).StatusCode);
     }
 }

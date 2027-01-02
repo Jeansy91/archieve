@@ -1,5 +1,6 @@
 namespace Archieve.Server.Library;
 
+/// <summary>One file of a package that a client can download.</summary>
 /// <param name="Path">Relative to the package, with "/" between folders.</param>
 /// <param name="Version">Changes with the file, so a client knows what it has to fetch again.</param>
 public record GameFile(string Path, long Size, string Version);
@@ -19,6 +20,7 @@ public class GameFiles(GamesFolder folder)
     public static IEnumerable<FileInfo> LooseFiles(DirectoryInfo root) =>
         root.EnumerateFiles("*", Everything).Where(f => !GamePackages.IsExtra(PathIn(root, f).Split('/')[0]));
 
+    /// <summary>The files of one package of a game.</summary>
     /// <param name="game">The key of the game, see <see cref="GamesFolder"/>.</param>
     /// <param name="package">See <see cref="GamePackage.Name"/>.</param>
     /// <returns>Null if the game has no such package.</returns>
@@ -38,6 +40,13 @@ public class GameFiles(GamesFolder folder)
             .Select(f => new GameFile(PathIn(root, f), f.Length, VersionOf(f)))
             .OrderBy(f => f.Path, StringComparer.Ordinal)];
     }
+
+    /// <summary>
+    /// Opens a file for a download, others may still change or delete it. The caller disposes the stream,
+    /// which "Results.File" does after sending it.
+    /// </summary>
+    public static FileStream OpenShared(FileInfo file) =>
+        new(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, useAsync: true);
 
     /// <summary>Returns null if the package has no such file.</summary>
     public FileInfo? Find(string game, string package, string path) => Locate(game, package) switch
@@ -67,7 +76,7 @@ public class GameFiles(GamesFolder folder)
             if (part is "" or "." or ".." || part.Contains('\0') || part.Contains(Path.DirectorySeparatorChar)
                 || part.Contains(Path.VolumeSeparatorChar) && OperatingSystem.IsWindows())
                 return null;
-            var next = Path.Combine(current.FullName, part);
+            var next = Path.Join(current.FullName, part);
             current = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
             if (!current.Exists || current.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 return null;

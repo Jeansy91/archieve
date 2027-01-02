@@ -49,7 +49,7 @@ public class GamePageTests
     {
         var admin = await server.CreateAdminAsync();
         foreach (var title in titles)
-            Directory.CreateDirectory(Path.Combine(server.Games, title));
+            Directory.CreateDirectory(Path.Join(server.Games, title));
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         return admin;
     }

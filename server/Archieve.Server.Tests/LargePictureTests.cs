@@ -55,10 +55,10 @@ public class LargePictureTests
     /// <param name="obstacle">Keeps the pictures out of the folder, so that they lie in the data folder alone.</param>
     private static async Task<(HttpClient Admin, Guid Id)> OldAsync(TestServer server, FakeWeb web, bool obstacle = false)
     {
-        var folder = Directory.CreateDirectory(Path.Combine(server.Games, "Alpha")).FullName;
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Alpha")).FullName;
         // Rights would not stop the tests if they run as root. A file of the same name stops everyone.
         if (obstacle)
-            await File.WriteAllTextAsync(Path.Combine(folder, "Screenshots"), "x", Ct);
+            await File.WriteAllTextAsync(Path.Join(folder, "Screenshots"), "x", Ct);
         for (var n = 2; n <= 3; n++)
             web[$"{Host}/large{n}.jpg"] = $"bild:small{n}";
         var admin = await server.CreateAdminAsync();
@@ -93,10 +93,10 @@ public class LargePictureTests
     }
 
     private static string Shot(TestServer server, int number) =>
-        Path.Combine(server.Games, "Alpha", "Screenshots", $"{number:00}.jpg");
+        Path.Join(server.Games, "Alpha", "Screenshots", $"{number:00}.jpg");
 
     private static string[] InFolder(TestServer server) =>
-        [.. Directory.GetFiles(Path.Combine(server.Games, "Alpha", "Screenshots"))
+        [.. Directory.GetFiles(Path.Join(server.Games, "Alpha", "Screenshots"))
             .Select(f => Encoding.UTF8.GetString(File.ReadAllBytes(f)[FakeWeb.Picture.Length..])).Order()];
 
     // The pictures without the banner, as the page shows them.
@@ -115,7 +115,7 @@ public class LargePictureTests
     public async Task All_pictures_of_steam_are_the_large_ones()
     {
         await using var server = new TestServer(web: Web());
-        Directory.CreateDirectory(Path.Combine(server.Games, "Alpha"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Alpha"));
         var admin = await server.CreateAdminAsync();
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         var id = Assert.Single((await TestServer.WaitForBackgroundAsync(admin)).Games).Id;
@@ -146,7 +146,7 @@ public class LargePictureTests
             web[$"images.gog-statics.com/large{n}.jpg"] = $"bild:large{n}";
         }
         await using var server = new TestServer(web: web);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Alpha"));
+        Directory.CreateDirectory(Path.Join(server.Games, "Alpha"));
         var admin = await server.CreateAdminAsync();
         (await admin.PostAsync("/api/library/scan", null, Ct)).EnsureSuccessStatusCode();
         var id = Assert.Single((await TestServer.WaitForBackgroundAsync(admin)).Games).Id;
@@ -278,7 +278,7 @@ public class LargePictureTests
     {
         var folder = Directory.CreateTempSubdirectory("archieve-migration-").FullName;
         var options = new DbContextOptionsBuilder<ArchieveDb>()
-            .UseSqlite($"Data Source={Path.Combine(folder, "archieve.db")};Pooling=False").Options;
+            .UseSqlite($"Data Source={Path.Join(folder, "archieve.db")};Pooling=False").Options;
         await using (var db = new ArchieveDb(options))
         {
             await db.GetService<IMigrator>().MigrateAsync("20270101181724_Bilderauswahl", Ct);

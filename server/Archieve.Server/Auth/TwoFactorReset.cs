@@ -9,10 +9,11 @@ namespace Archieve.Server.Auth;
 /// </summary>
 public static class TwoFactorReset
 {
+    /// <summary>Turns the two-factor sign-in of one account off.</summary>
     /// <returns>The exit code.</returns>
     public static async Task<int> RunAsync(string name, string dataDir, TextWriter output)
     {
-        var database = Path.Combine(Path.GetFullPath(dataDir), "archieve.db");
+        var database = Path.Join(Path.GetFullPath(dataDir), "archieve.db");
         if (!File.Exists(database))
         {
             output.WriteLine($"There is no database at {database}. Check ARCHIEVE_DATA.");

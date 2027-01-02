@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
+/// <summary>A sign-in with name and password.</summary>
 /// <param name="Code">Time-based or recovery code, for accounts with two-factor sign-in.</param>
 public record Credentials(string? Name, string? Password, string? Code = null);
 public record RegisterRequest(string? Token, string? Name, string? Password);
@@ -15,6 +16,7 @@ public record UserInfo(Guid Id, string Name, bool IsAdmin, DateTime CreatedAt, s
     public static UserInfo From(User u) =>
         new(u.Id, u.Name, u.IsAdmin, u.CreatedAt, u.DescriptionLanguage, u.TotpSecret is not null);
 }
+/// <summary>The language the signed-in user wants to read descriptions in.</summary>
 /// <param name="Language">"de" or "en".</param>
 public record LanguageChange(string? Language);
 public record Status(bool SetupRequired, UserInfo? User);

@@ -5,10 +5,12 @@ using SharpCompress.Readers;
 
 namespace Archieve.Server.Library;
 
+/// <summary>A program that could start the game.</summary>
 /// <param name="Path">Relative to the installed game, with "/".</param>
 /// <param name="IsHelper">Setup, uninstaller, crash reporter and the like.</param>
 public record StartCandidate(string Path, bool IsHelper);
 
+/// <summary>The programs found in a game.</summary>
 /// <param name="IsComplete">False: an archive could not be looked into.</param>
 public record StartCandidateList(List<StartCandidate> Files, bool IsComplete);
 
@@ -26,6 +28,7 @@ public class StartCandidates(GamePackages packages, GameFiles files, ILogger<Sta
 
     private static readonly string[] HelperFolders = ["redist", "directx", "dotnet", "prerequisites", "support"];
 
+    /// <summary>Looks for the programs that could start a game on one system.</summary>
     /// <exception cref="IOException">The game is not there at the moment.</exception>
     public StartCandidateList Find(Game game, string system)
     {
@@ -40,9 +43,10 @@ public class StartCandidates(GamePackages packages, GameFiles files, ILogger<Sta
         {
             var (names, isRead) = NamesIn(game.Folder, content.Packages.First(p => p.Name == name && p.System == system));
             isComplete &= isRead;
-            foreach (var entry in names)
-                if (GameFiles.TryStartFile(entry, out var path) && path is not null && IsProgram(path, system))
-                    found[path] = path;
+            var programs = names.Select(entry => GameFiles.TryStartFile(entry, out var path) ? path : null)
+                .OfType<string>().Where(path => IsProgram(path, system));
+            foreach (var path in programs)
+                found[path] = path;
         }
 
         var ranked = found.Values.Select(path => (Path: path, Rank: RankOf(path, game.Title)))

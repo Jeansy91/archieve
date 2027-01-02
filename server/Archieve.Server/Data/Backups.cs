@@ -30,9 +30,8 @@ public class Backups(string database, string folder, TimeProvider time, ILogger<
         }
 
         SqliteConnection.ClearAllPools();
-        foreach (var end in new[] { "", "-wal", "-shm" })
-            if (File.Exists(database + end))
-                File.Move(database + end, $"{database}.damaged{end}", overwrite: true);
+        foreach (var end in new[] { "", "-wal", "-shm" }.Where(end => File.Exists(database + end)))
+            File.Move(database + end, $"{database}.damaged{end}", overwrite: true);
         // First under another name, so that a crash in between leads to another try.
         File.Copy(newest, database + ".new", overwrite: true);
         File.Move(database + ".new", database);
@@ -64,7 +63,7 @@ public class Backups(string database, string folder, TimeProvider time, ILogger<
     {
         Directory.CreateDirectory(folder);
         var day = time.GetUtcNow().ToOffset(time.LocalTimeZone.GetUtcOffset(time.GetUtcNow()));
-        var target = Path.Combine(folder, $"{Prefix}{day:yyyy-MM-dd}.db");
+        var target = Path.Join(folder, $"{Prefix}{day:yyyy-MM-dd}.db");
         if (!File.Exists(target))
         {
             var draft = target + ".tmp";

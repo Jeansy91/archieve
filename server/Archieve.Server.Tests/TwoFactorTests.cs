@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -6,6 +7,7 @@ using Archieve.Server.Api;
 using Archieve.Server.Auth;
 using Archieve.Server.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -13,6 +15,24 @@ namespace Archieve.Server.Tests;
 public class TwoFactorTests
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private sealed class Warnings : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<string> Texts { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(
+            LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+                Texts.Enqueue(formatter(state, exception));
+        }
+
+        public void Dispose() { }
+    }
 
     private record Account(HttpClient Client, UserInfo User, string Secret, string[] RecoveryCodes);
 
@@ -247,13 +267,15 @@ public class TwoFactorTests
     [Fact]
     public async Task Five_wrong_codes_lock_time_based_codes_for_a_while()
     {
-        await using var server = new TestServer();
+        using var warnings = new Warnings();
+        await using var server = new TestServer(logs: warnings);
         var account = await AdminAsync(server);
         var client = server.CreateClient();
 
         for (var i = 0; i < TwoFactorGuard.MaxAttempts; i++)
             await AsksForCodeAsync(
                 await LoginAsync(client, WrongCode(server, account.Secret)), HttpStatusCode.Unauthorized);
+        Assert.Single(warnings.Texts, t => t.StartsWith("Too many wrong codes for \"Jens\"", StringComparison.Ordinal));
         Assert.Equal(TwoFactorEndpoints.Locked, await AsksForCodeAsync(
             await LoginAsync(client, Code(server, account.Secret)), HttpStatusCode.TooManyRequests));
         Assert.Equal(HttpStatusCode.TooManyRequests,

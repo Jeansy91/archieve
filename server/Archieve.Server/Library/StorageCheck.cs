@@ -1,0 +1,419 @@
+using Archieve.Server.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Archieve.Server.Library;
+
+/// <summary>One deviation from the <see cref="StorageRules"/>.</summary>
+/// <param name="Title">Of the game.</param>
+/// <param name="Kind">"folder", "name", "update", "format" or "note".</param>
+/// <param name="Reason">The web app has the German text.</param>
+/// <param name="Current">Name of the folder or package. Empty if the files lie directly in the game's folder.</param>
+/// <param name="Target">What it should be called, null if nothing can be proposed.</param>
+/// <param name="TargetSize">An estimate.</param>
+/// <param name="Saving">In percent.</param>
+public record StorageFinding(
+    Guid GameId, string Title, string Kind, string Reason, string? System, string Current, string? Target = null,
+    long? Size = null, long? TargetSize = null, int? Changed = null, int? Deleted = null, int? Saving = null);
+
+public record StorageReport(StorageRules Rules, bool IsChecking, DateTime? CheckedAt, List<StorageFinding> Findings);
+
+/// <summary>
+/// Looks for deviations from the rules, one check at a time in the background, and keeps the last result. It only
+/// reads: nothing in the games folders is changed.
+/// </summary>
+public class StorageCheck(
+    StorageSettings settings, GamesFolder folder, GamePackages packages, IServiceScopeFactory scopes, TimeProvider time,
+    ILogger<StorageCheck> logger) : BackgroundService
+{
+    private static readonly string[] Kinds = ["folder", "name", "update", "format", "note"];
+
+    private record Result(StorageRules Rules, DateTime CheckedAt, List<StorageFinding> Findings);
+
+    private record ListingKey(string Path, long Size, long Ticks);
+
+    private readonly SemaphoreSlim _signal = new(0);
+    private readonly Lock _lock = new();
+    private bool _isRequested;
+    private bool _isChecking;
+    private bool _wasStarted;
+    private Result? _last;
+
+    // Only the one running check touches these. Listing archives on a network drive takes long.
+    private readonly Dictionary<ListingKey, PackageListing> _listings = [];
+    private readonly HashSet<ListingKey> _used = [];
+
+    /// <summary>The last result, without anything that other rules than the current ones have found.</summary>
+    public StorageReport Report()
+    {
+        lock (_lock)
+        {
+            var rules = settings.Current;
+            var last = _last?.Rules == rules ? _last : null;
+            return new StorageReport(rules, _isChecking, last?.CheckedAt, last?.Findings ?? []);
+        }
+    }
+
+    /// <summary>Starts a check, unless one is running.</summary>
+    public void Start()
+    {
+        lock (_lock)
+        {
+            if (!_isChecking)
+                Request();
+        }
+    }
+
+    /// <summary>Starts a check if there never was one.</summary>
+    public void StartFirst()
+    {
+        lock (_lock)
+        {
+            if (!_wasStarted)
+                Request();
+        }
+    }
+
+    /// <summary>Something changed: a running check is not enough, another one has to follow.</summary>
+    public void Again()
+    {
+        lock (_lock)
+            Request();
+    }
+
+    private void Request()
+    {
+        (_isRequested, _isChecking, _wasStarted) = (true, true, true);
+        if (_signal.CurrentCount == 0)
+            _signal.Release();
+    }
+
+    private bool TakeRequest()
+    {
+        lock (_lock)
+        {
+            (_isChecking, _isRequested) = (_isRequested, false);
+            return _isChecking;
+        }
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        while (true)
+        {
+            await _signal.WaitAsync(ct);
+            while (TakeRequest())
+            {
+                try
+                {
+                    if (await CheckAsync(settings.Current, ct) is { } result)
+                        lock (_lock)
+                            _last = result;
+                }
+                catch (Exception e) when (!ct.IsCancellationRequested)
+                {
+                    logger.LogError(e, "Checking the storage of the games failed.");
+                }
+            }
+        }
+    }
+
+    /// <returns>Null if the rules changed meanwhile.</returns>
+    private async Task<Result?> CheckAsync(StorageRules rules, CancellationToken ct)
+    {
+        List<Game> games;
+        await using (var scope = scopes.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
+            games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync(ct);
+        }
+
+        _used.Clear();
+        var findings = new List<StorageFinding>();
+        // The names that lie in each games folder, null for one that cannot be reached.
+        var roots = new Dictionary<string, List<string>?>();
+        var renames = new List<(string Root, StorageFinding Finding, bool IsTaken)>();
+        foreach (var game in games)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (settings.Current != rules)
+                return null;
+            var root = game.Folder[..(game.Folder.IndexOf('/') + 1)];
+            var name = game.Folder[root.Length..];
+            if (!roots.TryGetValue(root, out var neighbours))
+                roots[root] = neighbours = NamesIn(root);
+            // A single archive is allowed and has no version.
+            if (neighbours is null || File.Exists(folder.PathOf(game.Folder)))
+                continue;
+
+            if (rules.FolderPattern is { } pattern && game.IsAssigned
+                && StorageNames.FolderName(pattern, game.Title, game.Edition, game.Year) is { } wanted
+                && !StorageNames.SameName(wanted, name))
+                renames.Add((root, new StorageFinding(game.Id, game.Title, "folder", "pattern", null, name, wanted),
+                    neighbours.Any(n => StorageNames.SameName(n, wanted))));
+
+            try
+            {
+                findings.AddRange(CheckVersions(game, rules, ct));
+            }
+            // A damaged drive or folder can fail in many ways. It must not spoil the check of the others.
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogWarning(e, "The folder of {Game} cannot be read.", game.Title);
+                findings.Add(new StorageFinding(game.Id, game.Title, "note", "unreadable", null, name));
+            }
+        }
+
+        var wantedTwice = renames.GroupBy(r => (r.Root, StorageNames.Compose(r.Finding.Target!).ToUpperInvariant()))
+            .Where(g => g.Count() > 1).SelectMany(g => g.Select(r => r.Finding)).ToHashSet();
+        findings.AddRange(renames.Select(r => r.IsTaken || wantedTwice.Contains(r.Finding)
+            ? r.Finding with { Reason = "taken" }
+            : r.Finding));
+
+        foreach (var unused in _listings.Keys.Where(k => !_used.Contains(k)).ToList())
+            _listings.Remove(unused);
+
+        return new Result(rules, time.GetUtcNow().UtcDateTime,
+        [
+            .. findings.OrderBy(f => Array.IndexOf(Kinds, f.Kind))
+                .ThenBy(f => f.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(f => f.Current, StringComparer.OrdinalIgnoreCase),
+        ]);
+    }
+
+    private List<string>? NamesIn(string prefix)
+    {
+        try
+        {
+            var path = prefix == "" ? folder.Path : folder.PathOf(prefix);
+            return [.. Directory.EnumerateFileSystemEntries(path).Select(p => Path.GetFileName(p))];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(e, "The games folder \"{Folder}\" cannot be reached. Its games are not checked.", prefix);
+            return null;
+        }
+    }
+
+    private List<StorageFinding> CheckVersions(Game game, StorageRules rules, CancellationToken ct)
+    {
+        var found = packages.PackagesOf(game.Folder);
+        // Files directly in the game's folder have no name.
+        var named = found.Where(p => p.Name != "").ToList();
+        var titles = new[] { game.Title, LibraryScanner.TitleInName(game.Folder) };
+        var checks = named.ToDictionary(p => p.Name, p => StorageNames.CheckLabel(LabelOf(p), titles));
+        var findings = new List<StorageFinding>();
+
+        StorageFinding Finding(string kind, string reason, GamePackage package, string? target = null) =>
+            new(game.Id, game.Title, kind, reason, package.System, package.Name, target, package.Size);
+
+        CheckNames(game, named, checks, findings, Finding);
+        CheckFormat(rules, found, checks, findings, Finding);
+        CheckUpdates(game, rules, found, checks, findings, Finding, ct);
+        return findings;
+    }
+
+    private static string LabelOf(GamePackage package) =>
+        package.IsArchive ? Path.GetFileNameWithoutExtension(package.Name) : package.Name;
+
+    private static string ExtensionOf(GamePackage package) => package.IsArchive ? Path.GetExtension(package.Name) : "";
+
+    private static string FormatOf(GamePackage package) =>
+        package.IsArchive ? ExtensionOf(package)[1..].ToLowerInvariant() : StorageSettings.Unpacked;
+
+    /// <summary>Null if a folder of this name would not be seen as a version.</summary>
+    private static string? TargetName(string label, string extension) =>
+        extension != "" || GamePackages.IsVersionFolder(label) ? label + extension : null;
+
+    private void CheckNames(
+        Game game, List<GamePackage> named, Dictionary<string, LabelCheck> checks, List<StorageFinding> findings,
+        Func<string, string, GamePackage, string?, StorageFinding> finding)
+    {
+        var targets = named.Where(p => checks[p.Name].Suggestion is not null)
+            .Select(p => (Package: p, Target: checks[p.Name].Suggestion + ExtensionOf(p))).ToList();
+        var entries = targets.Count == 0 ? []
+            : Directory.EnumerateFileSystemEntries(folder.PathOf(game.Folder)).Select(p => Path.GetFileName(p)).ToList();
+        foreach (var (package, target) in targets)
+        {
+            var isTaken = entries.Any(e => e != package.Name && StorageNames.SameName(e, target))
+                || targets.Count(t => StorageNames.SameName(t.Target, target)) > 1;
+            findings.Add(finding("name", isTaken ? "taken" : "schema", package, target));
+        }
+        findings.AddRange(named.Where(p => checks[p.Name].IsUnclear).Select(p => finding("name", "unclear", p, null)));
+    }
+
+    private static void CheckFormat(
+        StorageRules rules, List<GamePackage> found, Dictionary<string, LabelCheck> checks, List<StorageFinding> findings,
+        Func<string, string, GamePackage, string?, StorageFinding> finding)
+    {
+        if (rules.Format == StorageSettings.AnyFormat)
+            return;
+        var extension = rules.Format == StorageSettings.Unpacked ? "" : "." + rules.Format;
+        foreach (var package in found)
+        {
+            // Files directly in the game's folder are unpacked already.
+            var format = package.Name == "" ? StorageSettings.Unpacked : FormatOf(package);
+            if (format != rules.Format)
+                findings.Add(finding("format", "format", package, package.Name == ""
+                    ? null
+                    : TargetName(checks[package.Name].Suggestion ?? LabelOf(package), extension)));
+        }
+    }
+
+    private void CheckUpdates(
+        Game game, StorageRules rules, List<GamePackage> found, Dictionary<string, LabelCheck> checks,
+        List<StorageFinding> findings, Func<string, string, GamePackage, string?, StorageFinding> finding, CancellationToken ct)
+    {
+        foreach (var system in found.GroupBy(p => p.System))
+        {
+            var reachable = system.Where(p => p.From is null).Select(p => p.Version ?? "")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var updates = system.Where(p => p.From is not null).ToList();
+            bool grown;
+            do
+            {
+                grown = false;
+                foreach (var update in updates.Where(u => reachable.Contains(u.From!)))
+                    grown |= reachable.Add(update.Version!);
+            }
+            while (grown);
+            findings.AddRange(updates.Where(u => !reachable.Contains(u.From!))
+                .Select(u => finding("note", "baseMissing", u, u.From)));
+        }
+        if (!rules.Incremental)
+            return;
+
+        var unreadable = new HashSet<string>();
+        // With names outside the scheme, "1.0" next to "v1.2" for example, the order goes by updates and dates
+        // and may be backwards. Until they are fixed, no version of that system is compared.
+        var unsettled = found.Where(p => p.Name != "" && checks[p.Name] != LabelCheck.Fits).Select(p => p.System).ToHashSet();
+        var versions = GamePackages.ContentOf(found, game.VersionOrder, game.HiddenVersions).Versions;
+        foreach (var system in versions.Where(v => v.Version?.Any(char.IsAsciiDigit) == true && !unsettled.Contains(v.System))
+            .GroupBy(v => v.System))
+        {
+            var oldestFirst = system.Reverse()
+                .Select(v => v.Packages.Select(name => found.First(p => p.Name == name && p.System == v.System)).ToList())
+                .ToList();
+            var start = oldestFirst.FindIndex(plan => plan[^1].From is null);
+            for (var i = start + 1; start >= 0 && i < oldestFirst.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var (previous, plan) = (oldestFirst[i - 1], oldestFirst[i]);
+                var complete = plan[^1];
+                if (complete.From is not null)
+                    continue;
+                if (found.Any(p => p.System == complete.System
+                    && string.Equals(p.From, previous[^1].Version, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(p.Version, complete.Version, StringComparison.OrdinalIgnoreCase)))
+                {
+                    findings.Add(finding("note", "redundant", complete, null));
+                    continue;
+                }
+                Compare(game, rules, previous, complete, findings, finding, unreadable);
+            }
+        }
+    }
+
+    private void Compare(
+        Game game, StorageRules rules, List<GamePackage> previous, GamePackage complete, List<StorageFinding> findings,
+        Func<string, string, GamePackage, string?, StorageFinding> finding, HashSet<string> unreadable)
+    {
+        var older = new List<(GamePackage Package, PackageListing Listing)>();
+        PackageListing? newer = null;
+        foreach (var package in previous.Append(complete))
+        {
+            if (unreadable.Contains(package.Name))
+                return;
+            try
+            {
+                var listing = ListingOf(game, package);
+                if (package == complete)
+                    newer = listing;
+                else
+                    older.Add((package, listing));
+            }
+            // A damaged archive can make the parser fail in any way, even with a NullReferenceException.
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogWarning(e, "{Package} of {Game} cannot be looked into.", package.Name, game.Title);
+                unreadable.Add(package.Name);
+                findings.Add(finding("note", "unreadable", package, null));
+                return;
+            }
+        }
+
+        var old = new Dictionary<string, ListedFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (package, listing) in older)
+        {
+            if (package.From is not null)
+                foreach (var path in listing.Deleted)
+                    old.Remove(path);
+            foreach (var (path, file) in listing.Files)
+                old[path] = file;
+        }
+        var oldFolders = FoldersOf(old.Keys, older.SelectMany(o => o.Listing.Folders));
+        var newFolders = FoldersOf(newer!.Files.Keys, []);
+
+        var all = older.Select(o => o.Listing).Append(newer).ToList();
+        if (all.Any(l => l.HasLink || l.IsEncrypted || l.HasTwins)
+            || newer.Folders.Any(f => !newFolders.Contains(f) && !oldFolders.Contains(f)))
+        {
+            findings.Add(finding("note", "notPossible", complete, null));
+            return;
+        }
+
+        var changed = newer.Files.Where(f => !old.TryGetValue(f.Key, out var before) || !before.IsSame(f.Value))
+            .Select(f => f.Value).ToList();
+        var deleted = old.Keys.Count(path => !newer.Files.ContainsKey(path));
+        var estimate = FormatOf(complete) switch
+        {
+            "zip" => changed.Sum(f => f.Stored),
+            // A 7z says nothing about single files, so the whole archive's ratio has to do.
+            "7z" => newer.Files.Values.Sum(f => f.Size) is > 0 and var total
+                ? (long)((double)changed.Sum(f => f.Size) * complete.Size / total)
+                : 0,
+            _ => changed.Sum(f => f.Size),
+        };
+        var saving = complete.Size > 0 ? (int)Math.Max(0, Math.Floor((complete.Size - estimate) * 100.0 / complete.Size)) : 0;
+
+        if (saving < rules.MinSaving)
+        {
+            findings.Add(finding("note", "smallSaving", complete, null) with { TargetSize = estimate, Saving = saving });
+            return;
+        }
+        var suffix = complete.System == "windows" ? "" : "-" + complete.System;
+        var extension = rules.Format switch
+        {
+            StorageSettings.AnyFormat => ExtensionOf(complete),
+            StorageSettings.Unpacked => "",
+            var format => "." + format,
+        };
+        var target = TargetName($"{previous[^1].Version}-to-{complete.Version}{suffix}", extension);
+        findings.Add(finding("update", "convertible", complete, target) with
+        {
+            TargetSize = estimate, Changed = changed.Count, Deleted = deleted, Saving = saving,
+        });
+    }
+
+    private static HashSet<string> FoldersOf(IEnumerable<string> files, IEnumerable<string> named)
+    {
+        var folders = named.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in files)
+            for (var slash = path.IndexOf('/'); slash >= 0; slash = path.IndexOf('/', slash + 1))
+                folders.Add(path[..slash]);
+        return folders;
+    }
+
+    private PackageListing ListingOf(Game game, GamePackage package)
+    {
+        var path = Path.Combine(folder.PathOf(game.Folder), package.Name);
+        if (!package.IsArchive)
+            return PackageListing.Read(new DirectoryInfo(path));
+
+        var file = new FileInfo(path);
+        var key = new ListingKey(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks);
+        if (!_listings.TryGetValue(key, out var listing))
+            _listings[key] = listing = PackageListing.Read(file);
+        _used.Add(key);
+        return listing;
+    }
+}

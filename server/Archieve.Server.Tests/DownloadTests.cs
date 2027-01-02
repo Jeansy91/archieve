@@ -16,7 +16,7 @@ public class DownloadTests
 
     private static void Write(TestServer server, string path, string text)
     {
-        var file = Path.Combine(server.Games, path);
+        var file = Path.Join(server.Games, path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, text);
     }
@@ -38,7 +38,7 @@ public class DownloadTests
 
     private static void Write(TestServer server, string path, byte[] bytes)
     {
-        var file = Path.Combine(server.Games, path);
+        var file = Path.Join(server.Games, path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllBytes(file, bytes);
     }
@@ -57,7 +57,7 @@ public class DownloadTests
     private static byte[] Decompress(byte[] compressed)
     {
         using var zstd = new DecompressionStream(new MemoryStream(compressed));
-        var result = new MemoryStream();
+        using var result = new MemoryStream();
         zstd.CopyTo(result);
         return result.ToArray();
     }
@@ -66,7 +66,7 @@ public class DownloadTests
     private static async Task<(HttpResponseMessage Response, byte[] Body)> GetCompressedAsync(
         HttpClient member, string url, long? from = null, string? ifMatch = null)
     {
-        var request = new HttpRequestMessage(HttpMethod.Get, $"{url}&compress=zstd" + (from is null ? "" : $"&from={from}"));
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{url}&compress=zstd" + (from is null ? "" : $"&from={from}"));
         if (ifMatch is not null)
             request.Headers.IfMatch.Add(new EntityTagHeaderValue(ifMatch));
         var response = await member.SendAsync(request, Ct);
@@ -105,7 +105,7 @@ public class DownloadTests
 
         async Task<(HttpStatusCode, string)> ContinueAsync()
         {
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Range = new RangeHeaderValue(4, null);
             request.Headers.IfRange = new RangeConditionHeaderValue(version);
             var response = await member.SendAsync(request, Ct);
@@ -210,7 +210,7 @@ public class DownloadTests
         Assert.Equal(compressible, response.Content.Headers.ContentEncoding.Contains("zstd"));
         // The server waits until somebody reads on, so the file is not read to its end yet.
         // The server still has the file open and shares it, as it does with a program that updates the game.
-        var path = Path.Combine(server.Games, "Portal", "welt.pak");
+        var path = Path.Join(server.Games, "Portal", "welt.pak");
         using (var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
             file.SetLength(3 << 20);
 
@@ -238,7 +238,7 @@ public class DownloadTests
         Assert.Equal(text, Decompress(body));
         Assert.Equal(before, Contents());
 
-        var request = new HttpRequestMessage(HttpMethod.Get, $"{url}&from=20");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{url}&from=20");
         request.Headers.Range = new RangeHeaderValue(4, 13);
         var response = await member.SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
@@ -268,15 +268,15 @@ public class DownloadTests
         await using var server = new TestServer();
         Write(server, "Portal/daten/a.txt", "a");
         Write(server, "geheim.txt", "geheim");
-        File.CreateSymbolicLink(Path.Combine(server.Games, "Portal", "link.txt"), Path.Combine(server.Games, "geheim.txt"));
-        Directory.CreateSymbolicLink(Path.Combine(server.Games, "Portal", "hoch"), server.Games);
+        File.CreateSymbolicLink(Path.Join(server.Games, "Portal", "link.txt"), Path.Join(server.Games, "geheim.txt"));
+        Directory.CreateSymbolicLink(Path.Join(server.Games, "Portal", "hoch"), server.Games);
         var (member, game) = await ScanAsync(server);
 
         Assert.Equal("daten/a.txt", Assert.Single((await member.GetFromJsonAsync<GameFileList>($"{game}/files", Ct))!.Files).Path);
         string[] paths =
         [
             "../geheim.txt", "daten/../../geheim.txt", "daten/../daten/a.txt", "link.txt", "hoch/geheim.txt", "/etc/passwd",
-            Path.Combine(server.Games, "geheim.txt"), "daten", "daten/", "daten/a.txt/", "a\0b", ".", "fehlt.txt",
+            Path.Join(server.Games, "geheim.txt"), "daten", "daten/", "daten/a.txt/", "a\0b", ".", "fehlt.txt",
         ];
         foreach (var path in paths)
         {
@@ -311,7 +311,7 @@ public class DownloadTests
         Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(FileUrl(unknown, "portal.exe"), Ct)).StatusCode);
 
         // The drive is not connected, and nobody has scanned since.
-        Directory.Delete(Path.Combine(server.Games, "Portal"), recursive: true);
+        Directory.Delete(Path.Join(server.Games, "Portal"), recursive: true);
         Assert.Equal(HttpStatusCode.Conflict, (await member.GetAsync($"{game}/files", Ct)).StatusCode);
     }
 }

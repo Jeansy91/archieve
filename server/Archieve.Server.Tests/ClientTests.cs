@@ -17,7 +17,7 @@ public class ClientTests
     private static void Put(TestServer server, string name, byte[] bytes, int day = 1)
     {
         Directory.CreateDirectory(server.Client);
-        var file = Path.Combine(server.Client, name);
+        var file = Path.Join(server.Client, name);
         File.WriteAllBytes(file, bytes);
         File.SetLastWriteTimeUtc(file, new DateTime(2026, 12, day, 0, 0, 0, DateTimeKind.Utc));
     }
@@ -156,7 +156,7 @@ public class ClientTests
         await using var server = new TestServer();
         var member = await MemberAsync(server);
         Put(server, Name, [1, 2, 3, 4, 5]);
-        var request = new HttpRequestMessage(HttpMethod.Get, "/api/client/installer");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/client/installer");
         request.Headers.Range = new RangeHeaderValue(2, null);
 
         var response = await member.SendAsync(request, Ct);

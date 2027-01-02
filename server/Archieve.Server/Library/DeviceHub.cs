@@ -30,6 +30,7 @@ public class DeviceHub(TimeProvider time)
             state.Contact = time.GetUtcNow().UtcDateTime;
     }
 
+    /// <summary>When the PC was last heard of.</summary>
     /// <param name="stored">What the database knows, which counts after a restart.</param>
     public DateTime LastSeen(Guid device, DateTime stored)
     {

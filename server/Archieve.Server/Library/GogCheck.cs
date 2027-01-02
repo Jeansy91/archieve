@@ -10,6 +10,7 @@ public static partial class GogCheck
 {
     private const int MaxSignature = 64 * 1024;
 
+    /// <summary>Whether the files show that the game comes from GOG.</summary>
     /// <param name="files">All files of the game, or just its archive.</param>
     public static bool IsGog(IReadOnlyCollection<FileInfo> files) =>
         // Names first, because they cost nothing.

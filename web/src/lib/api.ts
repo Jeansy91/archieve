@@ -480,6 +480,58 @@ export interface Install {
   createdAt: string;
 }
 
+export type VersionFormat = "any" | "7z" | "zip" | "folder";
+
+/** How versions should be stored. */
+export interface StorageRules {
+  format: VersionFormat;
+  incremental: boolean;
+  /** Percent an update has to save at least. */
+  minSaving: 10 | 30 | 50;
+  /** Null: folder names are not checked. */
+  folderPattern: string | null;
+}
+
+/** Something that does not follow the rules, or a note. */
+export interface StorageFinding {
+  gameId: string;
+  title: string;
+  kind: "folder" | "name" | "update" | "format" | "note";
+  reason:
+    | "pattern"
+    | "taken"
+    | "schema"
+    | "unclear"
+    | "convertible"
+    | "format"
+    | "baseMissing"
+    | "smallSaving"
+    | "redundant"
+    | "notPossible"
+    | "unreadable";
+  system: System | null;
+  /** Name of the folder or archive now, "" for files directly in the game's folder. */
+  current: string;
+  /** What it should be called. "baseMissing": the missing version. */
+  target: string | null;
+  /** In bytes, targetSize is an estimate. */
+  size: number | null;
+  targetSize: number | null;
+  /** Files, only for "update". */
+  changed: number | null;
+  deleted: number | null;
+  /** In percent. */
+  saving: number | null;
+}
+
+export interface StorageReport {
+  rules: StorageRules;
+  isChecking: boolean;
+  checkedAt: string | null;
+  /** By kind, then title. */
+  findings: StorageFinding[];
+}
+
 /** An error whose message can be shown to the user. */
 export class ApiError extends Error {
   constructor(
@@ -635,6 +687,10 @@ export const api = {
   hideVersions: (id: string, hidden: { system: System; version: string | null }[]) =>
     request<GameVersions>("PUT", `/games/${id}/versions/hidden`, { hidden }),
   manageGames,
+  storage: () => request<StorageReport>("GET", "/manage/storage"),
+  setStorageRules: (rules: StorageRules) => request<StorageReport>("PUT", "/manage/storage/rules", rules),
+  /** Starts a check in the background, unless one runs already. */
+  checkStorage: () => request<StorageReport>("POST", "/manage/storage/check"),
   release: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases", { games }),
   undoRelease: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases/undo", { games }),
   startCandidates: (id: string, system: System) =>

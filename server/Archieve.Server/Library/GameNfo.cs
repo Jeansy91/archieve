@@ -230,9 +230,8 @@ public class GameNfo
             return (NullIfEmpty(found), found != text ? NullIfEmpty(text) : null);
 
         var isOwn = _document.Root!.Element(name)!.Attribute(HashName)?.Value is { } hash ? hash != Hash(text)
-            : knownOwn is not null && Normalize(knownOwn) == text ? true
-            : knownFound is not null ? Normalize(knownFound) != text
-            : isOwnIfUnknown;
+            : knownOwn is not null && Normalize(knownOwn) == text
+                || (knownFound is not null ? Normalize(knownFound) != text : isOwnIfUnknown);
         if (!isOwn)
             return (NullIfEmpty(text), null);
         return text == "" ? (null, null) : (knownFound, text);

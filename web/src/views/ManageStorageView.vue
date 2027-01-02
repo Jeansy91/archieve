@@ -3,10 +3,23 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateR
 import { useRoute, useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import ModalDialog from "../ModalDialog.vue";
+import PackSettingsForm from "../PackSettings.vue";
 import StatusNote from "../StatusNote.vue";
+import StorageJobs from "../StorageJobs.vue";
+import StorageOriginals from "../StorageOriginals.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { useAction } from "../lib/action";
-import { api, ApiError, type StorageFinding, type StorageReport, type StorageRules, type VersionFormat } from "../lib/api";
+import {
+  api,
+  ApiError,
+  type ConvertItem,
+  type PackSettings,
+  type StorageFinding,
+  type StorageReport,
+  type StorageRules,
+  type VersionFormat,
+} from "../lib/api";
+import { activityOf, isActive, packProblem } from "../lib/convert";
 import { formatSize } from "../lib/games";
 import { manage, usePlayerHeight } from "../lib/manage";
 import { countNames, isFixable, itemsOf, useRename, type RenameKind } from "../lib/rename";
@@ -20,8 +33,9 @@ const router = useRouter();
 const views = [
   { key: "pruefung", title: "Prüfung" },
   { key: "regeln", title: "Regeln" },
+  { key: "originale", title: "Originale" },
 ];
-const view = computed(() => (route.query.ansicht === "regeln" ? "regeln" : "pruefung"));
+const view = computed(() => views.find((v) => v.key === route.query.ansicht)?.key ?? "pruefung");
 const kinds: { key: Kind; title: string; heading: string; text: string }[] = [
   {
     key: "folder",
@@ -51,7 +65,7 @@ const kinds: { key: Kind; title: string; heading: string; text: string }[] = [
 const filter = computed(() => kinds.find((k) => k.key === route.query.filter)?.key);
 
 function go(ansicht: string, wanted?: Kind) {
-  router.replace({ query: { ...(ansicht === "regeln" && { ansicht }), ...(wanted && { filter: wanted }) } });
+  router.replace({ query: { ...(ansicht !== "pruefung" && { ansicht }), ...(wanted && { filter: wanted }) } });
 }
 
 const report = ref<StorageReport | null>(null);
@@ -60,6 +74,9 @@ const loadError = ref("");
 
 // The form is filled by the first answer and after saving only: polling must not overwrite what is being edited.
 const form = reactive({ format: "any" as VersionFormat, incremental: false, minSaving: 30 as StorageRules["minSaving"], pattern: "", own: "" });
+
+const packing = ref<PackSettings>({ level: 5, dictionaryMb: 32, wordSize: 32, solid: true, threads: 2 });
+const showsPacking = computed(() => form.format === "7z" || form.format === "any");
 
 const presets = [
   { key: "edition", title: "Titel [Edition] (Jahr)", pattern: "{Titel} [{Edition}] ({Jahr})" },
@@ -94,12 +111,16 @@ async function load(request: () => Promise<StorageReport>) {
   try {
     const found = await request();
     if (number !== loads) return;
-    if (!report.value) fill(found.rules);
+    if (!report.value) {
+      fill(found.rules);
+      packing.value = { ...found.packing };
+    }
     report.value = found;
     loadError.value = "";
   } finally {
-    // Also after a failed request, as long as a check was running.
-    if (number === loads && !isGone && report.value?.isChecking) timer = window.setTimeout(refresh, 2_000);
+    // Also after a failed request, as long as a check or a job was running.
+    const isWorking = report.value?.isChecking || report.value?.jobs.some(isActive);
+    if (number === loads && !isGone && isWorking) timer = window.setTimeout(refresh, 2_000);
   }
 }
 
@@ -132,6 +153,9 @@ const edited = () => {
 };
 const save = () => {
   saved.value = false;
+  const packs = showsPacking.value;
+  const problem = packs ? packProblem(packing.value) : "";
+  if (problem) return void (saving.error.value = problem);
   return saving.run(async () => {
     const rules: StorageRules = {
       format: form.format,
@@ -139,6 +163,11 @@ const save = () => {
       minSaving: form.minSaving,
       folderPattern: pattern.value,
     };
+    const before = report.value!.packing;
+    const wanted = packing.value;
+    if (packs && (Object.keys(wanted) as (keyof PackSettings)[]).some((key) => wanted[key] !== before[key])) {
+      await load(() => api.setPacking(wanted));
+    }
     await load(() => api.setStorageRules(rules));
     saved.value = true;
   });
@@ -365,7 +394,55 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => addEventListener("keydown", onKey));
 onUnmounted(() => removeEventListener("keydown", onKey));
 
-watch([view, filter], () => (note.value = null));
+// Turning complete versions into updates.
+const jobs = computed(() => report.value?.jobs ?? []);
+const activeJobs = computed(() => new Map(jobs.value.filter(isActive).map((j) => [`${j.gameId}/${j.current}`, j])));
+const jobOf = (f: StorageFinding) => activeJobs.value.get(`${f.gameId}/${f.current}`);
+const isConvertible = (f: StorageFinding) => f.kind === "update" && f.reason === "convertible" && f.target !== null;
+const canConvert = (f: StorageFinding) => isConvertible(f) && !jobOf(f);
+const convertItem = ({ gameId, current, target }: StorageFinding): ConvertItem => ({ gameId, current, target: target! });
+const convertible = computed(() => findings.value.filter(canConvert).map(convertItem));
+const missingPacker = computed(() => !!report.value && !report.value.canPack && findings.value.some(isConvertible));
+
+const converting = useAction();
+/** Converting all waits to be confirmed. */
+const confirmingConvert = ref(false);
+
+const convert = (items: ConvertItem[]) =>
+  converting.run(async () => {
+    for (let i = 0; i < items.length; i += 1000) await load(() => api.convertStorage(items.slice(i, i + 1000)));
+  });
+
+const focusJobs = () => (document.getElementById("storage-jobs") ?? heading.value)?.focus();
+
+async function convertOne(row: Row) {
+  if (converting.busy.value) return;
+  const before = groups.value.flatMap((g) => g.rows.map((r) => r.key));
+  await convert([convertItem(row.findings[0]!)]);
+  await nextTick();
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const index = before.indexOf(row.key);
+  const next = [row.key, ...before.slice(index + 1), ...before.slice(0, index).reverse()]
+    .map((key) => document.getElementById(`convert-${key}`))
+    .find(Boolean);
+  if (next) next.focus();
+  else focusJobs();
+}
+
+async function convertAll() {
+  const items = convertible.value;
+  confirmingConvert.value = false;
+  if (!items.length) return;
+  await convert(items);
+  await nextTick();
+  // The button is gone with what it would do.
+  if (document.activeElement === document.body) focusJobs();
+}
+
+watch([view, filter], () => {
+  note.value = null;
+  converting.error.value = "";
+});
 
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -391,8 +468,9 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
     <header class="head">
       <h1 ref="heading" tabindex="-1">Spieldateien</h1>
       <p>
-        Hier legst du fest, wie Ordner und Versionen heißen und gepackt sein sollen. Archieve zeigt, was abweicht. Namen ändert
-        es nur, wenn du auf „Umbenennen“ klickst, der Inhalt deiner Dateien bleibt, wie er ist.
+        Hier legst du fest, wie Ordner und Versionen heißen und gepackt sein sollen. Archieve zeigt, was abweicht. Ohne deinen
+        Klick passiert nichts: „Umbenennen“ ändert nur Namen, „Umwandeln“ macht aus vollständigen Versionen Updates. Vom Inhalt
+        geht dabei nichts verloren, und die Originale bleiben, bis du sie löschst.
       </p>
     </header>
     <template v-if="!report">
@@ -405,7 +483,7 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
     <template v-else>
       <div class="actions choice" role="group" aria-label="Ansicht">
         <button v-for="v in views" :key="v.key" type="button" class="quiet" :aria-pressed="view === v.key" @click="go(v.key)">
-          {{ v.title }}
+          {{ v.title }}<template v-if="v.key === 'originale'"> ({{ report.originals.count }})</template>
         </button>
       </div>
       <StatusNote v-if="loadError" kind="error">{{ loadError }}</StatusNote>
@@ -423,6 +501,7 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
           Format, Updates und Ordnernamen prüft Archieve erst, wenn du dafür Regeln festlegst.
           <template #actions><button type="button" class="quiet" @click="go('regeln')">Zu den Regeln</button></template>
         </StatusNote>
+        <StorageJobs v-if="jobs.length" :jobs="jobs" :update="load" @emptied="heading?.focus()" />
         <template v-if="hasResult">
           <div class="tabs" role="group" aria-label="Nach Art filtern">
             <button
@@ -448,7 +527,18 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
               <button v-if="group.items.length > 1" type="button" :aria-disabled="busy" @click="busy || (confirming = group.fix)">
                 Alle {{ countNames(group.items) }} umbenennen
               </button>
+              <button
+                v-if="group.key === 'update' && report.canPack && convertible.length > 1"
+                type="button"
+                :aria-disabled="converting.busy.value"
+                @click="converting.busy.value || (confirmingConvert = true)"
+              >
+                Alle {{ convertible.length }} umwandeln
+              </button>
             </div>
+            <StatusNote v-if="group.key === 'update' && missingPacker" kind="problem">
+              Auf dem Server fehlt 7-Zip. Ohne 7-Zip kann Archieve keine Version umwandeln.
+            </StatusNote>
             <ul class="game-rows findings" :data-group="group.key">
               <li v-for="row in group.rows" :key="row.key">
                 <div class="cover"><GamePicture :game="gameOf(row.findings[0]!)" /></div>
@@ -471,6 +561,19 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
                   </span>
                 </div>
                 <div class="actions">
+                  <small v-if="isConvertible(row.findings[0]!) && jobOf(row.findings[0]!)" class="job-state">
+                    {{ activityOf(jobOf(row.findings[0]!)!) }}
+                  </small>
+                  <button
+                    v-else-if="report.canPack && canConvert(row.findings[0]!)"
+                    :id="`convert-${row.key}`"
+                    type="button"
+                    :aria-disabled="converting.busy.value"
+                    :aria-label="`Umwandeln: ${row.title}, ${currentName(row.findings[0]!)}`"
+                    @click="convertOne(row)"
+                  >
+                    Umwandeln
+                  </button>
                   <button
                     v-if="row.fix"
                     :id="`rename-${row.key}`"
@@ -498,6 +601,12 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
         </template>
       </template>
 
+      <StorageOriginals
+        v-else-if="view === 'originale'"
+        :stamp="`${report.originals.count}/${report.originals.size}`"
+        @changed="refresh"
+      />
+
       <form v-else class="rules" @submit.prevent="save" @input="edited" novalidate>
         <section class="block" aria-labelledby="rules-format">
           <h2 id="rules-format">Format</h2>
@@ -522,6 +631,7 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
             </div>
           </div>
         </section>
+        <PackSettingsForm v-if="showsPacking" v-model="packing" :memory="report.memory" @update:model-value="edited" />
         <section class="block" aria-labelledby="rules-updates">
           <h2 id="rules-updates">Updates</h2>
           <div class="card">
@@ -622,7 +732,8 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
       </form>
 
       <!-- At the lower edge, so that it is seen next to any row. -->
-      <div v-if="progress || note || problem || failures.length" class="rename-notes" :style="{ bottom: `${player}px` }">
+      <div v-if="progress || note || problem || failures.length || converting.error.value" class="rename-notes" :style="{ bottom: `${player}px` }">
+        <StatusNote v-if="converting.error.value" kind="error">{{ converting.error.value }}</StatusNote>
         <StatusNote v-if="progress" kind="loading">{{ progress }}</StatusNote>
         <StatusNote v-if="note" kind="success">
           {{ note.text }}
@@ -637,6 +748,17 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
           </span>
         </StatusNote>
       </div>
+      <ModalDialog v-if="confirmingConvert" title="Versionen umwandeln?" @close="confirmingConvert = false">
+        <p>
+          {{ convertible.length === 1 ? "1 Version wird zu einem Update" : `${convertible.length} Versionen werden zu Updates` }}.
+          Das läuft im Hintergrund, eine nach der anderen, und kann Stunden dauern.
+        </p>
+        <p>Die Originale bleiben unter „Originale“, bis du sie löschst. Erst dann wird Platz frei.</p>
+        <template #actions>
+          <button type="button" class="quiet" @click="confirmingConvert = false">Abbrechen</button>
+          <button type="button" @click="convertAll">Umwandeln</button>
+        </template>
+      </ModalDialog>
       <ModalDialog
         v-if="confirming"
         :title="confirming === 'folder' ? 'Ordner umbenennen?' : 'Versionen umbenennen?'"

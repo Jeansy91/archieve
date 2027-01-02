@@ -129,7 +129,7 @@ public static class DownloadEndpoints
     /// </summary>
     /// <param name="from">Counts bytes of the file, not of the compressed answer.</param>
     private static async Task<IResult> GetFile(
-        Guid id, ArchieveDb db, GameFiles files, HttpRequest request, CancellationToken ct,
+        Guid id, ArchieveDb db, GameFiles files, DownloadTracker downloads, HttpRequest request, CancellationToken ct,
         string package = "", string path = "", string compress = "", long from = 0)
     {
         if (await FolderOfAsync(db, id) is not { } folder)
@@ -138,6 +138,9 @@ public static class DownloadEndpoints
         {
             if (files.Find(folder, package, path) is not { } file)
                 return Problems.NotFound("Diese Datei gibt es nicht.");
+            // Lasts until the answer is sent, so that the package is not moved away under a running download.
+            request.HttpContext.Response.RegisterForDispose(
+                downloads.Begin(id, package == "" ? path.Split('/')[0] : package));
             var entityTag = new EntityTagHeaderValue($"\"{GameFiles.VersionOf(file)}\"");
             if (compress == "zstd")
             {

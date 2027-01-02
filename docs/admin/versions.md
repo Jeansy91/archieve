@@ -58,7 +58,7 @@ The files stay. Archieve notes the choice in the game's `game.nfo`:
 
 ## Rules and check
 
-Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. Names are changed only when you click **Umbenennen** (rename), contents never.
+Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. Nothing happens without your click. Archieve then [renames](#correcting-names), or [turns complete versions into updates](#turning-complete-versions-into-updates) and keeps the originals.
 
 The rules, under **Regeln**:
 
@@ -83,6 +83,26 @@ A pattern of your own uses the placeholders `{Titel}` (title), `{Edition}` and `
 - Your order of the versions and the hidden ones stay. Archieve notes the old names of versions in the `game.nfo`, so that installed games are not offered the same version as an update. For that, the client has to be as new as the server.
 - Downloads of these versions that are running start over.
 - To rename game folders, user 1654 must be able to write in the games folder itself, see [write permission](games-folder.md#write-permission).
+
+### Turning complete versions into updates
+
+If you have set **Updates immer inkrementell**, **Umwandeln** (convert) builds an update with only the changes from a complete version, for example `v1.1-to-v1.2.7z` from `v1.2.7z`. This works for 7z, ZIP and unpacked versions.
+
+The work runs in the background, one version after the other, and can take hours for large games. You can close the page. After a restart of the server, a job starts from the beginning. Under **Aufträge** (jobs) you see the progress and can cancel.
+
+1. Archieve compares the contents of all files, packs the changed ones and lists the deleted ones.
+2. It reads the new update back. Together with the version before, it must give exactly the files of the complete version. If not, or if it saves less than your rule asks for, everything stays as it was.
+3. If somebody is downloading the version, it waits. Then the update takes its place, and the original moves to `.archieve/originals` in the folder of the game.
+
+**Originale** (originals) lists what was kept. **Zurückholen** (bring back) restores the complete version and removes the update. **Löschen** (delete) is final, and only then do you gain the space.
+
+Until then the update needs space in addition, and while it is being built, space for the changed files unpacked and packed. Archieve checks that first.
+
+#### Settings for 7z
+
+Under **Regeln** > **7z packen** you set what you know from 7-Zip: level, dictionary, word size, solid blocks and threads. The method is LZMA2.
+
+A large dictionary makes archives smaller but needs memory: for packing about ten times the dictionary, from 4 threads on a multiple of that. Each PC needs up to the size of the dictionary for unpacking. 7-Zip lowers the dictionary to the size of the content, so small updates need less. The page shows both numbers, and Archieve does not start if the memory of the server or container is not enough. To convert existing archives, the server also needs as much memory as their dictionary is large.
 
 Sizes marked **etwa** (about) are estimates. Archieve reads them from the lists of files in the archives, without unpacking them.
 

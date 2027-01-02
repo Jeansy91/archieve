@@ -23,9 +23,10 @@ public record RenameResult(Guid? UndoId, List<Renamed> Renamed, List<NotRenamed>
 /// Gives folders of games and their versions the names that <see cref="StorageCheck"/> proposes. It never takes a
 /// name from a client, nothing is ever overwritten, and what cannot be finished is put back.
 /// </summary>
-public class StorageRenamer(
+public partial class StorageRenamer(
     StorageSettings settings, StorageCheck check, GamesFolder folder, GamePackages packages, GameMedia media,
-    LibraryScanner scanner, StartGuessSignal guesses, WishList wishes, IServiceScopeFactory scopes,
+    LibraryScanner scanner, StartGuessSignal guesses, WishList wishes, StorageJobs jobs, StorageOriginals originals,
+    IServiceScopeFactory scopes,
     ILogger<StorageRenamer> logger)
 {
     private const int MaxUndos = 50;
@@ -47,8 +48,12 @@ public class StorageRenamer(
         List<string>? OrderBefore, List<string>? OrderAfter, List<HiddenVersion> HiddenBefore,
         List<HiddenVersion> HiddenAfter, List<(string System, string? Version)> Gained);
 
+    private const string Converting =
+        "Archieve wandelt gerade eine Version dieses Spiels um. Warte, bis das fertig ist, oder brich den Auftrag ab.";
+
     private sealed class Refused(string message) : Exception(message);
 
+    /// <summary>Renames what still fits the proposals of the current rules.</summary>
     /// <returns>Null while a scan is running.</returns>
     public async Task<RenameResult?> RenameAsync(List<Renaming> wanted)
     {
@@ -77,6 +82,7 @@ public class StorageRenamer(
         }
     }
 
+    /// <summary>Takes one earlier request back.</summary>
     /// <returns>Not known: never there or used up. No result while a scan is running.</returns>
     public async Task<(bool IsKnown, RenameResult? Result)> UndoAsync(Guid undoId)
     {
@@ -150,6 +156,8 @@ public class StorageRenamer(
                 if (await db.Games.SingleOrDefaultAsync(g => g.Id == id && !g.IsMissing) is not { } game)
                     throw new Refused("Dieses Spiel gibt es nicht mehr.");
                 title = game.Title;
+                if (jobs.IsRunning(id))
+                    throw new Refused(Converting);
                 var result = kind == "folder"
                     ? await RenameFolderAsync(db, game, step, isUndo, rules, wanted)
                     : await RenameVersionsAsync(db, game, step, isUndo);
@@ -181,11 +189,10 @@ public class StorageRenamer(
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
-        var wanted = new List<(Guid, string, string)>();
-        foreach (var game in await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync())
-            if (StorageCheck.FolderTarget(rules, game) is { } target && IsFolder(game.Folder))
-                wanted.Add((game.Id, StorageCheck.Split(game.Folder).Root, target));
-        return wanted;
+        var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
+        return [.. games.Select(g => (Game: g, Target: StorageCheck.FolderTarget(rules, g)))
+            .Where(g => g.Target is not null && IsFolder(g.Game.Folder))
+            .Select(g => (g.Game.Id, StorageCheck.Split(g.Game.Folder).Root, g.Target!))];
     }
 
     private bool IsFolder(string key)
@@ -314,7 +321,9 @@ public class StorageRenamer(
                 throw new Refused("Unter dem neuen Namen würde Archieve den Ordner nicht mehr als Version erkennen. Benenne ihn selbst um.");
             var after = found.Select(p => targets.TryGetValue(p.Name, out var target) ? GamePackages.Renamed(p, target) : p)
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            var gained = CheckInstallable(game, found, after, targets, step.Versions?.Gained ?? []);
+            var gained = CheckInstallable(
+                game, found, after, targets, step.Versions?.Gained ?? [],
+                version => $"Danach ließe sich Version „{version}“ nicht mehr installieren. Benenne alle Versionen dieses Spiels zusammen um.");
 
             var (orderBefore, hiddenBefore) = (game.VersionOrder, game.HiddenVersions);
             var changes = pairs.Where(p => p.Old.System != p.New.System || !Same(p.Old.Version, p.New.Version)).ToList();
@@ -365,7 +374,7 @@ public class StorageRenamer(
     /// <returns>The versions that can only be installed with the new names.</returns>
     private static List<(string System, string? Version)> CheckInstallable(
         Game game, List<GamePackage> before, List<GamePackage> after, Dictionary<string, string> targets,
-        List<(string System, string? Version)> exempt)
+        List<(string System, string? Version)> exempt, Func<string?, string> refusal)
     {
         var now = GamePackages.ContentOf(before, game.VersionOrder, game.HiddenVersions).Versions;
         var then = GamePackages.ContentOf(after, null).Versions;
@@ -377,7 +386,7 @@ public class StorageRenamer(
             if (then.FirstOrDefault(v => v.System == image.System && Same(v.Version, image.Version)) is { } found)
                 kept.Add(found);
             else if (!exempt.Any(e => e.System == version.System && Same(e.Version, version.Version)))
-                throw new Refused($"Danach ließe sich Version „{version.Version}“ nicht mehr installieren. Benenne alle Versionen dieses Spiels zusammen um.");
+                throw new Refused(refusal(version.Version));
         }
         return [.. then.Where(v => !kept.Contains(v)).Select(v => (v.System, v.Version))];
     }

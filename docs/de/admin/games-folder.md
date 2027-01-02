@@ -72,7 +72,7 @@ Links steht der Pfad auf deinem Server, hinter `/more-games/` ein Name deiner Wa
 
 ## Schreibrecht
 
-Archieve ändert nie den Inhalt deiner Spieldateien und benennt sie nur um, wenn ein Admin [darauf klickt](versions.md#namen-korrigieren). Es legt Bilder und eine Datei `game.nfo` dazu, siehe [Cover, Angaben und Zuordnung](metadata.md#was-im-ordner-liegt). Dafür muss der Nutzer 1654 schreiben dürfen.
+Archieve ändert nie den Inhalt deiner Spieldateien und benennt oder ersetzt sie nur, wenn ein Admin [darauf klickt](versions.md#regeln-und-prüfung). Es legt Bilder und eine Datei `game.nfo` dazu, siehe [Cover, Angaben und Zuordnung](metadata.md#was-im-ordner-liegt). Dafür muss der Nutzer 1654 schreiben dürfen.
 
 - **Ein Ordner nur für Archieve:** `sudo chown -R 1654:1654 /pfad/zu/spielen`, nach neuen Spielen noch einmal
 - **Ein Ordner, den auch andere nutzen,** behält seinen Besitzer, wenn du dem Nutzer 1654 zusätzlich Zugriff gibst:

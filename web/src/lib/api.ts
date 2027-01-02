@@ -547,6 +547,60 @@ export interface StorageReport {
   checkedAt: string | null;
   /** By kind, then title. */
   findings: StorageFinding[];
+  packing: PackSettings;
+  /** Bytes this server may use at most, null if unknown. */
+  memory: number | null;
+  /** False if 7-Zip is missing on the server. */
+  canPack: boolean;
+  originals: { count: number; size: number };
+  /** Newest last. */
+  jobs: StorageJob[];
+}
+
+/** How 7z archives are packed. */
+export interface PackSettings {
+  level: 1 | 3 | 5 | 7 | 9;
+  dictionaryMb: number;
+  wordSize: number;
+  solid: boolean;
+  threads: number;
+}
+
+export interface ConvertItem {
+  gameId: string;
+  current: string;
+  target: string;
+}
+
+/** A complete version that is turned into an update in the background. */
+export interface StorageJob extends ConvertItem {
+  id: string;
+  title: string;
+  kind: "convert";
+  state: "waiting" | "running" | "done" | "failed" | "cancelled";
+  step: "compare" | "extract" | "pack" | "verify" | "downloads" | null;
+  /** From 0 to 1. */
+  progress: number | null;
+  size: number;
+  newSize: number | null;
+  /** Why it failed. */
+  message: string | null;
+}
+
+/** A complete version that was replaced by an update and is still there. */
+export interface StorageOriginal {
+  gameId: string;
+  title: string;
+  name: string;
+  size: number;
+  movedAt: string;
+  replacedBy: string | null;
+  canRestore: boolean;
+}
+
+export interface OriginalItem {
+  gameId: string;
+  name: string;
 }
 
 /** Names that are changed together: a game's folder, or versions of it. */
@@ -734,6 +788,21 @@ export const api = {
   /** Takes up to 200 items. */
   renameStorage: (items: RenameItem[]) => request<RenameResult>("POST", "/manage/storage/rename", { items }),
   undoRename: (undoId: string) => request<RenameResult>("POST", `/manage/storage/rename/${encodeURIComponent(undoId)}/undo`),
+  setPacking: (packing: PackSettings) => request<StorageReport>("PUT", "/manage/storage/packing", packing),
+  /** Takes up to 1000 items. */
+  convertStorage: (items: ConvertItem[]) => request<StorageReport>("POST", "/manage/storage/convert", { items }),
+  cancelStorageJob: (id: string) => request<StorageReport>("POST", `/manage/storage/jobs/${encodeURIComponent(id)}/cancel`),
+  clearStorageJobs: () => request<StorageReport>("POST", "/manage/storage/jobs/clear"),
+  originals: () => request<StorageOriginal[]>("GET", "/manage/storage/originals"),
+  restoreOriginal: ({ gameId, name }: OriginalItem) =>
+    request<StorageOriginal[]>("POST", "/manage/storage/originals/restore", { gameId, name }),
+  /** Takes up to 1000 items. */
+  deleteOriginals: (items: OriginalItem[]) =>
+    request<{ failed: (OriginalItem & { message: string })[]; originals: StorageOriginal[] }>(
+      "POST",
+      "/manage/storage/originals/delete",
+      { items },
+    ),
   release: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases", { games }),
   undoRelease: (games: Release[]) => request<{ changed: string[] }>("POST", "/manage/releases/undo", { games }),
   startCandidates: (id: string, system: System) =>

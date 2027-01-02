@@ -30,7 +30,7 @@ zip = { version = "9.10.1", default-features = false, features = ["deflate", "de
 zstd = { version = "0.14", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",

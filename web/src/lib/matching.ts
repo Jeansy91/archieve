@@ -13,12 +13,9 @@ export const pictureKindList: { kind: PictureKind; title: string; limit: number 
 
 export type PictureOffer = MatchPreview["pictures"][number];
 
-const shops: Record<string, string> = { steam: "Steam", gog: "GOG", igdb: "IGDB", wikidata: "Wikipedia" };
+const shops: Record<string, string> = { steam: "Steam", gog: "GOG", igdb: "IGDB" };
 /** The website of an entry, from a source such as "steam:400". Undefined for an unknown one. */
 export const shopName = (source: string): string | undefined => shops[source.split(":")[0]!];
-
-/** Wikipedia has no pictures. */
-const hasPictures = (source: string) => !source.startsWith("wiki");
 
 /** The entry a picture comes from, null for SteamGridDB, which belongs to none. */
 export function entryOf(pictureId: string) {
@@ -35,7 +32,7 @@ export interface Assignment {
 }
 
 /** The entries the pictures really come from. */
-export const picturesOf = ({ texts, pictures }: Assignment) => (pictures.length ? pictures : texts.filter(hasPictures));
+export const picturesOf = ({ texts, pictures }: Assignment) => (pictures.length ? pictures : texts);
 
 /**
  * The lists to send. Newly marked entries are added at the end of both, unmarked ones leave both,
@@ -47,11 +44,11 @@ export function assignmentFor(current: Assignment, marked: string[], text: strin
   const added = marked.filter((source) => !known.has(source));
 
   let texts = [...current.texts.filter(isMarked), ...added];
-  const pictures = [...picturesOf(current).filter(isMarked), ...added.filter(hasPictures)];
+  const pictures = [...picturesOf(current).filter(isMarked), ...added];
   if (text && isMarked(text)) texts = [text, ...texts.filter((source) => source !== text)];
   if (!texts.length) texts = [...marked];
 
-  return { texts, pictures: sameList(pictures, texts.filter(hasPictures)) ? [] : pictures };
+  return { texts, pictures: sameList(pictures, texts) ? [] : pictures };
 }
 
 /** The entries that are marked when the page opens. */

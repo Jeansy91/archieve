@@ -16,7 +16,7 @@ The row with genres filters the library. Games whose genre is unknown are under 
 
 ![The page of a game](../screenshots/game-light.webp)
 
-It shows the description, pictures, the facts and the available versions with the system they are for. The pictures stand in one row: the arrows scroll through them, and a click shows one large. Older versions are behind **Ältere Versionen**. On a phone long descriptions are folded, and **Mehr ansehen** shows the rest. Text from Wikipedia has a link to the article at its end. The name of the game stays visible at the top while you scroll.
+It shows the description, pictures, the facts and the available versions with the system they are for. The pictures stand in one row: the arrows scroll through them, and a click shows one large. Older versions are behind **Ältere Versionen**. On a phone long descriptions are folded, and **Mehr ansehen** shows the rest. A text by an AI that is partly based on Wikipedia, from an earlier version of Archieve, has a link to the article at its end. The name of the game stays visible at the top while you scroll.
 
 If the text is missing in your language, you see the other one. You choose the language in [your account](account.md).
 

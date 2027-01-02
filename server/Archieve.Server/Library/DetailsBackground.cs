@@ -13,11 +13,17 @@ public class DetailsBackground(DetailsFetcher fetcher, WishList wishes, ILogger<
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         var wait = BetweenGames;
+        var cleaned = false;
         while (true)
         {
             await Task.Delay(wait, ct);
             try
             {
+                if (!cleaned)
+                {
+                    await fetcher.RemoveWikipediaAsync(ct);
+                    cleaned = true;
+                }
                 wait = await fetcher.FetchNextAsync(ct) ? BetweenGames : WhenIdle;
                 await wishes.CheckAsync(ct);
             }

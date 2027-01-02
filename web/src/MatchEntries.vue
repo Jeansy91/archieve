@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from "vue";
+import ShopIcon from "./ShopIcon.vue";
 import StatusNote from "./StatusNote.vue";
 import { api, ApiError, type Candidate, type Candidates } from "./lib/api";
 import { maxEntries } from "./lib/matching";
@@ -64,15 +65,14 @@ async function search() {
           <span class="box" aria-hidden="true"></span>
           <img v-if="c.picture && !broken.has(c.picture)" :src="c.picture" alt="" loading="lazy" @error="broken.add(c.picture)" />
           <svg v-else viewBox="0 0 460 215" aria-hidden="true">
-            <path v-if="c.shop === 'Wikipedia'" d="M130 60h200M130 92h200M130 124h200M130 156h120" stroke="var(--line)" stroke-width="14" />
-            <template v-else>
-              <circle cx="300" cy="80" r="34" fill="var(--line)" />
-              <path d="M60 215 170 95 240 170 300 125 400 215Z" fill="var(--line)" />
-            </template>
+            <circle cx="300" cy="80" r="34" fill="var(--line)" />
+            <path d="M60 215 170 95 240 170 300 125 400 215Z" fill="var(--line)" />
           </svg>
           <span class="about-entry">
             <strong>{{ c.title }}</strong>
-            <small>{{ [c.shop, c.year, c.fits && "Titel und Jahr passen"].filter(Boolean).join(", ") }}</small>
+            <small>
+              <ShopIcon :name="c.shop" labelled class="before" />{{ [c.year, c.fits && "Titel und Jahr passen"].filter(Boolean).join(", ") }}
+            </small>
           </span>
         </button>
         <a :href="c.address" target="_blank" rel="noopener noreferrer" :aria-label="`${c.title} bei ${c.shop} ansehen`">Ansehen</a>
@@ -82,7 +82,7 @@ async function search() {
     <div class="entry-search">
       <form class="link" role="search" @submit.prevent="search">
         <label>
-          Nicht dabei? Anderer Suchbegriff oder Adresse bei Steam, GOG, IGDB oder Wikipedia
+          Nicht dabei? Anderer Suchbegriff oder Adresse bei Steam, GOG oder IGDB
           <input v-model="query" maxlength="200" aria-describedby="search-hint" />
         </label>
         <button class="quiet">Suchen</button>

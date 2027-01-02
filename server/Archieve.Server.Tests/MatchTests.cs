@@ -157,14 +157,14 @@ public class MatchTests
         var pauses = server.Services.GetRequiredService<SourcePauses>();
 
         server.Clock.Advance(TimeSpan.FromSeconds(40));
-        Assert.False(pauses.IsPaused("Wikipedia"));
+        Assert.False(pauses.IsPaused("Wikidata"));
         Assert.True(await Fetcher(server).FetchNextAsync(Ct));
         Assert.Equal(2, requests());
 
         server.Clock.Advance(SourcePauses.Length - TimeSpan.FromSeconds(1));
-        Assert.True(pauses.IsPaused("Wikipedia"));
+        Assert.True(pauses.IsPaused("Wikidata"));
         server.Clock.Advance(TimeSpan.FromSeconds(1));
-        Assert.False(pauses.IsPaused("Wikipedia"));
+        Assert.False(pauses.IsPaused("Wikidata"));
     }
 
     [Fact]
@@ -213,17 +213,17 @@ public class MatchTests
     }
 
     [Fact]
-    public async Task Requests_to_Wikipedia_wait_for_the_limit()
+    public async Task Requests_to_Wikidata_wait_for_the_limit()
     {
         var web = new FakeWeb();
         using var limit = new WikimediaLimit(permits: 2, window: TimeSpan.FromSeconds(2), reserve: 0);
         // Shorter than the wait, which must not count towards it.
         using var http = new HttpClient(web) { Timeout = TimeSpan.FromSeconds(1.5) };
-        var wikipedia = new Wikipedia(http, limit, TimeProvider.System);
-        await wikipedia.ByIdAsync("Q1", Ct);
-        await wikipedia.ByIdAsync("Q2", Ct);
+        var wikidata = new Wikidata(http, limit, TimeProvider.System);
+        await wikidata.ByIdAsync("Q1", Ct);
+        await wikidata.ByIdAsync("Q2", Ct);
 
-        var third = wikipedia.ByIdAsync("Q3", Ct);
+        var third = wikidata.ByIdAsync("Q3", Ct);
         Assert.False(third.IsCompleted);
         Assert.Equal(2, web.Requests);
         await third.WaitAsync(TimeSpan.FromSeconds(30), Ct);
@@ -309,7 +309,7 @@ public class MatchTests
         var found = (await admin.GetFromJsonAsync<CandidateSearch>(
             $"/api/games/{id}/match/search?query={Uri.EscapeDataString("The Alpha - Definitive Edition")}", Ct))!;
         // The same name, then names that contain it or are contained, then the rest. "Omega" is linked by Wikidata.
-        Assert.Equal(["gog:4", "steam:3", "gog:5", "steam:1", "steam:2", "gog:3", "wikidata:Q5"],
+        Assert.Equal(["gog:4", "steam:3", "gog:5", "steam:1", "steam:2", "gog:3"],
             found.Candidates.Select(c => c.Source));
     }
 
@@ -601,8 +601,9 @@ public class MatchTests
     [InlineData("https://store.steampowered.com/app/2/Alpha/", "steam:2")]
     [InlineData("https://www.gog.com/de/game/alpha", "gog:7")]
     [InlineData("gog:7", "gog:7")]
-    [InlineData("https://de.wikipedia.org/wiki/Alpha_(Spiel)", "steam:2")]
-    [InlineData("https://www.wikidata.org/wiki/Q9", "wikidata:Q9")]
+    // Wikipedia and Wikidata have no entries to choose.
+    [InlineData("https://de.wikipedia.org/wiki/Alpha_(Spiel)", null)]
+    [InlineData("https://www.wikidata.org/wiki/Q9", null)]
     [InlineData("https://example.org/app/2", null)]
     [InlineData("https://store.steampowered.com/app/99/", null)]
     public async Task Addresses_and_ids_name_an_entry(string query, string? source)
@@ -610,18 +611,12 @@ public class MatchTests
         var web = Web();
         web["catalog.gog.com/v1/catalog"] = """{"products":[{"id":"7","title":"Alpha","slug":"alpha"}]}""";
         web["api.gog.com/products/7"] = """{"title":"Alpha","slug":"alpha","release_date":"2000-01-01"}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&sites=dewiki&titles=Alpha (Spiel)"] = """{"entities":{"Q8":{}}}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q8"] =
-            """{"entities":{"Q8":{"claims":{"P1733":[{"mainsnak":{"datavalue":{"value":"2"}}}]}}}}""";
-        web["www.wikidata.org/w/api.php?action=wbgetentities&ids=Q9"] =
-            """{"entities":{"Q9":{"labels":{"de":{"value":"Alpha"}}}}}""";
         await using var server = new TestServer(web: web);
         var (admin, id) = await LoadedAsync(server);
 
         var found = (await admin.GetFromJsonAsync<CandidateSearch>(
             $"/api/games/{id}/match/search?query={Uri.EscapeDataString(query)}", Ct))!;
-        // A game that a shop has comes with Wikipedia's entry after the shop's.
-        string?[] expected = source is null ? [] : query.Contains("wikipedia.org") ? [source, "wikidata:Q8"] : [source];
+        string[] expected = source is null ? [] : [source];
         Assert.Equal(expected, found.Candidates.Select(c => c.Source));
         var tooLong = await admin.GetAsync($"/api/games/{id}/match/search?query={new string('a', 201)}", Ct);
         Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);

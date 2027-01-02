@@ -1,39 +1,27 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace Archieve.Server.Library;
 
 /// <summary>A game as Wikidata knows it.</summary>
 /// <param name="Names">Labels and other names, German and English.</param>
-/// <param name="Articles">The titles of the Wikipedia articles by language.</param>
 /// <param name="SteamIds">Its pages at Steam (P1733).</param>
 /// <param name="GogSlugs">Its pages at GOG (P2725), without "game/".</param>
 public record WikiGame(
-    string Id, List<string> Names, List<int> Years, Dictionary<string, string> Articles, List<long> SteamIds, List<string> GogSlugs);
+    string Id, List<string> Names, List<int> Years, List<long> SteamIds, List<string> GogSlugs);
 
 /// <summary>
-/// What Wikidata knows about a game, and its German and English Wikipedia articles. Only their introductions are
-/// shown, the writer gets what else says something about the game.
+/// What Wikidata knows about a game: names, years and shop pages, which help to find the game. Nothing of it is shown.
 /// </summary>
-public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvider time)
+public class Wikidata(HttpClient http, WikimediaLimit limit, TimeProvider time)
 {
     private record SearchAnswer(SearchQuery? Query);
     private record SearchQuery(List<Hit>? Search);
     private record Hit(string Title);
     private record EntityAnswer(Dictionary<string, Entity>? Entities);
     private record Entity(
-        Dictionary<string, Link>? Sitelinks, Dictionary<string, Label>? Labels, Dictionary<string, List<Label>>? Aliases,
-        Dictionary<string, JsonElement>? Claims);
-    private record Link(string Title);
+        Dictionary<string, Label>? Labels, Dictionary<string, List<Label>>? Aliases, Dictionary<string, JsonElement>? Claims);
     private record Label(string Value);
-    private record PageAnswer(PageQuery? Query);
-    private record PageQuery(List<Page>? Pages);
-    private record Page([property: JsonPropertyName("extract")] string? Extract);
-
-    private static readonly string[] Languages = ["de", "en"];
 
     /// <returns>The game a shop page belongs to, or null. Of several ones the one with this title.</returns>
     /// <param name="claim">See <see cref="GameDetails.Claim"/>.</param>
@@ -57,37 +45,6 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
     /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
     public async Task<WikiGame?> ByIdAsync(string id, CancellationToken ct) => (await EntitiesAsync([id], ct)).FirstOrDefault();
 
-    /// <returns>The entry of the article with this title, or null.</returns>
-    /// <exception cref="HttpRequestException">Wikidata is unreachable or refuses the request.</exception>
-    public async Task<WikiGame?> BySitelinkAsync(string language, string title, CancellationToken ct)
-    {
-        var answer = await GetAsync<EntityAnswer>(
-            $"https://www.wikidata.org/w/api.php?action=wbgetentities&props=info&sites={language}wiki"
-            + $"&titles={Uri.EscapeDataString(title)}&format=json", ct);
-        var id = answer?.Entities?.Keys.FirstOrDefault(k => k.StartsWith('Q'));
-        return id is null ? null : await ByIdAsync(id, ct);
-    }
-
-    /// <exception cref="HttpRequestException">Wikipedia is unreachable or refuses the request.</exception>
-    public async Task<List<SourceText>> ArticlesAsync(WikiGame game, CancellationToken ct)
-    {
-        var texts = new List<SourceText>();
-        foreach (var language in Languages)
-        {
-            if (game.Articles.GetValueOrDefault(language) is not { } title)
-                continue;
-            var answer = await GetAsync<PageAnswer>(
-                $"https://{language}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1"
-                + $"&format=json&formatversion=2&titles={Uri.EscapeDataString(title)}", ct);
-            if (answer?.Query?.Pages?.FirstOrDefault()?.Extract is { } extract && !string.IsNullOrWhiteSpace(extract))
-            {
-                var (intro, full) = Article(extract);
-                texts.Add(new SourceText($"wikipedia:{language}:{title.Replace(' ', '_')}", language, null, intro, full));
-            }
-        }
-        return texts;
-    }
-
     // All requests go through here.
     private async Task<T?> GetAsync<T>(string address, CancellationToken ct)
     {
@@ -101,46 +58,6 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
         return await response.Content.ReadFromJsonAsync<T>(ct);
     }
 
-    // Plain text with "== Heading ==" lines as HTML, like the texts of the shops. Sections about the reception,
-    // the making of the game, its successors and sources are left out, with everything below them.
-    private static (string Intro, string Full) Article(string text)
-    {
-        StringBuilder intro = new(), full = new();
-        var isIntro = true;
-        int? skipped = null;
-        foreach (var line in text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (Heading().Match(line) is { Success: true } heading)
-            {
-                isIntro = false;
-                var level = heading.Groups[1].Length;
-                if (level > skipped)
-                    continue;
-                var name = heading.Groups[2].Value;
-                skipped = Dropped().IsMatch(name) ? level : null;
-                if (skipped is null)
-                    full.Append($"<h2>{Escape(name)}</h2>");
-            }
-            else if (skipped is null)
-            {
-                var paragraph = $"<p>{Escape(line)}</p>";
-                full.Append(paragraph);
-                if (isIntro)
-                    intro.Append(paragraph);
-            }
-        }
-        return (intro.ToString(), full.ToString());
-
-        static string Escape(string line) => line.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
-    }
-
-    [GeneratedRegex(@"^(={2,})\s*(.*?)\s*\1$")]
-    private static partial Regex Heading();
-
-    [GeneratedRegex(@"\b(Rezeption|Reception|Auszeichnung|Accolades|Awards|Weblinks|Einzelnachweise|References|Nachfolger|Sequel|See also|Siehe auch|Entwicklung|Development)",
-        RegexOptions.IgnoreCase)]
-    private static partial Regex Dropped();
-
     private async Task<List<string>> SearchAsync(string search, CancellationToken ct)
     {
         var answer = await GetAsync<SearchAnswer>(
@@ -152,8 +69,7 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
     private async Task<List<WikiGame>> EntitiesAsync(List<string> ids, CancellationToken ct)
     {
         var answer = await GetAsync<EntityAnswer>(
-            "https://www.wikidata.org/w/api.php?action=wbgetentities&props=sitelinks%7Clabels%7Caliases%7Cclaims"
-            + "&sitefilter=dewiki%7Cenwiki"
+            "https://www.wikidata.org/w/api.php?action=wbgetentities&props=labels%7Caliases%7Cclaims"
             + $"&languages=de%7Cen&format=json&ids={Uri.EscapeDataString(string.Join('|', ids))}", ct);
         // In the order of the search, the best hit first.
         return [.. ids.Select(id => answer?.Entities?.GetValueOrDefault(id) is { } e ? Read(id, e) : null).OfType<WikiGame>()];
@@ -161,17 +77,13 @@ public partial class Wikipedia(HttpClient http, WikimediaLimit limit, TimeProvid
 
     private static WikiGame Read(string id, Entity entity)
     {
-        var articles = new Dictionary<string, string>();
-        foreach (var language in Languages)
-            if (entity.Sitelinks?.GetValueOrDefault(language + "wiki") is { } link)
-                articles[language] = link.Title;
         List<string> names =
         [
             .. entity.Labels?.Values.Select(l => l.Value) ?? [],
             .. entity.Aliases?.Values.SelectMany(a => a).Select(a => a.Value) ?? [],
         ];
         return new WikiGame(
-            id, names, ReleaseYears(entity), articles,
+            id, names, ReleaseYears(entity),
             [.. Strings(entity, "P1733").Select(v => long.TryParse(v, out var app) ? app : 0).Where(app => app > 0)],
             [.. Strings(entity, "P2725").Where(v => v.StartsWith("game/", StringComparison.Ordinal)).Select(v => v[5..])]);
     }

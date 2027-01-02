@@ -163,18 +163,16 @@ public partial class DetailsFetcher
         await using var scope = scopes.CreateAsyncScope();
         var texts = new List<SourceText>();
         var failed = new List<string>();
-        var shop = ShopsOf(scope).Find(s => s.Name == entry.Shop);
-        var name = shop?.Name ?? WikipediaName;
-        var (_, answered) = await pauses.AskAsync<object>(shop is null ? name : name + TextOnly, async () =>
+        // Without the access to IGDB, its entries have no texts.
+        if (ShopsOf(scope).Find(s => s.Name == entry.Shop) is not { } shop)
+            return (texts, failed);
+        var (_, answered) = await pauses.AskAsync<object>(shop.Name + TextOnly, async () =>
         {
-            if (shop is not null)
-                texts.AddRange((await shop.FindDetailsAsync(game, entry, ct))?.Texts ?? []);
-            else if (entry.Entity is { } article)
-                texts.AddRange(await scope.ServiceProvider.GetRequiredService<Wikipedia>().ArticlesAsync(article, ct));
+            texts.AddRange((await shop.FindDetailsAsync(game, entry, ct))?.Texts ?? []);
             return null;
         }, ct);
         if (!answered)
-            failed.Add(name);
+            failed.Add(shop.Name);
         return (texts, failed);
     }
 }

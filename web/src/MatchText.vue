@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUpdated, ref, useTemplateRef } from "vue";
 import MarkdownText from "./MarkdownText.vue";
+import ShopIcon from "./ShopIcon.vue";
 import { languageNames, type Candidate } from "./lib/api";
 import type { PreviewState } from "./lib/previews";
 import { session } from "./lib/session";
@@ -38,7 +39,7 @@ function click(event: MouseEvent) {
 <template>
   <div ref="root" class="match-text" :class="{ chosen }" @click="click">
     <button type="button" :aria-pressed="chosen" :aria-label="`Text von ${entry.title} (${entry.shop})`" @click="emit('choose')">
-      <strong>{{ entry.shop }}: {{ entry.title }}</strong>
+      <strong><ShopIcon :name="entry.shop" labelled class="before" />{{ entry.title }}</strong>
       <small v-if="text">{{ languageNames[language] }}</small>
       <span v-if="chosen" class="tag">Gewählt</span>
     </button>

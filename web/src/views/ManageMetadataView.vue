@@ -3,11 +3,12 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import DescriptionEditor from "../DescriptionEditor.vue";
 import FoldedText from "../FoldedText.vue";
+import ShopLinks from "../ShopLinks.vue";
 import StatusNote from "../StatusNote.vue";
 import { formatDate, useAction } from "../lib/action";
-import { api, ApiError, type GamePage, type ManagedGame, type MatchLink, type WritingStatus } from "../lib/api";
+import { api, ApiError, type GamePage, type ManagedGame, type WritingStatus } from "../lib/api";
 import { originOf, sourcesOf } from "../lib/description";
-import { matchVisit, shopName } from "../lib/matching";
+import { matchVisit } from "../lib/matching";
 import { session } from "../lib/session";
 
 const props = defineProps<{
@@ -19,7 +20,6 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ changed: [GamePage] }>();
 
-const shopOf = (link: MatchLink) => shopName(link.source) ?? link.name ?? "Eintrag";
 const entries = computed(() => [
   { title: "Text", links: props.game.match.texts },
   { title: "Bilder", links: props.game.match.pictures },
@@ -164,11 +164,7 @@ onMounted(() => {
         <template v-else-if="entries.length">
           <span v-for="row in entries" :key="row.title">
             {{ row.title }} von
-            <template v-for="(link, i) in row.links" :key="link.source">
-              <template v-if="i">, </template>
-              <a v-if="link.address" :href="link.address" :title="link.name ?? undefined" target="_blank" rel="noopener noreferrer">{{ shopOf(link) }}</a>
-              <span v-else :title="link.name ?? undefined">{{ shopOf(link) }}</span>
-            </template>
+            <ShopLinks :links="row.links" />
           </span>
         </template>
         <b v-else>Kein Eintrag zugeordnet</b>

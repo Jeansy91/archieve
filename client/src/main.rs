@@ -3,6 +3,7 @@
 
 mod awake;
 mod connection;
+mod downloads;
 mod drives;
 mod games;
 mod lzma;
@@ -16,6 +17,7 @@ mod unpack;
 use std::{path::PathBuf, sync::Arc};
 
 use connection::{Answer, Connection};
+use downloads::{Downloads, Settings};
 use drives::{Drive, DriveSpace};
 use games::{Choice, Games, Overview};
 use orders::{Host as _, Orders};
@@ -81,6 +83,7 @@ async fn download(
     app: AppHandle,
     connection: State<'_, Arc<Connection>>,
     renewal: State<'_, Arc<Renewal>>,
+    downloads: State<'_, Arc<Downloads>>,
 ) -> Result<String, String> {
     // No update of the client cuts it off.
     let _downloading = renewal.downloading();
@@ -88,8 +91,28 @@ async fn download(
         .path()
         .download_dir()
         .map_err(|_| "Dein Ordner für Downloads wurde nicht gefunden.")?;
-    let file = connection.download(&path, &folder, &name).await?;
+    let file = connection
+        .download(&path, &folder, &name, &downloads)
+        .await?;
     Ok(file.display().to_string())
+}
+
+/// The speed limit, and whether downloads wait while a game runs.
+#[tauri::command]
+fn downloads(downloads: State<'_, Arc<Downloads>>) -> Settings {
+    downloads.settings()
+}
+
+#[tauri::command]
+async fn set_downloads(
+    settings: Settings,
+    app: AppHandle,
+    downloads: State<'_, Arc<Downloads>>,
+) -> Result<(), String> {
+    downloads.set(settings)?;
+    // Whether downloads are paused may have changed.
+    let _ = app.emit("games", ());
+    Ok(())
 }
 
 /// What is installed on this computer, and what is on its way.
@@ -459,6 +482,8 @@ fn main() {
             request,
             part,
             download,
+            downloads,
+            set_downloads,
             games,
             free_drives,
             add_games_folder,
@@ -490,10 +515,13 @@ fn main() {
             let folder = app.path().app_local_data_dir()?;
             let connection = Arc::new(Connection::load(folder.join("connection.json")));
             app.manage(connection.clone());
+            let downloads = Arc::new(Downloads::load(&folder));
+            app.manage(downloads.clone());
             let renewal = Arc::new(Renewal::load(
                 folder.join("renewal"),
                 renewal::BUILD,
                 connection.clone(),
+                downloads.clone(),
                 shell::App(app.handle().clone()),
             ));
             // A new version that is already here goes in before anything shows.
@@ -503,7 +531,7 @@ fn main() {
             app.manage(renewal.clone());
             let wake = Arc::new(Notify::new());
             let (window, agent) = (app.handle().clone(), wake.clone());
-            let games = Arc::new(Games::load(&folder, move || {
+            let games = Arc::new(Games::load(&folder, downloads, move || {
                 let _ = window.emit("games", ());
                 agent.notify_one();
             }));

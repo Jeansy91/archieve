@@ -73,6 +73,15 @@ To make room, tick games and click **Deinstallieren** below the list. They are r
 
 Games that are still in a folder you have changed or removed are listed under that folder, marked **Nicht mehr in der Liste** (no longer in the list).
 
+## Limit and pause downloads
+
+**Downloads** in the **Einstellungen** (settings) at the top of the client controls how much of your connection Archieve takes:
+
+- **Höchstgeschwindigkeit in MB/s** (maximum speed) counts for all downloads together: games, updates, new versions of the client and files that you save. An empty field means no limit. Internet connections are mostly sold in Mbit/s, 1 MB/s is 8 Mbit/s.
+- **Keine Downloads, während Spiele laufen** (no downloads while games are running) is on from the start. When you start a game with Archieve, downloads pause and go on by themselves afterwards. This includes [installations from the web](install-from-web.md). Only files that you save yourself, such as a manual, are still downloaded.
+
+The client does not notice games that you start without Archieve. A game that only starts a launcher which closes again right away also counts as ended after that.
+
 ## Interrupted downloads
 
 If the connection breaks or you quit the client, click **Fortsetzen** (continue). It goes on close to where it stopped. **Verwerfen** (discard) deletes what is there so far.

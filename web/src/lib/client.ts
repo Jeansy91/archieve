@@ -66,6 +66,14 @@ export interface Overview {
   /** All folders, including that one. */
   folders: GamesFolder[];
   games: InstalledGame[];
+  /** Downloads wait because a game runs. */
+  paused: boolean;
+}
+
+export interface Downloads {
+  /** Bytes per second, null for unlimited. */
+  limit: number | null;
+  pauseWhilePlaying: boolean;
 }
 
 /** A drive without a games folder. */
@@ -123,6 +131,9 @@ export const client = {
   request: (method: string, path: string, body?: unknown) =>
     invoke<Answer | null>("request", { method, path, body: body ?? null }),
   games: () => invoke<Overview>("games"),
+  downloads: () => invoke<Downloads>("downloads"),
+  /** Fails with a text for the user. */
+  setDownloads: (settings: Downloads) => invoke<void>("set_downloads", { settings }),
   /** The event "renewal" tells when this changes. */
   renewal: () => invoke<Renewal>("renewal"),
   /** Installs the new version and restarts. Fails with a text for the user. */

@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::*;
 use crate::{
     connection::tests::serve,
+    downloads::{Downloads, Settings},
     games::tests::{ID, Remote, Setup, respond},
 };
 
@@ -143,6 +144,7 @@ struct World {
     stuck: Arc<AtomicBool>,
     seen: Arc<Seen>,
     connection: Arc<Connection>,
+    downloads: Arc<Downloads>,
     orders: Arc<Orders>,
     task: Option<tokio::task::JoinHandle<()>>,
 }
@@ -179,7 +181,9 @@ impl World {
         let connection = Arc::new(Connection::load(file));
         let seen = Arc::new(Seen::default());
         let orders = Arc::new(Self::agent(&setup, &connection, &seen));
+        let downloads = setup.downloads();
         Self {
+            downloads,
             setup,
             server,
             stuck,
@@ -661,4 +665,45 @@ async fn autostart_is_only_taken_back_if_it_was_off() {
     assert_eq!(world.orders.switch_on().unwrap_err(), NOT_SAVED);
     assert!(world.seen.autostart.load(Ordering::Relaxed));
     assert!(!world.orders.enabled());
+}
+
+#[tokio::test]
+async fn a_download_that_waits_for_a_game_is_reported_as_waiting() {
+    let mut world = World::new().await;
+    let bytes = vec![7; 600_000];
+    world.setup.package("big", false, &[("b.bin", &bytes)]);
+    // Slow enough to be caught on the way.
+    let downloads = world.downloads.clone();
+    let allow = |limit| {
+        let settings = Settings {
+            limit,
+            ..Settings::default()
+        };
+        downloads.set(settings).unwrap();
+    };
+    allow(Some(100_000));
+    world.server().order(ORDER, ID, None);
+    world.start();
+    let last = |w: &World| w.server().reports.last().map(|r| r.1.clone());
+    world
+        .until("loading", |w| {
+            last(w).is_some_and(|r| r["state"] == "loading")
+        })
+        .await;
+    world.downloads.set_running(true);
+    world
+        .until("waiting", |w| {
+            last(w).is_some_and(|r| r["state"] == "waiting")
+        })
+        .await;
+    let report = last(&world).unwrap();
+    assert!(report["done"].as_u64().unwrap() > 0, "{report}");
+    assert_eq!(report["total"], 600_004);
+    allow(None);
+    world.downloads.set_running(false);
+    world
+        .until("done", |w| {
+            w.server().states(ORDER).last().is_some_and(|s| s == "done")
+        })
+        .await;
 }

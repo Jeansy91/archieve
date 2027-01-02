@@ -1335,6 +1335,11 @@ form.toolbar {
   gap: 1.1rem;
   align-items: center;
 }
+.switch h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.25;
+}
 .switch p {
   margin-top: 0.4rem;
   color: var(--muted);

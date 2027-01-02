@@ -2,6 +2,7 @@
 
 use std::{
     io::{self, Read, Seek, SeekFrom},
+    sync::Arc,
     time::Duration,
 };
 
@@ -11,6 +12,7 @@ use tokio::{runtime::Handle, sync::watch};
 
 use crate::{
     connection::{Target, UNREACHABLE},
+    downloads::Downloads,
     unpack::STOPPED,
 };
 
@@ -33,6 +35,7 @@ pub struct Remote {
     version: String,
     runtime: Handle,
     stop: watch::Receiver<bool>,
+    downloads: Arc<Downloads>,
     position: u64,
     /// The one used last is at the end.
     cursors: Vec<Cursor>,
@@ -87,6 +90,7 @@ impl Remote {
         version: &str,
         runtime: Handle,
         stop: watch::Receiver<bool>,
+        downloads: Arc<Downloads>,
     ) -> Self {
         Self {
             target,
@@ -94,6 +98,7 @@ impl Remote {
             version: version.into(),
             runtime,
             stop,
+            downloads,
             position: 0,
             cursors: Vec::new(),
             failures: 0,
@@ -113,6 +118,14 @@ impl Remote {
     /// Whether the server answered a range request with the whole file, so that the archive has to be loaded in the old way.
     pub fn lacks_ranges(&self) -> bool {
         matches!(self.failed, Some(Failure::NoRanges))
+    }
+
+    /// Drops the open answers, so that they take up nothing of a shared connection. Reading on
+    /// asks again.
+    pub fn release(&mut self) {
+        for cursor in &mut self.cursors {
+            cursor.response = None;
+        }
     }
 
     /// Takes out the cursor that gets to the position with the least effort, or makes a new one.
@@ -161,6 +174,13 @@ impl Remote {
         let next = cursor.next();
         cursor.response.take_if(|(_, end)| *end == next);
         loop {
+            if self.downloads.paused() {
+                // Unread answers would block every other request to the server for hours, as
+                // they share one connection.
+                cursor.response = None;
+                self.release();
+                self.wait(self.downloads.resumed())?;
+            }
             if cursor.response.is_none() {
                 if self.failures >= ATTEMPTS {
                     return Err(Failure::Server(UNREACHABLE.into()));
@@ -191,6 +211,7 @@ impl Remote {
                         return Err(Failure::Server(CHANGED.into()));
                     }
                     if !bytes.is_empty() {
+                        self.wait(self.downloads.spend(bytes.len()))?;
                         cursor.start = next;
                         cursor.buffer = bytes;
                         self.failures = 0;
@@ -281,11 +302,14 @@ impl Seek for Remote {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::connection::{Connection, tests::serve};
+    use crate::{
+        connection::{Connection, tests::serve},
+        downloads::tests::limited,
+    };
     use std::{
         io::{Cursor as Memory, Write},
         sync::{
-            Arc, Mutex,
+            Mutex,
             atomic::{AtomicU32, Ordering},
         },
         time::Instant,
@@ -317,7 +341,14 @@ mod tests {
 
     fn open(address: &str, size: usize) -> (Remote, watch::Sender<bool>) {
         let (sender, stop) = watch::channel(false);
-        let mut remote = Remote::new(target(address), size as u64, "v1", Handle::current(), stop);
+        let mut remote = Remote::new(
+            target(address),
+            size as u64,
+            "v1",
+            Handle::current(),
+            stop,
+            limited(None),
+        );
         remote.delay = Duration::from_millis(1);
         (remote, sender)
     }
@@ -583,5 +614,59 @@ mod tests {
             }
         })
         .await;
+    }
+
+    #[tokio::test]
+    async fn a_pause_drops_the_answers_and_goes_on_with_a_range() {
+        let content = data(3 * MIB);
+        let (address, asked) = ranges(content.clone(), usize::MAX).await;
+        let (mut remote, _stop) = open(&address, content.len());
+        let downloads = remote.downloads.clone();
+        let mut remote = blocking(move || {
+            // Two cursors with open answers.
+            piece(&mut remote, SeekFrom::Start(0), 10);
+            piece(&mut remote, SeekFrom::Start(2 * MIB as u64), 10);
+            // Another failure would be the last one.
+            remote.failures = ATTEMPTS - 1;
+            remote
+        })
+        .await;
+        assert_eq!(asked.lock().unwrap().len(), 2);
+        let there = remote.cursors[0].next();
+        downloads.set_running(true);
+        let reading = tokio::task::spawn_blocking(move || {
+            let read = piece(&mut remote, SeekFrom::Start(0), MIB);
+            (remote, read)
+        });
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(!reading.is_finished());
+        assert_eq!(asked.lock().unwrap().len(), 2);
+        downloads.set_running(false);
+        let (remote, read) = reading.await.unwrap();
+        assert!(read == content[..MIB]);
+        assert_eq!(asked.lock().unwrap()[2], format!("{there}-1048575"));
+        let open = remote.cursors.iter().filter(|c| c.response.is_some());
+        assert!(open.count() <= 1);
+        assert!(remote.cursors[0].response.is_none());
+    }
+
+    #[tokio::test]
+    async fn stopping_ends_a_pause_and_a_wait_for_the_limit() {
+        let (address, _) = ranges(data(3 * MIB), usize::MAX).await;
+        for paused in [true, false] {
+            let (mut remote, stop) = open(&address, 3 * MIB);
+            // Too slow to ever get through.
+            remote.downloads = limited(Some(100_000));
+            remote.downloads.set_running(paused);
+            let reading = tokio::task::spawn_blocking(move || {
+                let mut all = Vec::new();
+                remote.read_to_end(&mut all).unwrap_err().to_string()
+            });
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(!reading.is_finished());
+            stop.send(true).unwrap();
+            let ended = tokio::time::timeout(Duration::from_secs(5), reading);
+            assert_eq!(ended.await.unwrap().unwrap(), STOPPED);
+        }
     }
 }

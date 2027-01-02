@@ -3,7 +3,7 @@ import { reactive } from "vue";
 import { client, fileAddress, inClient, type GameUpdate, type InstalledGame, type Overview } from "./client";
 
 /** The games on this computer, the same for the whole app. Stays empty in a browser. */
-export const installed = reactive({ loaded: false, folder: null, folders: [], games: [] } as Overview & { loaded: boolean });
+export const installed = reactive({ loaded: false, folder: null, folders: [], games: [], paused: false } as Overview & { loaded: boolean });
 
 /** The system of this computer, as the versions of a game name it. */
 export const system = /Windows/.test(navigator.userAgent) ? "windows" : /Mac/.test(navigator.userAgent) ? "mac" : "linux";
@@ -26,8 +26,9 @@ export const percentOf = ({ done, total }: Pick<Job, "done" | "total">) =>
 /** How far a job that is loading, unpacking or applying has come, in words. */
 export function progressOf(job: Job) {
   if (job.status === "applying") return "Wird eingerichtet …";
-  const name = job.status === "loading" ? "Lädt" : "Wird entpackt";
   const percent = percentOf(job);
+  if (job.status === "loading" && installed.paused) return percent === undefined ? "Pausiert" : `Pausiert, ${percent} %`;
+  const name = job.status === "loading" ? "Lädt" : "Wird entpackt";
   return percent === undefined ? `${name} …` : `${name}, ${percent} %`;
 }
 

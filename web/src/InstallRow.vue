@@ -29,7 +29,8 @@ const state = computed(() => {
   if (state === "done") return "Installiert";
   if (state === "failed") return "";
   if (!device.isOnline) return begun.value ? `Pausiert${at && ` bei ${at}`}, der PC ist aus` : "Wartet, bis der PC an ist";
-  if (state === "waiting") return "Wartet auf den PC";
+  // A PC that is online and has loaded a part already waits because a game runs.
+  if (state === "waiting") return begun.value ? `Pausiert${at && ` bei ${at}`}` : "Wartet auf den PC";
   const name = state === "loading" ? "Lädt" : "Wird entpackt";
   return at ? `${name}, ${at}` : `${name} …`;
 });

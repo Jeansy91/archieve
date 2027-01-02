@@ -69,6 +69,9 @@ const percent = computed(() => (job.value ? percentOf(job.value) : undefined));
 const othersFirst = computed(() =>
   installed.games.some((g) => working(g) || (!!g.update && (working(g.update) || g.update.status === "applying"))),
 );
+const pauseText = "Solange ein Spiel läuft, lädt Archieve nichts herunter. Danach geht es von selbst weiter.";
+/** Unpacking and applying go on while a game runs. */
+const paused = computed(() => installed.paused && (job.value?.status === "waiting" || job.value?.status === "loading"));
 const progress = computed(() => {
   const { status, done, total } = job.value!;
   const size = status === "loading" && percent.value !== undefined ? `, ${formatSize(done)} von ${formatSize(total)}` : "";
@@ -202,7 +205,8 @@ const takeProgram = () =>
     </template>
 
     <template v-if="job">
-      <StatusNote v-if="job.status === 'waiting'" kind="loading">
+      <StatusNote v-if="paused && job.status === 'waiting'" kind="empty" icon="pause" role="status">{{ pauseText }}</StatusNote>
+      <StatusNote v-else-if="job.status === 'waiting'" kind="loading">
         {{ othersFirst ? "Wartet, bis das andere Spiel fertig ist …" : "Wird vorbereitet …" }}
       </StatusNote>
       <StatusNote v-else-if="job.status === 'applying'" kind="loading">{{ progress }}</StatusNote>
@@ -211,6 +215,7 @@ const takeProgram = () =>
         <div class="done" role="progressbar" :aria-label="job.status === 'loading' ? 'Download' : 'Entpacken'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent">
           <div :style="{ width: `${percent ?? 0}%` }" />
         </div>
+        <small v-if="paused">{{ pauseText }}</small>
       </template>
     </template>
 

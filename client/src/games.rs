@@ -2,6 +2,7 @@
 
 use std::{
     collections::{HashMap, HashSet},
+    convert::Infallible,
     fs, io,
     path::{Path, PathBuf},
     sync::{
@@ -17,6 +18,7 @@ use tokio::sync::watch;
 use crate::{
     awake::Awake,
     connection::{Connection, NOT_SAVED, file_name, write_json},
+    downloads::Downloads,
     drives::{self, Drive, DriveSpace},
     programs,
     unpack::{STOPPED, inside},
@@ -164,6 +166,8 @@ pub struct Progress {
     pub done: u64,
     pub total: u64,
     pub error: Option<String>,
+    /// Downloads wait, as a game runs.
+    pub paused: bool,
 }
 
 /// What the window shows of a game.
@@ -215,6 +219,8 @@ pub struct Overview {
     folder: Option<PathBuf>,
     folders: Vec<GamesFolder>,
     games: Vec<Shown>,
+    /// Downloads wait, as a game runs.
+    paused: bool,
 }
 
 #[derive(Serialize)]
@@ -230,6 +236,7 @@ pub struct Games {
     saved: Mutex<Saved>,
     jobs: Mutex<HashMap<String, Job>>,
     busy: Mutex<Busy>,
+    downloads: Arc<Downloads>,
     /// Games are installed one after the other.
     turn: tokio::sync::Mutex<()>,
     /// Held while a games folder is chosen, so that no two get onto one drive.
@@ -250,7 +257,11 @@ pub struct Games {
 }
 
 impl Games {
-    pub fn load(folder: &Path, changed: impl Fn() + Send + Sync + 'static) -> Self {
+    pub fn load(
+        folder: &Path,
+        downloads: Arc<Downloads>,
+        changed: impl Fn() + Send + Sync + 'static,
+    ) -> Self {
         let file = folder.join("games.json");
         // A damaged file is kept, so that what was installed can still be looked up.
         let mut saved: Saved = match fs::read(&file) {
@@ -289,6 +300,7 @@ impl Games {
             pictures: folder.join("pictures"),
             saved: Mutex::new(saved),
             busy: Mutex::default(),
+            downloads,
             turn: tokio::sync::Mutex::default(),
             choosing: Mutex::default(),
             changed: Box::new(changed),
@@ -375,6 +387,7 @@ impl Games {
             folder: saved.folder,
             folders,
             games,
+            paused: self.downloads.paused(),
         }
     }
 
@@ -411,6 +424,7 @@ impl Games {
             done: job.done.load(Ordering::Relaxed),
             total: job.total,
             error: job.error.clone(),
+            paused: self.downloads.paused(),
         })
     }
 
@@ -620,10 +634,10 @@ impl Games {
                 turn = self.turn.lock() => Some(turn),
             };
             match turn {
-                Some(_turn) => {
-                    let _awake = Awake::new();
-                    self.work(connection, id, &mut stop).await
-                }
+                Some(_turn) => tokio::select! {
+                    result = self.work(connection, id, &mut stop) => result,
+                    never = self.keep_awake() => match never {},
+                },
                 None => Err(STOPPED.into()),
             }
         };
@@ -642,6 +656,18 @@ impl Games {
             Err(error) => self.failed(id, error),
         }
         (self.changed)();
+    }
+
+    /// Keeps the computer awake, but not while downloads wait for a game: one that is left open
+    /// must not keep it up all night.
+    async fn keep_awake(&self) -> Infallible {
+        loop {
+            {
+                let _awake = Awake::new();
+                self.downloads.until_paused().await;
+            }
+            self.downloads.resumed().await;
+        }
     }
 
     /// Stops an installation, or gives up one that failed. What was loaded so far is removed.
@@ -980,6 +1006,7 @@ impl Games {
                 return Err("Das Spiel läuft schon.".into());
             }
             busy.running.push(id.into());
+            self.downloads.set_running(true);
         }
         let started = programs::start(&program, arguments.as_deref());
         let (games, id) = (self.clone(), id.to_owned());
@@ -987,7 +1014,11 @@ impl Games {
             if played {
                 games.note_played(&id);
             }
-            games.busy.lock().unwrap().running.retain(|r| *r != id);
+            {
+                let mut busy = games.busy.lock().unwrap();
+                busy.running.retain(|r| *r != id);
+                games.downloads.set_running(!busy.running.is_empty());
+            }
             (games.changed)();
         };
         match started {
@@ -1667,7 +1698,9 @@ pub(crate) mod tests {
 
     /// The temporary folder is one drive, so the tests say what counts as one.
     fn load(root: &Path) -> Arc<Games> {
-        let mut games = Games::load(&root.join("data"), || {});
+        let data = root.join("data");
+        let downloads = Arc::new(Downloads::load(&data));
+        let mut games = Games::load(&data, downloads, || {});
         games.same_drive = |_, _| false;
         Arc::new(games)
     }
@@ -1758,6 +1791,11 @@ pub(crate) mod tests {
 
         pub(crate) fn workshop(&self) -> PathBuf {
             self.folder.join(WORKSHOP).join(ID)
+        }
+
+        /// What the games allow downloads to do.
+        pub(crate) fn downloads(&self) -> Arc<Downloads> {
+            self.games.downloads.clone()
         }
 
         /// Gives up on a server that does not send files after milliseconds.
@@ -2101,7 +2139,7 @@ pub(crate) mod tests {
             "pending": [wanted("..", &root), wanted("d4", Path::new("x")), wanted("e5", &root)],
         });
         fs::write(root.join("games.json"), saved.to_string()).unwrap();
-        let games = Games::load(&root, || {});
+        let games = Games::load(&root, Arc::new(Downloads::load(&root)), || {});
         let mut ids: Vec<_> = games.overview().games.into_iter().map(|g| g.id).collect();
         ids.sort();
         assert_eq!(ids, ["c3", "e5"]);
@@ -2252,7 +2290,11 @@ pub(crate) mod tests {
 
     #[test]
     fn the_games_folder_has_to_be_absolute() {
-        let games = Games::load(Path::new("nowhere"), || {});
+        let games = Games::load(
+            Path::new("nowhere"),
+            Arc::new(Downloads::load(Path::new("nowhere"))),
+            || {},
+        );
         assert!(games.choose_folder("games".into(), None).is_err());
         assert_eq!(games.folder(), None);
     }
@@ -2285,7 +2327,7 @@ pub(crate) mod tests {
         let (one, two) = (root.join("one"), root.join("two"));
         let load = |saved: serde_json::Value| {
             fs::write(root.join("games.json"), saved.to_string()).unwrap();
-            let games = Games::load(&root, || {});
+            let games = Games::load(&root, Arc::new(Downloads::load(&root)), || {});
             games.current()
         };
 
@@ -2864,7 +2906,9 @@ pub(crate) mod tests {
         let script = b"#!/bin/sh\nwhile [ ! -e stop ]; do sleep 0.05; done\n";
         setup.package("v1", false, &[("run.sh", script)]);
         setup.install(ID, "Lauf").await;
+        assert!(!setup.games.downloads.paused());
         setup.games.start(ID, None).unwrap();
+        assert!(setup.games.downloads.paused());
         assert_eq!(setup.shown(ID).unwrap().status, Status::Running);
         assert!(setup.games.start(ID, None).is_err());
         assert!(setup.games.uninstall(ID).await.is_err());
@@ -2876,6 +2920,12 @@ pub(crate) mod tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         setup.assert_ready(ID);
+        assert!(!setup.games.downloads.paused());
+
+        // One that does not start pauses nothing.
+        fs::write(setup.folder.join("Lauf/run.sh"), "#!/nowhere/sh\n").unwrap();
+        assert!(setup.games.start(ID, None).is_err());
+        assert!(!setup.games.downloads.paused());
 
         // A link must not lead out of the game's folder.
         let program = setup.folder.join("Lauf/run.sh");

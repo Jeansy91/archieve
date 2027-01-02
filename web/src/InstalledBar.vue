@@ -27,7 +27,6 @@ const games = computed(() =>
 
 const notes: Partial<Record<InstalledGame["status"], string>> = {
   running: "Läuft gerade",
-  waiting: "Wartet",
   failed: "Unterbrochen",
 };
 
@@ -37,13 +36,14 @@ function rowOf(game: InstalledGame) {
   // Without the server there is nothing to update from.
   const available = props.offline ? null : updateOf(game);
   const busyNote = working(job) || job.status === "applying" ? progressOf(job) : null;
-  const updateNote = game.update?.status === "failed" ? "Update unterbrochen" : game.update?.status === "waiting" ? "Wartet" : null;
+  const updateNote = game.update?.status === "failed" ? "Update unterbrochen" : null;
+  const waitNote = job.status === "waiting" ? (installed.paused ? "Pausiert" : "Wartet") : null;
   const hint = available && game.status === "ready" ? "Update verfügbar" : null;
   return {
     game,
     job,
     available,
-    note: busyNote ?? updateNote ?? hint ?? notes[game.status],
+    note: busyNote ?? updateNote ?? waitNote ?? hint ?? notes[game.status],
     mark: game.update?.status === "failed" ? "failed" : hint ? "update" : "",
   };
 }

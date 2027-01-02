@@ -815,6 +815,7 @@ impl Orders {
                             done: job.done,
                             total: job.total,
                             ..Report::new(match status {
+                                Status::Loading if job.paused => "waiting",
                                 Status::Loading => "loading",
                                 Status::Unpacking | Status::Applying => "unpacking",
                                 _ => "waiting",

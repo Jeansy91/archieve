@@ -319,55 +319,107 @@ async fn installing_creates_them_and_uninstalling_removes_them() {
     assert_eq!(shortcuts.places(ID), NONE);
 }
 
-/// Asks the shell which icon it shows, which only works if it can read the file.
+/// An icon of 32x32 pixels, all of them red.
 #[cfg(windows)]
-fn shell_icon(shortcut: &Path) -> (usize, String, i32) {
+fn red_icon() -> Vec<u8> {
+    let mut icon = Vec::new();
+    // The directory with its only entry.
+    for value in [0u16, 1, 1] {
+        icon.extend(value.to_le_bytes());
+    }
+    icon.extend([32, 32, 0, 0]);
+    for value in [1u16, 32] {
+        icon.extend(value.to_le_bytes());
+    }
+    for value in [40u32 + 4096 + 128, 22] {
+        icon.extend(value.to_le_bytes());
+    }
+    // The bitmap header, whose height counts the mask too.
+    for value in [40u32, 32, 64] {
+        icon.extend(value.to_le_bytes());
+    }
+    for value in [1u16, 32] {
+        icon.extend(value.to_le_bytes());
+    }
+    icon.extend([0; 6 * 4]);
+    icon.extend([0, 0, 255, 255].repeat(32 * 32));
+    icon.extend([0; 128]);
+    icon
+}
+
+/// The colour in the middle of the icon the shell shows for the file, `u32::MAX` without one.
+/// Not its location is asked for: the shell reads the icon of a ".url" file itself and answers
+/// with an empty one.
+#[cfg(windows)]
+fn shell_colour(shortcut: &Path) -> u32 {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::{
+        Graphics::Gdi::{
+            BITMAP, CreateCompatibleDC, DeleteDC, DeleteObject, GetObjectW, GetPixel, SelectObject,
+        },
         System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize},
-        UI::Shell::{SHFILEINFOW, SHGFI_ICONLOCATION, SHGetFileInfoW},
+        UI::{
+            Shell::{SHFILEINFOW, SHGFI_ICON, SHGetFileInfoW},
+            WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO},
+        },
     };
     let path: Vec<u16> = shortcut.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: all fields of this C structure may be zero.
-    let mut info: SHFILEINFOW = unsafe { std::mem::zeroed() };
-    // SAFETY: the path ends in zero, and the size is the one of `info`. COM is only closed if
-    // it was opened here.
-    let answer = unsafe {
+    // SAFETY: all fields of these C structures may be zero.
+    let (mut info, mut parts, mut size): (SHFILEINFOW, ICONINFO, BITMAP) =
+        unsafe { std::mem::zeroed() };
+    let mut colour = u32::MAX;
+    // SAFETY: the path ends in zero, and every size is the one of its structure. The icon, its
+    // bitmaps and the DC are released once, and the bitmap is deselected before. COM is only
+    // closed if it was opened here.
+    unsafe {
         let com = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32);
         let answer = SHGetFileInfoW(
             path.as_ptr(),
             0,
             &mut info,
             size_of::<SHFILEINFOW>() as u32,
-            SHGFI_ICONLOCATION,
+            SHGFI_ICON,
         );
+        if answer != 0 && !info.hIcon.is_null() {
+            if GetIconInfo(info.hIcon, &mut parts) != 0 {
+                let read = GetObjectW(
+                    parts.hbmColor,
+                    size_of::<BITMAP>() as i32,
+                    (&raw mut size).cast(),
+                );
+                let dc = CreateCompatibleDC(std::ptr::null_mut());
+                let before = SelectObject(dc, parts.hbmColor);
+                if read != 0 && !before.is_null() {
+                    colour = GetPixel(dc, size.bmWidth / 2, size.bmHeight / 2);
+                    SelectObject(dc, before);
+                }
+                DeleteDC(dc);
+                DeleteObject(parts.hbmColor);
+                DeleteObject(parts.hbmMask);
+            }
+            DestroyIcon(info.hIcon);
+        }
         if com >= 0 {
             CoUninitialize();
         }
-        answer
-    };
-    let length = info.szDisplayName.iter().position(|c| *c == 0);
-    let shown = &info.szDisplayName[..length.unwrap_or(info.szDisplayName.len())];
-    (answer, String::from_utf16_lossy(shown), info.iIcon)
+    }
+    colour
 }
 
 #[cfg(windows)]
 #[test]
 fn windows_reads_our_shortcuts() {
+    let red = red_icon();
     for name in ["Jürgen 漢字", "plain"] {
         let folder = root().join(name);
         fs::create_dir_all(folder.join("desktop")).unwrap();
         let shortcuts = Shortcuts::new(Some(folder.join("desktop")), None, folder.join("icons"));
-        shortcuts.set(ID, "Spiel", DESKTOP, None).unwrap();
+        shortcuts.set(ID, "Spiel", DESKTOP, Some(&red)).unwrap();
         let path = ours(&folder.join("desktop"), ID).remove(0);
-        let icon = shortcuts.icon_file(ID);
-        let (answer, shown, index) = shell_icon(&path);
-        let same = shown.to_lowercase() == icon.to_string_lossy().to_lowercase()
-            || fs::canonicalize(&shown).is_ok_and(|s| s == fs::canonicalize(&icon).unwrap());
+        let colour = shell_colour(&path);
         assert!(
-            answer != 0 && same && index == 0,
-            "in {name:?}: SHGetFileInfoW returned {answer}, icon {shown:?} at {index}, \
-             expected {icon:?}. The file: {:?}",
+            colour == 0x0000ff,
+            "in {name:?}: the icon has the colour {colour:#08x}. The file: {:?}",
             fs::read(&path).unwrap()
         );
     }

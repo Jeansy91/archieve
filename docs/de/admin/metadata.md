@@ -112,6 +112,7 @@ Eine XML-Datei mit Titel, Edition, Jahr, Genre, Entwickler und Beschreibungen. D
 | `picked` | schreibt Archieve: [von Hand gewählte](#bilder-von-hand-auswählen) Arten von Bildern, zum Beispiel `<picked kind="cover">…</picked>` |
 | `startfiles` | welche Dateien das Spiel starten, siehe unten |
 | `hiddenversions` | Versionen, die [niemand angeboten bekommt](versions.md#welche-versionen-angeboten-werden) |
+| `renamedversions` | frühere Namen von Versionen, die Archieve [umbenannt](versions.md#namen-korrigieren) hat |
 
 Ein leeres Element heißt „gibt es nicht“. Fehlt ein Element, behält Archieve, was es weiß. Eigene Elemente bleiben erhalten. Liegt dort schon eine `game.nfo` eines anderen Programms, rührt Archieve sie nicht an.
 

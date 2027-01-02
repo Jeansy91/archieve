@@ -72,7 +72,7 @@ On the left is the path on your server, after `/more-games/` a name of your choi
 
 ## Write permission
 
-Archieve never changes your game files. It adds pictures and a file named `game.nfo`, see [covers, details and matching](metadata.md#what-lies-in-the-folder). For that, user 1654 must be able to write.
+Archieve never changes the contents of your game files, and renames them only when an admin [clicks for it](versions.md#correcting-names). It adds pictures and a file named `game.nfo`, see [covers, details and matching](metadata.md#what-lies-in-the-folder). For that, user 1654 must be able to write.
 
 - **A folder only for Archieve:** `sudo chown -R 1654:1654 /path/to/games`, again after you have added games
 - **A folder that others use too** keeps its owner if you give user 1654 access in addition:

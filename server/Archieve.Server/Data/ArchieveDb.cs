@@ -44,6 +44,7 @@ public class ArchieveDb(DbContextOptions<ArchieveDb> options) : DbContext(option
         AsJson(model.Entity<Game>().Property(g => g.PictureEntries));
         AsJson(model.Entity<Game>().Property(g => g.Picks));
         AsJson(model.Entity<Game>().Property(g => g.HiddenVersions));
+        AsJson(model.Entity<Game>().Property(g => g.RenamedVersions));
         AsJson(model.Entity<Game>().Property(g => g.Offered));
     }
 

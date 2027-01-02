@@ -58,7 +58,7 @@ The files stay. Archieve notes the choice in the game's `game.nfo`:
 
 ## Rules and check
 
-Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. The page only shows this: nothing in the games folders is changed.
+Under **Verwaltung** > **Spieldateien** (game files) you set how versions should be stored, and see what deviates. Names are changed only when you click **Umbenennen** (rename), contents never.
 
 The rules, under **Regeln**:
 
@@ -74,6 +74,15 @@ A pattern of your own uses the placeholders `{Titel}` (title), `{Edition}` and `
 **Prüfung** shows what deviates: game folders that do not match the pattern, names of versions that do not fit (see above), complete versions that could be updates, and versions in another format. Archieve checks after reading in the folders, after you change the rules and when you click **Neu prüfen** (check again). As long as the names of a game's versions do not fit, it does not look for possible updates there, because their order is not certain.
 
 **Nur zur Info** (just so you know) lists what is no deviation, for example an update whose starting version is missing, or a version that an update would hardly make smaller.
+
+### Correcting names
+
+**Umbenennen** gives a game folder, or all versions of a game that do not fit, the name shown next to it. **Alle … umbenennen** does that for all games. As long as you stay on the page, **Rückgängig** (undo) brings the old names back.
+
+- Nothing is overwritten. If the new name already exists, or Archieve cannot read a version from the old one, there is no button: rename it yourself.
+- Your order of the versions and the hidden ones stay. Archieve notes the old names of versions in the `game.nfo`, so that installed games are not offered the same version as an update. For that, the client has to be as new as the server.
+- Downloads of these versions that are running start over.
+- To rename game folders, user 1654 must be able to write in the games folder itself, see [write permission](games-folder.md#write-permission).
 
 Sizes marked **etwa** (about) are estimates. Archieve reads them from the lists of files in the archives, without unpacking them.
 

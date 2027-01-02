@@ -208,6 +208,60 @@ async fn nothing_happens_if_the_newest_is_installed() {
     assert!(setup.asked().is_empty());
 }
 
+/// As if an admin had renamed the only version on the server.
+fn rename(setup: &Setup, from: &str, to: &str) {
+    let mut remote = setup.remote.lock().unwrap();
+    remote.releases[0].0 = to.into();
+    remote.formerly.insert(to.into(), vec![from.into()]);
+}
+
+#[tokio::test]
+async fn a_renamed_version_is_no_update() {
+    let setup = installed(&[("a.txt", b"eins")]).await;
+    rename(&setup, "1", "v1");
+    update(&setup).await;
+    assert_updated(&setup, "1");
+    assert!(setup.asked().is_empty());
+}
+
+#[tokio::test]
+async fn updates_lead_on_from_the_former_name() {
+    let setup = installed(&[("a.txt", b"eins"), ("big.bin", &noise(1, 5000))]).await;
+    rename(&setup, "1", "v1");
+    step(&setup, "v1", "v2", false, &[("a.txt", b"zwei")]);
+    update(&setup).await;
+    assert_updated(&setup, "v2");
+    assert_eq!(setup.paths_asked(), ["a.txt"]);
+}
+
+#[tokio::test]
+async fn a_wanted_version_is_found_by_its_former_name() {
+    let setup = Setup::new().await;
+    whole(&setup, "1", false, &[("a.txt", b"eins")]);
+    whole(&setup, "2", false, &[("a.txt", b"zwei")]);
+    rename(&setup, "1", "v1");
+    setup
+        .games
+        .prepare(ID, "Spiel", Some("1".into()), None)
+        .unwrap();
+    setup.games.install(&setup.connection, ID).await;
+    assert_eq!(setup.shown(ID).unwrap().version.as_deref(), Some("v1"));
+}
+
+#[tokio::test]
+async fn a_version_of_the_same_name_comes_before_a_former_name() {
+    let setup = installed(&[("a.txt", b"eins")]).await;
+    whole(&setup, "2", false, &[("a.txt", b"zwei")]);
+    setup
+        .remote
+        .lock()
+        .unwrap()
+        .formerly
+        .insert("2".into(), vec!["1".into()]);
+    update(&setup).await;
+    assert_updated(&setup, "2");
+}
+
 #[tokio::test]
 async fn small_updates_are_chained() {
     let setup = installed(&[("a.txt", b"eins"), ("big.bin", &noise(1, 5000))]).await;

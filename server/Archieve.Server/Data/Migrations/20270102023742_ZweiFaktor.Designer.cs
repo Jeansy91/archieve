@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Archieve.Server.Data.Migrations
 {
     [DbContext(typeof(ArchieveDb))]
-    [Migration("20270102021004_ZweiFaktor")]
+    [Migration("20270102023742_ZweiFaktor")]
     partial class ZweiFaktor
     {
         /// <inheritdoc />
@@ -181,6 +181,10 @@ namespace Archieve.Server.Data.Migrations
 
                     b.Property<bool>("ReloadRequested")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("RenamedVersions")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("ReplacePictures")
                         .HasColumnType("INTEGER");

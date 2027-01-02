@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
+import ModalDialog from "../ModalDialog.vue";
 import StatusNote from "../StatusNote.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { useAction } from "../lib/action";
 import { api, ApiError, type StorageFinding, type StorageReport, type StorageRules, type VersionFormat } from "../lib/api";
 import { formatSize } from "../lib/games";
-import { manage } from "../lib/manage";
+import { manage, usePlayerHeight } from "../lib/manage";
+import { countNames, isFixable, itemsOf, useRename, type RenameKind } from "../lib/rename";
 import { session } from "../lib/session";
 
 type Kind = Exclude<StorageFinding["kind"], "note">;
@@ -25,13 +27,13 @@ const kinds: { key: Kind; title: string; heading: string; text: string }[] = [
     key: "folder",
     title: "Spieleordner",
     heading: "Ordner passt nicht zum Muster",
-    text: "Titel, Edition und Jahr sind die, die Archieve beim Spiel anzeigt. Geprüft werden nur zugeordnete Spiele.",
+    text: "Titel, Edition und Jahr sind die, die Archieve beim Spiel anzeigt. Geprüft werden nur zugeordnete Spiele. „Umbenennen“ ändert nur den Namen des Ordners.",
   },
   {
     key: "name",
     title: "Versionen",
     heading: "Version passt nicht zum Namensschema",
-    text: "Am Namen erkennt Archieve System und Updates. Welche Namen passen, steht im Handbuch unter „Versionen und Updates“.",
+    text: "Am Namen erkennt Archieve System und Updates. Welche Namen passen, steht im Handbuch unter „Versionen und Updates“. „Umbenennen“ ändert alle diese Namen eines Spiels zusammen, weil sich Updates aufeinander beziehen. Wo Archieve keine Version lesen kann, benennst du selbst um.",
   },
   {
     key: "update",
@@ -119,7 +121,7 @@ onUnmounted(() => {
 
 const checking = useAction();
 const recheck = () => {
-  if (!report.value?.isChecking) checking.run(() => load(api.checkStorage));
+  if (!report.value?.isChecking && !busy.value) checking.run(() => load(api.checkStorage));
 };
 
 const saving = useAction();
@@ -213,13 +215,41 @@ const deviates = computed(() => findings.value.some((f) => f.kind !== "note"));
 const limit = 50;
 const opened = reactive(new Set<string>());
 
+/** One line of a group. The names of a game's versions that can be fixed share one. */
+interface Row {
+  key: string;
+  gameId: string;
+  title: string;
+  findings: StorageFinding[];
+  fix: RenameKind | null;
+}
+
+function rowsOf(list: StorageFinding[]) {
+  const rows: Row[] = [];
+  const shared = new Map<string, Row>();
+  for (const f of list) {
+    const fix = isFixable(f) ? (f.kind as RenameKind) : null;
+    const key = fix ? `${fix}-${f.gameId}` : `${f.gameId}/${f.system}/${f.current}/${f.reason}/${f.target}`;
+    const row = fix ? shared.get(key) : undefined;
+    if (row) row.findings.push(f);
+    else {
+      const added = { key, gameId: f.gameId, title: f.title, findings: [f], fix };
+      rows.push(added);
+      if (fix) shared.set(key, added);
+    }
+  }
+  return rows;
+}
+
 const groups = computed(() => {
   const note = { key: "note" as const, heading: "Nur zur Info", text: "Diese Punkte zählen nicht als Abweichung." };
   return [...kinds, note]
     .filter((g) => !filter.value || g.key === filter.value || (g.key === "note" && filter.value === "update"))
     .map((g) => {
-      const all = of(g.key);
-      return { ...g, total: all.length, rows: opened.has(g.key) ? all : all.slice(0, limit) };
+      const all = rowsOf(of(g.key));
+      const fix: RenameKind | null = g.key === "folder" || g.key === "name" ? g.key : null;
+      const items = fix ? itemsOf(of(g.key), fix) : [];
+      return { ...g, fix, items, total: all.length, rows: opened.has(g.key) ? all : all.slice(0, limit) };
     })
     .filter((g) => g.total);
 });
@@ -266,10 +296,76 @@ function reasonText(f: StorageFinding) {
   }
 }
 
+function rowText(row: Row) {
+  return row.findings.length > 1 ? `${row.findings.length} Versionen passen nicht zum Namensschema` : reasonText(row.findings[0]!);
+}
+const systemsOf = (row: Row) => [...new Set(row.findings.flatMap((f) => (f.system && f.system !== "windows" ? [f.system] : [])))];
+
 const nameOf = (f: StorageFinding, name: string) => (f.kind === "folder" ? `${name}/` : name);
 const currentName = (f: StorageFinding) => (f.current ? nameOf(f, f.current) : "Dateien direkt im Spieleordner");
 /** A note proposes no other name. */
 const targetName = (f: StorageFinding) => (f.kind !== "note" && f.target ? nameOf(f, f.target) : null);
+
+// Renaming and taking it back.
+const { busy, progress, note, failures, problem, rename, undo } = useRename((found) => load(() => Promise.resolve(found)), refresh);
+const heading = useTemplateRef("heading");
+const player = usePlayerHeight();
+
+/** The rows with a button, in their order. */
+const order = () => groups.value.flatMap((g) => g.rows.filter((r) => r.fix).map((r) => r.key));
+
+/** The focus goes to the next row, unless the user is somewhere else by now. */
+async function focusNext(before: string[], key: string) {
+  await nextTick();
+  if (document.activeElement && document.activeElement !== document.body) return;
+  const index = before.indexOf(key);
+  const next = [key, ...before.slice(index + 1), ...before.slice(0, index).reverse()]
+    .map((other) => document.getElementById(`rename-${other}`))
+    .find(Boolean);
+  (next ?? document.getElementById("undo-rename") ?? heading.value)?.focus();
+}
+
+async function renameOne(row: Row) {
+  if (busy.value) return;
+  const before = order();
+  await rename(row.fix!, itemsOf(row.findings, row.fix!), false);
+  await focusNext(before, row.key);
+}
+
+/** The kind whose renaming of all games waits to be confirmed. */
+const confirming = ref<RenameKind | null>(null);
+const pending = computed(() => (confirming.value ? itemsOf(findings.value, confirming.value) : []));
+const countText = (kind: RenameKind, count: number) =>
+  kind === "folder" ? `${count} Ordner` : count === 1 ? "1 Version" : `${count} Versionen`;
+
+async function renameAll() {
+  const kind = confirming.value!;
+  const items = pending.value;
+  confirming.value = null;
+  if (!items.length) return;
+  await rename(kind, items, true);
+  await nextTick();
+  // The button is gone with its rows.
+  if (document.activeElement === document.body) (document.getElementById("undo-rename") ?? heading.value)?.focus();
+}
+
+async function takeBack() {
+  if (!note.value?.undoIds.length || busy.value) return;
+  const key = await undo();
+  await nextTick();
+  if (key) (document.getElementById(`rename-${key}`) ?? heading.value)?.focus();
+}
+
+function onKey(event: KeyboardEvent) {
+  if (event.key !== "z" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+  if ((event.target as HTMLElement).closest?.("input, textarea") || !note.value?.undoIds.length) return;
+  event.preventDefault();
+  takeBack();
+}
+onMounted(() => addEventListener("keydown", onKey));
+onUnmounted(() => removeEventListener("keydown", onKey));
+
+watch([view, filter], () => (note.value = null));
 
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
 const dayFormat = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -293,10 +389,10 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
 <template>
   <main class="page storage">
     <header class="head">
-      <h1>Spieldateien</h1>
+      <h1 ref="heading" tabindex="-1">Spieldateien</h1>
       <p>
-        Hier legst du fest, wie Ordner und Versionen heißen und gepackt sein sollen. Archieve zeigt hier nur, was abweicht, und
-        ändert keine Datei.
+        Hier legst du fest, wie Ordner und Versionen heißen und gepackt sein sollen. Archieve zeigt, was abweicht. Namen ändert
+        es nur, wenn du auf „Umbenennen“ klickst, der Inhalt deiner Dateien bleibt, wie er ist.
       </p>
     </header>
     <template v-if="!report">
@@ -317,7 +413,7 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
       <template v-if="view === 'pruefung'">
         <div class="bulk">
           <div class="head"><small>{{ checkedText }}</small></div>
-          <button type="button" class="quiet" :aria-disabled="report.isChecking || checking.busy.value" @click="recheck">
+          <button type="button" class="quiet" :aria-disabled="report.isChecking || checking.busy.value || busy" @click="recheck">
             Neu prüfen
           </button>
         </div>
@@ -344,34 +440,51 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
           <StatusNote v-if="!deviates && !report.isChecking" kind="success" large>Alles passt zu deinen Regeln.</StatusNote>
           <StatusNote v-else-if="filter && !of(filter).length" kind="empty">Hier weicht nichts ab.</StatusNote>
           <section v-for="group in groups" :key="group.key" class="block" :aria-labelledby="`group-${group.key}`">
-            <div class="head">
-              <h2 :id="`group-${group.key}`">{{ group.heading }}</h2>
-              <p>{{ group.text }}</p>
+            <div class="bulk">
+              <div class="head">
+                <h2 :id="`group-${group.key}`">{{ group.heading }}</h2>
+                <p>{{ group.text }}</p>
+              </div>
+              <button v-if="group.items.length > 1" type="button" :aria-disabled="busy" @click="busy || (confirming = group.fix)">
+                Alle {{ countNames(group.items) }} umbenennen
+              </button>
             </div>
             <ul class="game-rows findings" :data-group="group.key">
-              <li v-for="f in group.rows" :key="`${f.gameId}/${f.system}/${f.current}/${f.reason}/${f.target}`">
-                <div class="cover"><GamePicture :game="gameOf(f)" /></div>
+              <li v-for="row in group.rows" :key="row.key">
+                <div class="cover"><GamePicture :game="gameOf(row.findings[0]!)" /></div>
                 <div class="name">
-                  <b>{{ f.title }} <SystemIcon v-if="f.system && f.system !== 'windows'" :system="f.system" /></b>
-                  <small>{{ reasonText(f) }}</small>
+                  <b>{{ row.title }} <SystemIcon v-for="system in systemsOf(row)" :key="system" :system="system" /></b>
+                  <small>{{ rowText(row) }}</small>
                 </div>
                 <div class="say">
-                  <span :class="{ from: targetName(f) }">
-                    <span class="sr-only">{{ targetName(f) ? "Heute: " : "" }}</span>
-                    <s v-if="targetName(f)">{{ currentName(f) }}</s>
-                    <template v-else>{{ currentName(f) }}</template>
-                    <template v-if="f.size !== null">, {{ formatSize(f.size) }}</template>
-                  </span>
-                  <span v-if="targetName(f)" class="to">
-                    <span class="sr-only">Vorgesehen: </span>{{ targetName(f)
-                    }}<template v-if="f.targetSize !== null">, etwa {{ formatSize(f.targetSize) }}</template>
+                  <span v-for="f in row.findings" :key="`${f.system}/${f.current}`" class="pair">
+                    <span :class="{ from: targetName(f) }">
+                      <span class="sr-only">{{ targetName(f) ? "Heute: " : "" }}</span>
+                      <s v-if="targetName(f)">{{ currentName(f) }}</s>
+                      <template v-else>{{ currentName(f) }}</template>
+                      <template v-if="f.size !== null">, {{ formatSize(f.size) }}</template>
+                    </span>
+                    <span v-if="targetName(f)" class="to">
+                      <span class="sr-only">Vorgesehen: </span>{{ targetName(f)
+                      }}<template v-if="f.targetSize !== null">, etwa {{ formatSize(f.targetSize) }}</template>
+                    </span>
                   </span>
                 </div>
                 <div class="actions">
+                  <button
+                    v-if="row.fix"
+                    :id="`rename-${row.key}`"
+                    type="button"
+                    :aria-disabled="busy"
+                    :aria-label="`Umbenennen: ${row.title}, ${row.fix === 'folder' ? 'Ordner' : 'Versionen'}`"
+                    @click="renameOne(row)"
+                  >
+                    Umbenennen
+                  </button>
                   <RouterLink
                     class="button quiet"
-                    :to="{ name: f.kind === 'folder' ? 'admin-game' : 'admin-versions', params: { id: f.gameId } }"
-                    :aria-label="`Öffnen: ${f.title}, ${currentName(f)}`"
+                    :to="{ name: row.findings[0]!.kind === 'folder' ? 'admin-game' : 'admin-versions', params: { id: row.gameId } }"
+                    :aria-label="`Öffnen: ${row.title}, ${row.findings.map(currentName).join(', ')}`"
                   >
                     Öffnen
                   </RouterLink>
@@ -507,6 +620,41 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
         <StatusNote v-if="saved" kind="success">Gespeichert. Archieve prüft die Ordner neu.</StatusNote>
         <button :disabled="saving.busy.value">Speichern</button>
       </form>
+
+      <!-- At the lower edge, so that it is seen next to any row. -->
+      <div v-if="progress || note || problem || failures.length" class="rename-notes" :style="{ bottom: `${player}px` }">
+        <StatusNote v-if="progress" kind="loading">{{ progress }}</StatusNote>
+        <StatusNote v-if="note" kind="success">
+          {{ note.text }}
+          <template v-if="note.undoIds.length" #actions>
+            <button id="undo-rename" type="button" class="quiet" :aria-disabled="busy" @click="takeBack">Rückgängig</button>
+          </template>
+        </StatusNote>
+        <StatusNote v-if="problem || failures.length" kind="error">
+          <template v-if="problem">{{ problem }}</template>
+          <span v-if="failures.length" class="failures" role="list">
+            <span v-for="f in failures" :key="`${f.kind}-${f.gameId}`" role="listitem"><b>{{ f.title }}:</b> {{ f.message }}</span>
+          </span>
+        </StatusNote>
+      </div>
+      <ModalDialog
+        v-if="confirming"
+        :title="confirming === 'folder' ? 'Ordner umbenennen?' : 'Versionen umbenennen?'"
+        @close="confirming = null"
+      >
+        <p v-if="confirming === 'folder'">
+          {{ countText(confirming, countNames(pending)) }} bekommen den Namen, der zu deinem Muster passt. Ihr Inhalt bleibt
+          unverändert.
+        </p>
+        <p v-else>
+          {{ countText(confirming, countNames(pending)) }} bekommen einen Namen, der zum Namensschema passt. Ihr Inhalt bleibt
+          unverändert. Laufende Downloads dieser Spiele beginnen von vorn.
+        </p>
+        <template #actions>
+          <button type="button" class="quiet" @click="confirming = null">Abbrechen</button>
+          <button type="button" @click="renameAll">Umbenennen</button>
+        </template>
+      </ModalDialog>
     </template>
   </main>
 </template>

@@ -9,7 +9,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Server
 
 - Everybody can protect their account with a [two-factor sign-in](docs/user/account.md#two-factor-sign-in): a code from an authenticator app in addition to the password, with recovery codes. Admins can [reset it for others](docs/admin/users.md#lost-phone), and a command on the server helps the only admin.
-- **Verwaltung** > **Spieldateien**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. No file is changed.
+- **Verwaltung** > **Spieldateien**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. Names of game folders and versions that do not fit can be [corrected with a click](docs/admin/versions.md#correcting-names), one by one or all at once.
 - Wikipedia is no longer a source. Wikidata is still asked, to find games that are called differently at Steam or GOG. For existing games, entries of Wikipedia and Wikidata are removed, and a game with no entry left is searched again. If nothing certain is found, it is missing from the library until an admin matches it. Texts taken directly from Wikipedia disappear or are replaced by texts of the shops. Your own texts and texts by an AI stay, the latter with their link to Wikipedia until they are written anew.
 - On a game's page and in the administration, the platforms of a game are shown as icons of Steam, GOG and IGDB instead of their names. Each icon leads to the entry.
 - Signing out asks for confirmation first

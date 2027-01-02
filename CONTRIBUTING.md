@@ -65,7 +65,7 @@ node scripts/wiki-sync/build.mjs /tmp/wiki
 
 - Code, identifiers and comments are in English. Texts of the web app and error messages of the API are in German, in the informal form.
 - Errors that users should see go through `Api/Problems.cs`.
-- Game files, NFO files of other programs and the users' own pictures are never changed.
+- The contents of game files, NFO files of other programs and the users' own pictures are never changed. Game files are renamed only when an admin clicks for it (`Library/StorageRenamer.cs`).
 - Colours only through the variables in `web/src/style.css`, always for light and dark.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), such as `feat(client): …` or `fix(server): …`.
 - One pull request, one topic. Say what you have tested and what not.

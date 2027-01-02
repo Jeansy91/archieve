@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace Archieve.Server.Library;
 
+/// <summary>Whether the name of a version fits the scheme, and what would.</summary>
 /// <param name="Suggestion">What the version should be called instead, without extension.</param>
 /// <param name="IsUnclear">It does not fit the scheme and nothing can be proposed.</param>
 public record LabelCheck(string? Suggestion, bool IsUnclear)
@@ -137,14 +138,9 @@ public static partial class StorageNames
     /// <param name="titles">What the game is called, which does not belong in front of a version.</param>
     public static LabelCheck CheckLabel(string label, params string[] titles)
     {
-        var rewritten = Rewrite(label);
-        foreach (var title in titles.Select(Compose).OrderByDescending(t => t.Length))
-        {
-            if (WithoutTitle(Compose(label), title) is not { } rest || Rewrite(rest) is var shorter && !IsInScheme(shorter))
-                continue;
-            rewritten = shorter;
-            break;
-        }
+        var rewritten = titles.Select(Compose).OrderByDescending(t => t.Length)
+            .Select(title => WithoutTitle(Compose(label), title)).OfType<string>()
+            .Select(Rewrite).FirstOrDefault(IsInScheme) ?? Rewrite(label);
 
         if (IsInScheme(rewritten))
             return rewritten.Equals(label, StringComparison.OrdinalIgnoreCase) ? LabelCheck.Fits : new LabelCheck(rewritten, false);

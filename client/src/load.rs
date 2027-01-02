@@ -56,6 +56,9 @@ struct Version {
     system: String,
     is_newest: bool,
     packages: Vec<String>,
+    /// Names that this version had before it was renamed on the server.
+    #[serde(default)]
+    formerly: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -317,13 +320,15 @@ impl Games {
             .load_page(connection, &wanted.id, &address, cover)
             .await;
         let offered: Offered = connection.read(&format!("{address}/versions")).await?;
+        let wanted_version = current_name(&offered.versions, wanted.version.as_deref());
+        let installed = old.map(|old| current_name(&offered.versions, old.version.as_deref()));
         let version = offered
             .versions
             .into_iter()
             .find(|v| {
                 v.system == SYSTEM
-                    && match &wanted.version {
-                        Some(_) if old.is_none() => v.version == wanted.version,
+                    && match &wanted_version {
+                        Some(_) if old.is_none() => v.version == wanted_version,
                         _ => v.is_newest,
                     }
             })
@@ -331,11 +336,13 @@ impl Games {
                 None => "Dieses Spiel lässt sich auf diesem Computer noch nicht installieren.",
                 Some(_) => "Für dieses Spiel gibt es auf diesem Computer kein Update.",
             })?;
-        let names = match old {
+        let names = match installed {
             None => version.packages,
-            Some(old) if update::same_version(&old.version, &version.version) => return Ok(None),
-            Some(old) => route(
-                old.version.as_deref(),
+            Some(installed) if update::same_version(&installed, &version.version) => {
+                return Ok(None);
+            }
+            Some(installed) => route(
+                installed.as_deref(),
                 version.version.as_deref(),
                 version.packages,
                 &offered.packages,
@@ -910,6 +917,21 @@ fn trouble(
         }
         _ => Trouble::Text(damaged(&error)),
     }
+}
+
+/// The name under which the server offers the version `name` now.
+fn current_name(versions: &[Version], name: Option<&str>) -> Option<String> {
+    let name = name?;
+    let lower = name.to_lowercase();
+    let is = |other: &String| other.to_lowercase() == lower;
+    let mut own = versions.iter().filter(|v| v.system == SYSTEM);
+    let renamed = match own.clone().any(|v| v.version.as_ref().is_some_and(is)) {
+        true => None,
+        false => own.find(|v| v.formerly.iter().any(is)),
+    };
+    renamed
+        .and_then(|v| v.version.clone())
+        .or_else(|| Some(name.to_owned()))
 }
 
 /// The cheapest way to the target version: the updates from the installed one, or the whole

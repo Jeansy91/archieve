@@ -176,9 +176,15 @@ public partial class SevenZip
     public Task ReadAllAsync(string archive, Func<Stream, Task> read, CancellationToken ct) =>
         RunAsync(["x", "-so", "-bsp0", "-p", "--", archive], null, read, ct);
 
-    /// <summary>Unpacks the files that the list names into a folder, with their times and permissions.</summary>
-    public Task ExtractAsync(string archive, string listFile, string target, CancellationToken ct) =>
-        RunAsync(["x", "-o" + target, "-i@" + listFile, "-spd", "-scsUTF-8", "-y", "-bso0", "-bsp0", "-p", "--", archive], null, null, ct);
+    /// <summary>
+    /// Unpacks the files that the list names into a folder, with their times and permissions. Without a list
+    /// everything, also empty folders.
+    /// </summary>
+    public Task ExtractAsync(string archive, string? listFile, string target, CancellationToken ct)
+    {
+        string[] only = listFile is null ? [] : ["-i@" + listFile];
+        return RunAsync(["x", "-o" + target, .. only, "-spd", "-scsUTF-8", "-y", "-bso0", "-bsp0", "-p", "--", archive], null, null, ct);
+    }
 
     /// <summary>Packs the files that the list names, relative to `folder`, into a 7z or ZIP.</summary>
     public Task PackAsync(

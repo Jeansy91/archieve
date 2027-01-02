@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Archieve.Server.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,9 +12,11 @@ namespace Archieve.Server.Library;
 /// <param name="Target">What it should be called, null if nothing can be proposed.</param>
 /// <param name="TargetSize">An estimate.</param>
 /// <param name="Saving">In percent.</param>
+/// <param name="CanConvert">The server can turn the version into <paramref name="Target"/> now.</param>
 public record StorageFinding(
     Guid GameId, string Title, string Kind, string Reason, string? System, string Current, string? Target = null,
-    long? Size = null, long? TargetSize = null, int? Changed = null, int? Deleted = null, int? Saving = null);
+    long? Size = null, long? TargetSize = null, int? Changed = null, int? Deleted = null, int? Saving = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool CanConvert = false);
 
 /// <summary>What the page about the game files shows.</summary>
 /// <param name="Memory">Bytes that this server may use at most, null if unknown.</param>
@@ -22,8 +25,11 @@ public record StorageReport(
     StorageRules Rules, bool IsChecking, DateTime? CheckedAt, List<StorageFinding> Findings, PackSettings Packing,
     long? Memory, bool CanPack, OriginalsSummary Originals, List<StorageJob> Jobs);
 
-/// <summary>A version that the check proposes to turn into an update.</summary>
-/// <param name="Previous">The packages of the version before, in the order they are installed.</param>
+/// <summary>A version that the check proposes to turn into an update or into another format.</summary>
+/// <param name="Previous">
+/// The packages of the version before, in the order they are installed. Empty if only the format changes.
+/// </param>
+/// <param name="Complete">The package to convert. For another format, this may be an update.</param>
 public record Conversion(StorageFinding Finding, List<GamePackage> Previous, GamePackage Complete);
 
 /// <summary>
@@ -252,8 +258,9 @@ public class StorageCheck(
         var finding = FindingsOf(game);
 
         CheckNames(game, named, checks, findings, finding);
-        CheckFormat(rules, found, checks, findings, finding);
+        CheckFormat(rules, folder.PathOf(game.Folder), found, checks, findings, finding);
         CheckUpdates(game, rules, found, checks, findings, finding, p => ListingOf(game, p), null, ct);
+        DropSupersededFormats(findings);
         return findings;
     }
 
@@ -273,9 +280,17 @@ public class StorageCheck(
         var path = folder.PathOf(game.Folder);
         // A single archive has no versions.
         if (!File.Exists(path))
+        {
+            var checks = ChecksOf(game, [.. found.Where(p => p.Name != "")]);
+            var findings = new List<StorageFinding>();
+            CheckFormat(rules, path, found, checks, findings, FindingsOf(game));
             CheckUpdates(
-                game, rules, found, ChecksOf(game, [.. found.Where(p => p.Name != "")]), [], FindingsOf(game),
+                game, rules, found, checks, findings, FindingsOf(game),
                 p => Listing(Path.Join(path, p.Name), p.IsArchive), proposals, ct);
+            DropSupersededFormats(findings);
+            proposals.AddRange(findings.Where(f => f.Kind == "format" && f.CanConvert)
+                .Select(f => new Conversion(f, [], found.First(p => p.Name == f.Current))));
+        }
         return proposals.Find(p => p.Finding.Current == current && p.Finding.Target == target);
     }
 
@@ -331,21 +346,33 @@ public class StorageCheck(
         findings.AddRange(named.Where(p => checks[p.Name].IsUnclear).Select(p => finding("name", "unclear", p, null)));
     }
 
+    // What becomes an update gets the format of the rules with that.
+    private static void DropSupersededFormats(List<StorageFinding> findings)
+    {
+        var updated = findings.Where(f => f.Kind == "update").Select(f => f.Current).ToHashSet();
+        findings.RemoveAll(f => f.Kind == "format" && updated.Contains(f.Current));
+    }
+
     private static void CheckFormat(
-        StorageRules rules, List<GamePackage> found, Dictionary<string, LabelCheck> checks, List<StorageFinding> findings,
-        Func<string, string, GamePackage, string?, StorageFinding> finding)
+        StorageRules rules, string path, List<GamePackage> found, Dictionary<string, LabelCheck> checks,
+        List<StorageFinding> findings, Func<string, string, GamePackage, string?, StorageFinding> finding)
     {
         if (rules.Format == StorageSettings.AnyFormat)
             return;
         var extension = rules.Format == StorageSettings.Unpacked ? "" : "." + rules.Format;
-        foreach (var package in found)
+        // Files directly in the game's folder are unpacked already.
+        var others = found.Where(p => (p.Name == "" ? StorageSettings.Unpacked : FormatOf(p)) != rules.Format).ToList();
+        var entries = others.Count == 0 || File.Exists(path) ? []
+            : Directory.EnumerateFileSystemEntries(path).Select(p => Path.GetFileName(p)).ToList();
+        foreach (var package in others)
         {
-            // Files directly in the game's folder are unpacked already.
-            var format = package.Name == "" ? StorageSettings.Unpacked : FormatOf(package);
-            if (format != rules.Format)
-                findings.Add(finding("format", "format", package, package.Name == ""
-                    ? null
-                    : TargetName(checks[package.Name].Suggestion ?? LabelOf(package), extension)));
+            var target = package.Name == ""
+                ? null
+                : TargetName(checks[package.Name].Suggestion ?? LabelOf(package), extension);
+            // Only a name that fits stays as it is, and nothing is overwritten.
+            var canConvert = target is not null && checks[package.Name] == LabelCheck.Fits
+                && !entries.Any(e => StorageNames.SameName(e, target));
+            findings.Add(finding("format", "format", package, target) with { CanConvert = canConvert });
         }
     }
 
@@ -438,12 +465,17 @@ public class StorageCheck(
             foreach (var (path, file) in listing.Files)
                 old[path] = file;
         }
-        var oldFolders = FoldersOf(old.Keys, older.SelectMany(o => o.Listing.Folders));
+        var namedFolders = older.SelectMany(o => o.Listing.Folders).ToList();
+        var filledFolders = FoldersOf(old.Keys, []);
+        var oldFolders = FoldersOf(old.Keys, namedFolders);
         var newFolders = FoldersOf(newer.Files.Keys, []);
 
         var all = older.Select(o => o.Listing).Append(newer).ToList();
         if (all.Any(l => l.HasLink || l.IsEncrypted || l.HasTwins)
-            || newer.Folders.Any(f => !newFolders.Contains(f) && !oldFolders.Contains(f)))
+            || newer.Folders.Any(f => !newFolders.Contains(f) && (!oldFolders.Contains(f)
+                // The client removes a folder that an update empties, unless an empty one stays below.
+                || filledFolders.Contains(f) && !namedFolders.Any(e => !filledFolders.Contains(e)
+                    && e.StartsWith(f + "/", StringComparison.OrdinalIgnoreCase)))))
         {
             findings.Add(finding("note", "notPossible", complete, null));
             return;
@@ -479,6 +511,7 @@ public class StorageCheck(
         var proposal = finding("update", "convertible", complete, target) with
         {
             TargetSize = estimate, Changed = changed.Count, Deleted = deleted, Saving = saving,
+            CanConvert = target is not null,
         };
         findings.Add(proposal);
         proposals?.Add(new Conversion(proposal, previous, complete));

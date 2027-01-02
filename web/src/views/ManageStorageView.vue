@@ -59,7 +59,7 @@ const kinds: { key: Kind; title: string; heading: string; text: string }[] = [
     key: "format",
     title: "Format",
     heading: "Nicht im vorgesehenen Format",
-    text: "Diese Versionen liegen anders, als deine Regel es vorsieht.",
+    text: "Diese Versionen liegen anders, als deine Regel es vorsieht. „Umwandeln“ speichert sie im vorgesehenen Format, mit demselben Inhalt.",
   },
 ];
 const filter = computed(() => kinds.find((k) => k.key === route.query.filter)?.key);
@@ -278,7 +278,8 @@ const groups = computed(() => {
       const all = rowsOf(of(g.key));
       const fix: RenameKind | null = g.key === "folder" || g.key === "name" ? g.key : null;
       const items = fix ? itemsOf(of(g.key), fix) : [];
-      return { ...g, fix, items, total: all.length, rows: opened.has(g.key) ? all : all.slice(0, limit) };
+      const converts: ConvertKind | null = g.key === "update" || g.key === "format" ? g.key : null;
+      return { ...g, fix, converts, items, total: all.length, rows: opened.has(g.key) ? all : all.slice(0, limit) };
     })
     .filter((g) => g.total);
 });
@@ -323,6 +324,17 @@ function reasonText(f: StorageFinding) {
     case "unreadable":
       return "Die Dateien lassen sich nicht lesen.";
   }
+}
+
+/** Why a version in another format has no button, or "" if there is none or the page cannot tell. */
+function blockedText(f: StorageFinding) {
+  if (f.kind !== "format" || f.canConvert) return "";
+  if (!f.current) return "Sortiere die Dateien zuerst selbst in einen Versionsordner, zum Beispiel „v1.0“.";
+  // The game is this one file.
+  if (games.value.get(f.gameId)?.folder.split("/").at(-1) === f.current)
+    return "Lege die Datei zuerst selbst in einen eigenen Ordner für das Spiel.";
+  const misnamed = of("name").some((n) => n.gameId === f.gameId && n.system === f.system && n.current === f.current);
+  return misnamed ? "Benenne die Version zuerst um." : "";
 }
 
 function rowText(row: Row) {
@@ -394,19 +406,33 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => addEventListener("keydown", onKey));
 onUnmounted(() => removeEventListener("keydown", onKey));
 
-// Turning complete versions into updates.
+// Converting: complete versions into updates, and versions into the format of the rules.
+type ConvertKind = "update" | "format";
 const jobs = computed(() => report.value?.jobs ?? []);
 const activeJobs = computed(() => new Map(jobs.value.filter(isActive).map((j) => [`${j.gameId}/${j.current}`, j])));
 const jobOf = (f: StorageFinding) => activeJobs.value.get(`${f.gameId}/${f.current}`);
-const isConvertible = (f: StorageFinding) => f.kind === "update" && f.reason === "convertible" && f.target !== null;
+const isConvertible = (f: StorageFinding) => !!f.canConvert && f.target !== null;
 const canConvert = (f: StorageFinding) => isConvertible(f) && !jobOf(f);
 const convertItem = ({ gameId, current, target }: StorageFinding): ConvertItem => ({ gameId, current, target: target! });
-const convertible = computed(() => findings.value.filter(canConvert).map(convertItem));
-const missingPacker = computed(() => !!report.value && !report.value.canPack && findings.value.some(isConvertible));
+const convertible = computed(() => ({
+  update: of("update").filter(canConvert).map(convertItem),
+  format: of("format").filter(canConvert).map(convertItem),
+}));
+const missingPacker = (kind: ConvertKind) => !report.value!.canPack && of(kind).some(isConvertible);
 
 const converting = useAction();
-/** Converting all waits to be confirmed. */
-const confirmingConvert = ref(false);
+/** The kind whose converting of all versions waits to be confirmed. */
+const confirmingConvert = ref<ConvertKind | null>(null);
+const converted = computed(() => (confirmingConvert.value ? convertible.value[confirmingConvert.value] : []));
+const convertText = computed(() => {
+  const count = converted.value.length;
+  const one = count === 1;
+  const versions = countText("name", count);
+  if (confirmingConvert.value === "update") return `${versions} ${one ? "wird zu einem Update" : "werden zu Updates"}`;
+  const wanted = report.value!.rules.format;
+  const stored = wanted === "folder" ? "entpackt" : wanted === "any" ? "im vorgesehenen Format" : `als ${formatNames[wanted]}`;
+  return `${versions} ${one ? "wird" : "werden"} ${stored} gespeichert`;
+});
 
 const convert = (items: ConvertItem[]) =>
   converting.run(async () => {
@@ -430,8 +456,8 @@ async function convertOne(row: Row) {
 }
 
 async function convertAll() {
-  const items = convertible.value;
-  confirmingConvert.value = false;
+  const items = converted.value;
+  confirmingConvert.value = null;
   if (!items.length) return;
   await convert(items);
   await nextTick();
@@ -469,8 +495,9 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
       <h1 ref="heading" tabindex="-1">Spieldateien</h1>
       <p>
         Hier legst du fest, wie Ordner und Versionen heißen und gepackt sein sollen. Archieve zeigt, was abweicht. Ohne deinen
-        Klick passiert nichts: „Umbenennen“ ändert nur Namen, „Umwandeln“ macht aus vollständigen Versionen Updates. Vom Inhalt
-        geht dabei nichts verloren, und die Originale bleiben, bis du sie löschst.
+        Klick passiert nichts: „Umbenennen“ ändert nur Namen. „Umwandeln“ macht aus vollständigen Versionen Updates oder
+        speichert eine Version in einem anderen Format. Vom Inhalt geht dabei nichts verloren, und die Originale bleiben, bis du
+        sie löschst.
       </p>
     </header>
     <template v-if="!report">
@@ -528,15 +555,15 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
                 Alle {{ countNames(group.items) }} umbenennen
               </button>
               <button
-                v-if="group.key === 'update' && report.canPack && convertible.length > 1"
+                v-if="group.converts && report.canPack && convertible[group.converts].length > 1"
                 type="button"
                 :aria-disabled="converting.busy.value"
-                @click="converting.busy.value || (confirmingConvert = true)"
+                @click="converting.busy.value || (confirmingConvert = group.converts)"
               >
-                Alle {{ convertible.length }} umwandeln
+                Alle {{ convertible[group.converts].length }} umwandeln
               </button>
             </div>
-            <StatusNote v-if="group.key === 'update' && missingPacker" kind="problem">
+            <StatusNote v-if="group.converts && missingPacker(group.converts)" kind="problem">
               Auf dem Server fehlt 7-Zip. Ohne 7-Zip kann Archieve keine Version umwandeln.
             </StatusNote>
             <ul class="game-rows findings" :data-group="group.key">
@@ -545,6 +572,7 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
                 <div class="name">
                   <b>{{ row.title }} <SystemIcon v-for="system in systemsOf(row)" :key="system" :system="system" /></b>
                   <small>{{ rowText(row) }}</small>
+                  <small v-if="blockedText(row.findings[0]!)">{{ blockedText(row.findings[0]!) }}</small>
                 </div>
                 <div class="say">
                   <span v-for="f in row.findings" :key="`${f.system}/${f.current}`" class="pair">
@@ -561,7 +589,7 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
                   </span>
                 </div>
                 <div class="actions">
-                  <small v-if="isConvertible(row.findings[0]!) && jobOf(row.findings[0]!)" class="job-state">
+                  <small v-if="(row.findings[0]!.kind === 'update' || row.findings[0]!.kind === 'format') && jobOf(row.findings[0]!)" class="job-state">
                     {{ activityOf(jobOf(row.findings[0]!)!) }}
                   </small>
                   <button
@@ -626,7 +654,10 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
                     {{ f.title }}
                   </button>
                 </div>
-                <small>{{ formats.find((f) => f.value === form.format)?.hint }}</small>
+                <small>
+                  {{ formats.find((f) => f.value === form.format)?.hint }}
+                  <template v-if="form.format !== 'any'">Was abweicht, kannst du unter „Prüfung“ umwandeln.</template>
+                </small>
               </div>
             </div>
           </div>
@@ -748,14 +779,14 @@ const hasResult = computed(() => !!report.value && (!!report.value.checkedAt || 
           </span>
         </StatusNote>
       </div>
-      <ModalDialog v-if="confirmingConvert" title="Versionen umwandeln?" @close="confirmingConvert = false">
+      <ModalDialog v-if="confirmingConvert" title="Versionen umwandeln?" @close="confirmingConvert = null">
+        <p>{{ convertText }}. Das läuft im Hintergrund, eine nach der anderen, und kann Stunden dauern.</p>
         <p>
-          {{ convertible.length === 1 ? "1 Version wird zu einem Update" : `${convertible.length} Versionen werden zu Updates` }}.
-          Das läuft im Hintergrund, eine nach der anderen, und kann Stunden dauern.
+          Die Originale bleiben unter „Originale“, bis du sie löschst.<template v-if="confirmingConvert === 'update'">
+            Erst dann wird Platz frei.</template>
         </p>
-        <p>Die Originale bleiben unter „Originale“, bis du sie löschst. Erst dann wird Platz frei.</p>
         <template #actions>
-          <button type="button" class="quiet" @click="confirmingConvert = false">Abbrechen</button>
+          <button type="button" class="quiet" @click="confirmingConvert = null">Abbrechen</button>
           <button type="button" @click="convertAll">Umwandeln</button>
         </template>
       </ModalDialog>

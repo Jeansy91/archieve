@@ -58,7 +58,7 @@ Die Dateien bleiben. Archieve merkt sich die Wahl in der `game.nfo` des Spiels:
 
 ## Regeln und Prüfung
 
-Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Ohne deinen Klick passiert nichts. Erst dann [benennt Archieve um](#namen-korrigieren) oder [macht aus vollständigen Versionen Updates](#vollständige-versionen-in-updates-umwandeln) und hebt die Originale auf.
+Unter **Verwaltung** > **Spieldateien** legst du fest, wie Versionen liegen sollen, und siehst, was davon abweicht. Ohne deinen Klick passiert nichts. Erst dann [benennt Archieve um](#namen-korrigieren), [macht aus vollständigen Versionen Updates](#vollständige-versionen-in-updates-umwandeln) oder [ändert das Format](#format-ändern). Beim Umwandeln hebt es die Originale auf.
 
 Die Regeln, unter **Regeln**:
 
@@ -86,7 +86,7 @@ Ein eigenes Muster nutzt die Platzhalter `{Titel}`, `{Edition}` und `{Jahr}`. `{
 
 ### Vollständige Versionen in Updates umwandeln
 
-Steht **Updates immer inkrementell** auf Ja, baut **Umwandeln** aus einer vollständigen Version ein Update, das nur die Änderungen enthält, zum Beispiel `v1.1-to-v1.2.7z` aus `v1.2.7z`. Das geht mit 7z, ZIP und entpackten Versionen.
+Steht **Updates immer inkrementell** auf Ja, baut **Umwandeln** aus einer vollständigen Version ein Update, das nur die Änderungen enthält, zum Beispiel `v1.1-to-v1.2.7z` aus `v1.2.7z`. Das geht mit 7z, ZIP und entpackten Versionen. Das Update bekommt gleich das Format aus deinen Regeln.
 
 Die Arbeit läuft im Hintergrund, eine Version nach der anderen, und kann bei großen Spielen Stunden dauern. Die Seite kannst du schließen. Nach einem Neustart des Servers beginnt ein Auftrag von vorn. Unter **Aufträge** siehst du den Fortschritt und kannst abbrechen.
 
@@ -98,7 +98,16 @@ Die Arbeit läuft im Hintergrund, eine Version nach der anderen, und kann bei gr
 
 Bis dahin braucht das Update zusätzlichen Platz, und während es entsteht, auch Platz für die geänderten Dateien, entpackt und gepackt. Archieve prüft das vorher.
 
-#### Einstellungen für 7z
+### Format ändern
+
+Liegt eine Version oder ein Update in einem anderen Format, als unter **Versionen liegen als** steht, packt **Umwandeln** neu oder entpackt, zum Beispiel `v1.2.zip` zu `v1.2.7z`. Es läuft genauso ab: im Hintergrund, mit Prüfung, dass jede Datei gleich geblieben ist, und das Original bleibt unter **Originale**. Für Clients ist es dieselbe Version, installierten Spielen wird also kein Update angeboten.
+
+- Passt der Name nicht zum Schema, benenne die Version zuerst um.
+- Liegt das Spiel direkt in seinem Ordner, verschiebe die Dateien zuerst selbst in einen Unterordner wie `v1.0`.
+- Archive mit leeren Ordnern entpackt Archieve nicht, weil diese Ordner beim Installieren sonst fehlen würden.
+- Beim Umpacken von einem Archiv in ein anderes braucht Archieve Platz für das entpackte Spiel und das neue Archiv.
+
+### Einstellungen für 7z
 
 Unter **Regeln** > **7z packen** stellst du ein, was du aus 7-Zip kennst: Stärke, Wörterbuch, Wortgröße, solide Blöcke und Threads. Das Verfahren ist LZMA2.
 

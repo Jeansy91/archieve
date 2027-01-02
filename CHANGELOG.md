@@ -39,6 +39,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - [Updates itself](docs/user/windows-client.md#new-versions-of-the-client) from your server, in the background and only when nothing is running. **Version 0.1.0 cannot do that yet: download the client once more** and install it over the old one.
 - Can [start with Windows](docs/user/windows-client.md#start-close-and-quit). Closing the window leaves it next to the clock, and only **Beenden** there quits it.
+- Puts [shortcuts](docs/user/windows-client.md#shortcuts) to games on the desktop and into the start menu, when installing or later with the gear. They start the game even if Archieve is not running yet.
 - Can [limit the speed of downloads](docs/user/windows-client.md#limit-and-pause-downloads), and pauses them while a game is running. Both are in the settings.
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders): add drives as in Steam, one folder each, with a default, and a window for installing a game lets you choose version and folder
 - **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once or moves them to another drive

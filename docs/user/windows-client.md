@@ -41,7 +41,7 @@ Version 0.1.0 cannot do this yet. Download the client from your server once more
 
 Open its page and click **Installieren**. A window opens that shows the version and the folder the game goes to, with its free space. If there are several versions or folders, you choose them there. **Installieren** in that window starts the download, **Abbrechen** closes it.
 
-The first time, click **Ordner wählen** in the window and choose a folder for your games. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
+The first time, the window shows your drives under **Installieren in**. Pick one: Archieve suggests a folder on it, and **Anderen Ordner wählen** takes another one on the same drive. **Installieren** adds the drive and starts the download. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
 
 Games are installed one after another.
 
@@ -55,14 +55,23 @@ Admins also see **Im Web bearbeiten** (edit in the browser) at the top right of 
 
 ## Install folders
 
-**Einstellungen** (settings) at the top of the client lists the folders for your games under **Installationspfade**, with the free space of each.
+**Einstellungen** (settings) at the top of the client shows your games folders under **Speicherplatz** (storage), one for each drive, with its free space. Click one to open it.
 
-- You need at least one folder. **Ordner hinzufügen** adds another, one per drive.
+- You need at least one drive. **Laufwerk hinzufügen** adds another. As in Steam, it only offers drives that have no folder yet, so each drive has at most one.
+- Archieve suggests a folder on the drive, **Anderen Ordner wählen** takes another one there. If a disk is missing, plug it in and click **Neu suchen**. A network drive shows up once it is connected in Windows.
 - New games go into the default folder, marked **Standard**. **Als Standard** makes another one the default.
 - If you have several folders, you can choose one under **Installieren in** in the window for installing a game.
-- **Ändern** picks another folder in place of one, **Entfernen** takes it off the list. Neither moves or deletes files: games that are installed there stay in their folder and keep working.
+- **Ändern** picks another folder on the same drive in place of one, **Entfernen** takes it off the list. Neither moves or deletes files: games that are installed there stay in their folder and keep working.
 
 **Ordner verwalten** in that window leads there too.
+
+### What takes the space
+
+An open folder has a bar that shows how much of the drive your games take (**Spiele**), how much everything else takes (**Anderes**) and how much is free (**Frei**). Below it are the games in the folder with their size and when you last played them, sorted by size, by **Zuletzt gespielt** (last played) or by name. The sizes of big games can take a moment.
+
+To make room, tick games and click **Deinstallieren** below the list. They are removed one after the other, see [Remove a game](#remove-a-game). Games that are running or being installed or updated cannot be ticked.
+
+Games that are still in a folder you have changed or removed are listed under that folder, marked **Nicht mehr in der Liste** (no longer in the list).
 
 ## Interrupted downloads
 
@@ -93,6 +102,8 @@ For games that were installed with version 0.1.0, the client does not know what 
 ## Remove a game
 
 The trash can (**Deinstallieren**) deletes the whole folder of the game.
+
+You can also remove several games at once in the [settings](#what-takes-the-space).
 
 > [!WARNING]
 > Save games that lie in this folder are deleted too. Copy them first if you want to keep them.

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import DrivePicker from "./DrivePicker.vue";
 import ModalDialog from "./ModalDialog.vue";
 import SelectBox from "./SelectBox.vue";
 import StatusNote from "./StatusNote.vue";
@@ -48,13 +49,27 @@ const folderText = computed(() => {
   return free ? `${folder.value} (${free})` : folder.value;
 });
 
-const choosing = useAction();
-const choose = () =>
-  choosing.run(async () => {
-    await told(client.chooseGamesFolder(null));
-    await refresh();
-  });
-const waiting = computed(() => props.busy || choosing.busy.value);
+/** The folder on a drive that is added along with installing, while there is none yet. */
+const added = ref("");
+const picking = ref(false);
+const adding = useAction();
+const waiting = computed(() => props.busy || adding.busy.value || picking.value);
+const ready = computed(() => (folder.value ? !unreachable.value : !!added.value));
+
+async function install() {
+  if (waiting.value || !ready.value) return;
+  if (!folder.value) {
+    await adding.run(async () => {
+      try {
+        await told(client.addGamesFolder(added.value));
+      } finally {
+        await refresh();
+      }
+    });
+    if (adding.error.value) return;
+  }
+  emit("install", version.value, installed.folders.length > 1 ? folder.value : null);
+}
 </script>
 
 <template>
@@ -80,20 +95,15 @@ const waiting = computed(() => props.busy || choosing.busy.value);
       <StatusNote v-if="unreachable" role="status" kind="error">Dieser Ordner ist gerade nicht erreichbar. Ist das Laufwerk verbunden?</StatusNote>
       <RouterLink to="/einstellungen">Ordner verwalten</RouterLink>
     </template>
-    <template v-else>
-      <p>Wähle einen Ordner für deine Spiele.</p>
-      <button type="button" class="quiet" :disabled="waiting" @click="choose">Ordner wählen</button>
-    </template>
+    <div v-else class="field">
+      <span>Installieren in</span>
+      <DrivePicker v-model="added" v-model:picking="picking" :disabled="waiting" @confirm="install" />
+    </div>
 
-    <StatusNote v-if="error || choosing.error.value" kind="error">{{ error || choosing.error.value }}</StatusNote>
+    <StatusNote v-if="error || adding.error.value" kind="error">{{ error || adding.error.value }}</StatusNote>
 
     <template #actions>
-      <button
-        :disabled="waiting || !folder || unreachable"
-        @click="emit('install', version, installed.folders.length > 1 ? folder : null)"
-      >
-        Installieren
-      </button>
+      <button :disabled="waiting || !ready" @click="install">Installieren</button>
       <button class="quiet" :disabled="waiting" @click="emit('close')">Abbrechen</button>
     </template>
   </ModalDialog>

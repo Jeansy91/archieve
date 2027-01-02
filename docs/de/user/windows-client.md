@@ -41,7 +41,7 @@ Version 0.1.0 kann das noch nicht. Lade den Client dafür noch einmal von deinem
 
 Öffne seine Seite und klicke auf **Installieren**. Es öffnet sich ein Fenster mit der Version und dem Ordner, in den das Spiel kommt, samt freiem Platz. Gibt es mehrere Versionen oder Ordner, wählst du sie dort aus. **Installieren** in diesem Fenster startet den Download, **Abbrechen** schließt es.
 
-Beim ersten Mal klickst du in dem Fenster auf **Ordner wählen** und suchst einen Ordner für deine Spiele aus. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Ordner, die schon da sind, bleiben unberührt.
+Beim ersten Mal zeigt das Fenster bei **Installieren in** deine Laufwerke. Wähle eines aus: Archieve schlägt darauf einen Ordner vor, mit **Anderen Ordner wählen** nimmst du einen anderen auf demselben Laufwerk. **Installieren** fügt das Laufwerk hinzu und startet den Download. Jedes Spiel bekommt darin einen eigenen Ordner mit seinem Titel. Ordner, die schon da sind, bleiben unberührt.
 
 Spiele werden nacheinander installiert.
 
@@ -55,14 +55,23 @@ Admins sehen auf der Seite eines Spiels oben rechts außerdem **Im Web bearbeite
 
 ## Installationsordner
 
-Unter **Einstellungen** oben im Client stehen bei **Installationspfade** die Ordner für deine Spiele, jeder mit seinem freien Platz.
+Unter **Einstellungen** oben im Client stehen bei **Speicherplatz** deine Ordner für Spiele, einer pro Laufwerk, mit seinem freien Platz. Ein Klick klappt ihn auf.
 
-- Du brauchst mindestens einen Ordner. **Ordner hinzufügen** trägt einen weiteren ein, pro Laufwerk einen.
+- Du brauchst mindestens ein Laufwerk. **Laufwerk hinzufügen** trägt ein weiteres ein. Wie in Steam werden nur Laufwerke angeboten, die noch keinen Ordner haben, so hat jedes höchstens einen.
+- Archieve schlägt einen Ordner auf dem Laufwerk vor, mit **Anderen Ordner wählen** nimmst du dort einen anderen. Fehlt eine Festplatte, schließe sie an und klicke auf **Neu suchen**. Ein Netzlaufwerk erscheint, sobald es in Windows verbunden ist.
 - Neue Spiele landen im Ordner mit der Markierung **Standard**. Mit **Als Standard** wird es ein anderer.
 - Hast du mehrere Ordner, kannst du im Fenster zum Installieren bei **Installieren in** einen auswählen.
-- **Ändern** wählt statt eines Ordners einen anderen, **Entfernen** nimmt ihn aus der Liste. Beides verschiebt und löscht keine Dateien: Dort installierte Spiele bleiben in ihrem Ordner und funktionieren weiter.
+- **Ändern** wählt statt eines Ordners einen anderen auf demselben Laufwerk, **Entfernen** nimmt ihn aus der Liste. Beides verschiebt und löscht keine Dateien: Dort installierte Spiele bleiben in ihrem Ordner und funktionieren weiter.
 
 Auch **Ordner verwalten** in diesem Fenster führt dorthin.
+
+### Was den Platz belegt
+
+Ein aufgeklappter Ordner zeigt mit einem Balken, wie viel des Laufwerks deine Spiele belegen (**Spiele**), wie viel alles andere belegt (**Anderes**) und wie viel frei ist (**Frei**). Darunter stehen die Spiele im Ordner mit ihrer Größe und wann du sie zuletzt gespielt hast, sortiert nach Größe, **Zuletzt gespielt** oder Name. Bei großen Spielen dauert die Größe einen Moment.
+
+Um Platz zu schaffen, hakst du Spiele an und klickst unter der Liste auf **Deinstallieren**. Sie werden nacheinander entfernt, siehe [Ein Spiel entfernen](#ein-spiel-entfernen). Spiele, die gerade laufen, installiert oder aktualisiert werden, lassen sich nicht anhaken.
+
+Liegen noch Spiele in einem Ordner, den du geändert oder entfernt hast, stehen sie unter diesem Ordner mit der Markierung **Nicht mehr in der Liste**.
 
 ## Unterbrochene Downloads
 
@@ -93,6 +102,8 @@ Bei Spielen, die mit Version 0.1.0 installiert wurden, weiß der Client nicht, w
 ## Ein Spiel entfernen
 
 Der Papierkorb (**Deinstallieren**) löscht den ganzen Ordner des Spiels.
+
+Mehrere Spiele auf einmal entfernst du in den [Einstellungen](#was-den-platz-belegt).
 
 > [!WARNING]
 > Spielstände, die in diesem Ordner liegen, werden mitgelöscht. Kopiere sie vorher, wenn du sie behalten willst.

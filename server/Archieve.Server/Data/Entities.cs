@@ -236,6 +236,12 @@ public class Game
     /// </summary>
     public bool SmallPictures { get; set; }
 
+    /// <summary>
+    /// The game had pictures before SteamGridDB came first. Its cover, banner and logo give way to those of SteamGridDB
+    /// once, see <see cref="Library.DetailsFetcher"/>. Stays set while there is no key or SteamGridDB does not answer.
+    /// </summary>
+    public bool AwaitsGridPictures { get; set; }
+
     /// <summary>Which state of "game.nfo" the database knows, see <see cref="Library.GameMedia"/>.</summary>
     public string? NfoVersion { get; set; }
 

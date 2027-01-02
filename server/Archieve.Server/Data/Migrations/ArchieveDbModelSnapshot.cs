@@ -65,6 +65,9 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<DateTime?>("ArtCheckedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("AwaitsGridPictures")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("BannerSource")
                         .HasColumnType("TEXT");
 

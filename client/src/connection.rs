@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use tokio::sync::watch;
 use url::Url;
 
-use crate::{remote::CHANGED, unpack::is_device};
+use crate::{downloads::Downloads, remote::CHANGED, unpack::is_device};
 
 const COOKIE: &str = "archieve_session";
 /// The longest answer `send_as` takes. A device with 20,000 installed games is about 1 MB.
@@ -254,7 +254,14 @@ impl Connection {
     }
 
     /// Saves a file of the server in `folder`, under a name that is still free.
-    pub async fn download(&self, path: &str, folder: &Path, name: &str) -> Result<PathBuf, String> {
+    /// Keeps the speed limit, but does not wait for games: the user just asked for the file.
+    pub async fn download(
+        &self,
+        path: &str,
+        folder: &Path,
+        name: &str,
+        downloads: &Downloads,
+    ) -> Result<PathBuf, String> {
         const LOST: &str =
             "Die Datei konnte nicht vollständig geladen werden. Versuche es noch einmal.";
         let mut response = self
@@ -271,6 +278,7 @@ impl Connection {
                     if let Err(e) = file.write_all(&bytes) {
                         break Err(not_written(e));
                     }
+                    downloads.spend(bytes.len()).await;
                 }
                 Ok(None) => break Ok(()),
                 Err(_) => break Err(LOST.into()),
@@ -689,6 +697,9 @@ pub(crate) mod tests {
         let folder = file.parent().unwrap().join("Downloads");
         let connection = Connection::load(file.clone());
         connection.connect(&address).await.unwrap();
+        let downloads = Downloads::load(file.parent().unwrap());
+        // A running game does not hold up what the user asks for.
+        downloads.set_running(true);
 
         for (name, expected) in [
             ("Karte.pdf", "Karte.pdf"),
@@ -697,7 +708,7 @@ pub(crate) mod tests {
             ("..", "Download"),
         ] {
             let saved = connection
-                .download("/api/whole", &folder, name)
+                .download("/api/whole", &folder, name, &downloads)
                 .await
                 .unwrap();
             assert_eq!(saved, folder.join(expected));
@@ -705,7 +716,7 @@ pub(crate) mod tests {
         }
         assert!(
             connection
-                .download("/api/half", &folder, "halb.pdf")
+                .download("/api/half", &folder, "halb.pdf", &downloads)
                 .await
                 .is_err()
         );

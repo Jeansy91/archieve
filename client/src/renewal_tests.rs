@@ -81,6 +81,7 @@ struct World {
     root: PathBuf,
     server: Arc<Mutex<Server>>,
     connection: Arc<Connection>,
+    downloads: Arc<Downloads>,
     seen: Arc<Seen>,
 }
 
@@ -137,6 +138,7 @@ impl World {
         Self {
             server,
             connection: Arc::new(Connection::load(file)),
+            downloads: Arc::new(Downloads::load(&root)),
             seen: Arc::default(),
             root,
         }
@@ -150,6 +152,7 @@ impl World {
             PublicKey::from_base64(PUBLIC).unwrap(),
             "windows-x86_64".into(),
             self.connection.clone(),
+            self.downloads.clone(),
             Box::new(Fake(self.seen.clone())),
         );
         let ms = Duration::from_millis;
@@ -550,4 +553,30 @@ async fn waits_hidden_and_quiet_before_installing_by_itself() {
     })
     .await;
     running.abort();
+}
+
+#[tokio::test]
+async fn nothing_is_loaded_while_a_game_runs() {
+    let world = World::new().await;
+    world.downloads.set_running(true);
+    let client = Arc::new(world.client(Some(411)));
+    let running = tokio::spawn(client.clone().run());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(world.server().asked, 0);
+    world.downloads.set_running(false);
+    until("ready", || client.status().state == State::Ready).await;
+    running.abort();
+
+    // A check that was on its way loads nothing either.
+    world.server().signature = Some(NEWER.into());
+    world.downloads.set_running(true);
+    let checking = client.clone();
+    let checking = tokio::spawn(async move { checking.check().await });
+    until("asked", || world.server().loads == 2).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(world.files(), ["412.exe", "412.minisig", "413.part"]);
+
+    world.downloads.set_running(false);
+    assert_eq!(checking.await.unwrap(), Outcome::Settled);
+    assert_eq!(world.files(), ["413.exe", "413.minisig"]);
 }

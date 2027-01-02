@@ -18,7 +18,10 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 
-use crate::connection::{Connection, write_json};
+use crate::{
+    connection::{Connection, write_json},
+    downloads::Downloads,
+};
 
 /// Which build this is, as counted by the commits. Without it, as when built by oneself,
 /// the client never updates itself.
@@ -249,6 +252,8 @@ pub struct Renewal {
     key: PublicKey,
     target: String,
     connection: Arc<Connection>,
+    /// The limit of the user and the pause during games, for loading an installer.
+    allowance: Arc<Downloads>,
     host: Box<dyn Host>,
     inner: Mutex<Inner>,
     /// Whether an installer was started. Held while one is, so that never two are.
@@ -274,11 +279,13 @@ impl Renewal {
         folder: PathBuf,
         build: Option<u64>,
         connection: Arc<Connection>,
+        allowance: Arc<Downloads>,
         host: impl Host,
     ) -> Self {
         // A test makes sure of it, so a build with a broken key never gets out.
         let key = PublicKey::decode(KEY).expect("update.pub is a key of minisign");
-        Self::with_key(folder, build, key, target(), connection, Box::new(host))
+        let host = Box::new(host);
+        Self::with_key(folder, build, key, target(), connection, allowance, host)
     }
 
     fn with_key(
@@ -287,6 +294,7 @@ impl Renewal {
         key: PublicKey,
         target: String,
         connection: Arc<Connection>,
+        allowance: Arc<Downloads>,
         host: Box<dyn Host>,
     ) -> Self {
         let renewal = Self {
@@ -295,6 +303,7 @@ impl Renewal {
             key,
             target,
             connection,
+            allowance,
             host,
             inner: Mutex::default(),
             launched: Mutex::new(false),
@@ -598,6 +607,7 @@ impl Renewal {
                 first.saturating_mul(1 << failures.min(16)).min(longest)
             };
             let timing = self.timing;
+            self.allowance.resumed().await;
             pause = match self.check().await {
                 Outcome::Settled => {
                     failures = 0;
@@ -703,12 +713,17 @@ impl Renewal {
             .and_then(|_| fs::File::create(&part))
             .map_err(|_| Outcome::Bad)?;
         let mut done = 0u64;
-        while let Some(chunk) = response.chunk().await.map_err(|_| Outcome::Later)? {
+        loop {
+            self.allowance.resumed().await;
+            let Some(chunk) = response.chunk().await.map_err(|_| Outcome::Later)? else {
+                break;
+            };
             done += chunk.len() as u64;
             if done > size {
                 return Err(Outcome::Bad);
             }
             file.write_all(&chunk).map_err(|_| Outcome::Bad)?;
+            self.allowance.spend(chunk.len()).await;
         }
         file.sync_all().map_err(|_| Outcome::Bad)?;
         drop(file);

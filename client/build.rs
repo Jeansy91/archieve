@@ -7,6 +7,8 @@ fn main() {
         "request",
         "part",
         "download",
+        "downloads",
+        "set_downloads",
         "games",
         "choose_games_folder",
         "set_default_folder",

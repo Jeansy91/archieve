@@ -28,6 +28,7 @@ use super::{
 };
 use crate::{
     connection::{Connection, UNREACHABLE, write_json},
+    downloads::Downloads,
     remote::{CHANGED, Remote},
     unpack::{self, Checkpoint, Content, Entry, STOPPED, Steps, inside, relative},
 };
@@ -238,6 +239,12 @@ impl Games {
         mut stop: watch::Receiver<bool>,
         old: Option<Arc<Old>>,
     ) -> Result<Option<Loaded>, String> {
+        // Not even asked for while a game runs, so it stays waiting.
+        tokio::select! {
+            biased;
+            _ = stop.wait_for(|stop| *stop) => return Err(STOPPED.into()),
+            _ = self.downloads.resumed() => {}
+        }
         let planned = tokio::select! {
             planned = self.plan(connection, wanted, workshop, old.as_deref()) => planned,
             _ = stop.wait_for(|stop| *stop) => Err(STOPPED.into()),
@@ -249,7 +256,7 @@ impl Games {
             if !step.package.is_archive {
                 continue;
             }
-            open_archive(connection, step, workshop, &stop).await?;
+            open_archive(connection, &self.downloads, step, workshop, &stop).await?;
             let folder = package_folder(workshop, index);
             // Older versions of the client stored every archive.
             if !step.is_stored() {
@@ -508,7 +515,8 @@ impl Games {
             } else if let Some(remote) = steps[index].remote.take() {
                 let content = known(&steps[index])?;
                 let saver = saver(done.clone(), loaded.min(size));
-                let (remote, result) = self.unpack(remote, content, game, from, saver).await?;
+                let (mut remote, result) = self.unpack(remote, content, game, from, saver).await?;
+                remote.release();
                 let failure = remote
                     .failure()
                     .or_else(|| remote.lacks_ranges().then(|| CHANGED.into()));
@@ -648,6 +656,7 @@ impl Games {
                 }
                 tokio::time::sleep(self.pause * (1 << failures)).await;
             }
+            self.downloads.resumed().await;
             failures += 1;
             let asked = connection.file(path, size, &file.version, compress);
             let mut response = match asked.await {
@@ -684,7 +693,16 @@ impl Games {
                 _ => None,
             };
             let before = failures;
-            while let Ok(Some(bytes)) = response.chunk().await {
+            // The answer is held while a game runs.
+            let mut held = false;
+            loop {
+                if size != file.size && self.downloads.paused() {
+                    held = true;
+                    self.downloads.resumed().await;
+                }
+                let Ok(Some(bytes)) = response.chunk().await else {
+                    break;
+                };
                 let mut input = &bytes[..];
                 let there = size;
                 let decoded = loop {
@@ -710,14 +728,18 @@ impl Games {
                     shown = Instant::now();
                     (self.changed)();
                 }
-                match decoded {
-                    Decoded::Invalid => {
-                        failures = before;
-                        break;
-                    }
-                    Decoded::End => break,
-                    _ => {}
+                if decoded == Decoded::Invalid {
+                    failures = before;
+                    break;
                 }
+                self.downloads.spend(bytes.len()).await;
+                if decoded == Decoded::End {
+                    break;
+                }
+            }
+            // A server that cut off the answer during a pause did nothing wrong.
+            if held {
+                failures = 0;
             }
         }
         Ok(())
@@ -803,6 +825,7 @@ impl Unzstd {
 /// the step stays one that is stored first.
 async fn open_archive(
     connection: &Connection,
+    downloads: &Arc<Downloads>,
     step: &mut Step,
     workshop: &Path,
     stop: &watch::Receiver<bool>,
@@ -810,9 +833,10 @@ async fn open_archive(
     let file = &step.package.files[0];
     let target = connection.target(&step.sources[0].0).ok_or(UNREACHABLE)?;
     let runtime = Handle::current();
-    let mut remote = Remote::new(target, file.size, &file.version, runtime, stop.clone());
+    let (stop_, downloads) = (stop.clone(), downloads.clone());
+    let mut remote = Remote::new(target, file.size, &file.version, runtime, stop_, downloads);
     let is_zip = is_zip(&file.path);
-    let (remote, opened) = blocking(move || {
+    let (mut remote, opened) = blocking(move || {
         let opened = unpack::open(&mut remote, is_zip);
         Ok((remote, opened))
     })
@@ -821,6 +845,8 @@ async fn open_archive(
     match opened {
         Ok(content) => {
             step.know(content);
+            // Other archives are read first, and a pause would not reach this one.
+            remote.release();
             step.remote = Some(Box::new(remote));
             Ok(())
         }
@@ -1266,6 +1292,7 @@ fn query(values: &[(&str, &str)]) -> String {
 mod tests {
     use super::*;
     use crate::{
+        downloads::Settings,
         games::tests::{ID, Setup},
         unpack::tests::zip,
     };
@@ -1759,6 +1786,127 @@ mod tests {
             (123_400_000, false, "123 MB"),
         ] {
             assert_eq!(format_size(bytes, up), text, "{bytes}");
+        }
+    }
+
+    #[derive(Clone, Copy, Debug)]
+    enum Then {
+        TheGameEnds,
+        TheSettingIsOff,
+        Cancel,
+    }
+
+    /// Downloads at this speed, and pauses while a game runs.
+    fn allow(setup: &Setup, limit: Option<u64>, pause_while_playing: bool) {
+        let settings = Settings {
+            limit,
+            pause_while_playing,
+        };
+        setup.games.downloads.set(settings).unwrap();
+    }
+
+    async fn wait(milliseconds: u64) {
+        tokio::time::sleep(Duration::from_millis(milliseconds)).await;
+    }
+
+    fn done(setup: &Setup) -> u64 {
+        setup.shown(ID).map_or(0, |g| g.done)
+    }
+
+    #[tokio::test]
+    async fn an_installation_waits_while_a_game_runs() {
+        let setup = serving(&[("v1.zip", &large_zip())]).await;
+        setup.games.downloads.set_running(true);
+        setup.games.prepare(ID, "Spiel", None, None).unwrap();
+        tokio::join!(setup.games.install(&setup.connection, ID), async {
+            wait(200).await;
+            assert_eq!(setup.shown(ID).unwrap().status, Status::Waiting);
+            assert!(setup.games.progress(ID).unwrap().paused);
+            assert_eq!(serde_json::json!(setup.games.overview())["paused"], true);
+            assert!(setup.asked().is_empty());
+            setup.games.downloads.set_running(false);
+        });
+        setup.assert_ready(ID);
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_waiting_installation_works_while_paused() {
+        let setup = serving(&[("v1.zip", &large_zip())]).await;
+        setup.games.downloads.set_running(true);
+        setup.games.prepare(ID, "Spiel", None, None).unwrap();
+        tokio::join!(setup.games.install(&setup.connection, ID), async {
+            wait(50).await;
+            setup.games.cancel(ID);
+        });
+        assert!(setup.shown(ID).is_none());
+        assert!(setup.asked().is_empty());
+    }
+
+    /// Installs slowly, pauses in the middle, and then does `then`. Returns the requests for
+    /// files.
+    async fn paused_midway(setup: &Setup, then: Then) -> Vec<(String, Option<String>)> {
+        allow(setup, Some(2_000_000), true);
+        setup.games.prepare(ID, "Spiel", None, None).unwrap();
+        tokio::join!(setup.games.install(&setup.connection, ID), async {
+            while done(setup) < 300_000 {
+                wait(5).await;
+            }
+            setup.games.downloads.set_running(true);
+            wait(200).await;
+            let there = done(setup);
+            let total = setup.shown(ID).unwrap().total;
+            wait(700).await;
+            assert_eq!(done(setup), there, "{then:?}");
+            assert!(there < total, "{there} of {total}");
+            match then {
+                Then::TheGameEnds => setup.games.downloads.set_running(false),
+                Then::TheSettingIsOff => allow(setup, Some(2_000_000), false),
+                Then::Cancel => setup.games.cancel(ID),
+            }
+            // Nothing is counted twice on the way.
+            while let Some(shown) = setup.shown(ID).filter(|g| g.status == Status::Loading) {
+                assert!(shown.done <= shown.total);
+                wait(5).await;
+            }
+        });
+        match then {
+            Then::Cancel => {
+                assert!(setup.shown(ID).is_none());
+                assert!(!setup.workshop().exists());
+            }
+            _ => setup.assert_ready(ID),
+        }
+        setup.asked()
+    }
+
+    #[tokio::test]
+    async fn an_unpacked_package_is_paused_midway() {
+        let bytes = noise(7, 1_500_000);
+        for then in [Then::TheGameEnds, Then::TheSettingIsOff, Then::Cancel] {
+            let setup = Setup::new().await;
+            setup.package("v1", false, &[("a.bin", &bytes)]);
+            let asked = paused_midway(&setup, then).await;
+            // The answer was held.
+            assert_eq!(asked.len(), 1, "{then:?}");
+            if !matches!(then, Then::Cancel) {
+                assert!(fs::read(setup.folder.join("Spiel/a.bin")).unwrap() == bytes);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_archive_is_paused_midway() {
+        let archive = large_zip();
+        let expected = clean(&[("v1.zip", &archive)]).await;
+        for then in [Then::TheGameEnds, Then::TheSettingIsOff, Then::Cancel] {
+            let setup = serving(&[("v1.zip", &archive)]).await;
+            let asked = paused_midway(&setup, then).await;
+            if !matches!(then, Then::Cancel) {
+                assert!(tree(&setup.folder.join("Spiel")) == expected);
+                // It was asked for again from where it was, not from the start.
+                let begins = begins(&asked, "v1.zip");
+                assert!(begins.last().is_some_and(|&b| b >= 300_000), "{begins:?}");
+            }
         }
     }
 }

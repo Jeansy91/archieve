@@ -3,6 +3,7 @@ import { nextTick, ref } from "vue";
 import { useAction } from "../lib/action";
 import { told } from "../lib/api";
 import { client, type GamesFolder } from "../lib/client";
+import DownloadCard from "../DownloadCard.vue";
 import RemoteAccess from "../RemoteAccess.vue";
 import RenewalCard from "../RenewalCard.vue";
 import StartupCard from "../StartupCard.vue";
@@ -153,6 +154,8 @@ async function keep(path: string) {
       <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
       <button data-add :disabled="busy || !installed.loaded" @click="add">Ordner hinzufügen</button>
     </section>
+
+    <DownloadCard />
 
     <StartupCard />
 

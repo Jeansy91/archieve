@@ -64,6 +64,15 @@ Unter **Einstellungen** oben im Client stehen bei **Installationspfade** die Ord
 
 Auch **Ordner verwalten** in diesem Fenster führt dorthin.
 
+## Downloads begrenzen und pausieren
+
+Unter **Einstellungen** oben im Client regelt **Downloads**, wie viel Archieve von deiner Leitung nimmt:
+
+- **Höchstgeschwindigkeit in MB/s** gilt für alle Downloads zusammen: Spiele, Updates, neue Versionen des Clients und Dateien, die du speicherst. Ein leeres Feld heißt unbegrenzt. Internetanschlüsse werden meist in Mbit/s angegeben, 1 MB/s sind 8 Mbit/s.
+- **Keine Downloads, während Spiele laufen** ist von Anfang an eingeschaltet. Startest du ein Spiel mit Archieve, pausieren die Downloads und gehen danach von selbst weiter. Das gilt auch für [Installationen aus dem Web](install-from-web.md). Nur Dateien, die du selbst speicherst, etwa ein Handbuch, lädt der Client trotzdem.
+
+Spiele, die du nicht mit Archieve startest, bemerkt der Client nicht. Auch wenn ein Spiel nur einen Launcher startet, der sich gleich wieder schließt, gilt es danach als beendet.
+
 ## Unterbrochene Downloads
 
 Bricht die Verbindung ab oder beendest du den Client, klicke auf **Fortsetzen**. Es geht nahe der Stelle weiter, an der es aufgehört hat. **Verwerfen** löscht, was schon da ist.

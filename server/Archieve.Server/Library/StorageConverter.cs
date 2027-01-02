@@ -66,8 +66,9 @@ public class StorageConverter(
         RemoveLeftovers();
         while (!stoppingToken.IsCancellationRequested)
         {
-            var (job, cancelled) = await jobs.TakeAsync(stoppingToken);
-            using var both = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancelled);
+            using var cancel = new CancellationTokenSource();
+            var job = await jobs.TakeAsync(cancel, stoppingToken);
+            using var both = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken, cancel.Token);
             try
             {
                 var newSize = await ConvertAsync(job, both.Token);
@@ -79,7 +80,7 @@ public class StorageConverter(
                 jobs.Requeue(job.Id);
                 return;
             }
-            catch (Exception) when (cancelled.IsCancellationRequested)
+            catch (Exception) when (cancel.IsCancellationRequested)
             {
                 jobs.Finish(job.Id, StorageJob.Cancelled);
             }
@@ -87,6 +88,7 @@ public class StorageConverter(
             {
                 jobs.Finish(job.Id, StorageJob.Failed, e.Message);
             }
+            // Whatever it was, the next job has to run.
             catch (Exception e)
             {
                 logger.LogError(e, "Converting {Version} of {Game} failed.", job.Current, job.Title);

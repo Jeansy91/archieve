@@ -121,9 +121,8 @@ public partial class SevenZip
         // Such as "BCJ LZMA2:96m", "PPMD:o6:mem24" or "AES-256 Deflate".
         private void AddMethods(string value)
         {
-            foreach (var method in value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var parts in value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(m => m.Split(':')))
             {
-                var parts = method.Split(':');
                 var name = parts[0];
                 // Encryption is refused by the entry itself.
                 if (name is "7zAES" or "ZipCrypto" or "StrongCrypto" || name.StartsWith("AES", StringComparison.Ordinal))
@@ -197,13 +196,14 @@ public partial class SevenZip
         {
             using var reader = new StreamReader(output, Encoding.UTF8, leaveOpen: true);
             var buffer = new char[256];
-            var seen = "";
+            var kept = "";
             while (await reader.ReadAsync(buffer, ct) is var read and > 0)
             {
-                seen += new string(buffer, 0, read);
+                // A number can be cut in two.
+                var seen = kept + new string(buffer, 0, read);
                 if (Percent().Matches(seen) is [.., var last])
                     progress(int.Parse(last.Groups[1].Value, CultureInfo.InvariantCulture) / 100.0);
-                seen = seen[^Math.Min(seen.Length, 8)..];
+                kept = seen[^Math.Min(seen.Length, 8)..];
             }
         }, ct);
     }

@@ -98,10 +98,9 @@ public class StorageJobs
         lock (_lock)
         {
             var added = new HashSet<Guid>();
-            foreach (var job in jobs)
+            // Checked one after the other, so that the same version is not added twice.
+            foreach (var job in jobs.Where(job => !_jobs.Any(j => !j.IsFinished && j.GameId == job.GameId && j.Current == job.Current)))
             {
-                if (_jobs.Any(j => !j.IsFinished && j.GameId == job.GameId && j.Current == job.Current))
-                    continue;
                 _jobs.Add(job);
                 added.Add(job.GameId);
             }
@@ -119,8 +118,8 @@ public class StorageJobs
     }
 
     /// <summary>Waits until there is a job and marks it as running.</summary>
-    /// <returns>The job and what an admin cancels it with.</returns>
-    public async Task<(StorageJob Job, CancellationToken Cancelled)> TakeAsync(CancellationToken ct)
+    /// <param name="cancel">Cancelled when an admin cancels the job.</param>
+    public async Task<StorageJob> TakeAsync(CancellationTokenSource cancel, CancellationToken ct)
     {
         while (true)
         {
@@ -129,11 +128,10 @@ public class StorageJobs
                 var index = _jobs.FindIndex(j => j.State == StorageJob.Waiting);
                 if (index >= 0)
                 {
-                    var cancel = new CancellationTokenSource();
                     _running = (_jobs[index].Id, cancel);
                     _jobs[index] = _jobs[index] with { State = StorageJob.Running };
                     Save();
-                    return (_jobs[index], cancel.Token);
+                    return _jobs[index];
                 }
             }
             await _signal.WaitAsync(ct);
@@ -184,7 +182,14 @@ public class StorageJobs
                 running = _running.Value.Cancel;
         }
         // Outside the lock, because whatever waits for the token runs right away.
-        running?.Cancel();
+        try
+        {
+            running?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            _logger.LogDebug("The job {Id} had just ended when it was cancelled.", id);
+        }
         return true;
     }
 

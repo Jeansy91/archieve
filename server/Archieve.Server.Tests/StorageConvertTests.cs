@@ -536,19 +536,20 @@ public class StorageConvertTests
 
         // A normal stop does not count.
         var jobs = Start();
-        var (job, _) = await jobs.TakeAsync(Ct);
+        using var cancel = new CancellationTokenSource();
+        var job = await jobs.TakeAsync(cancel, Ct);
         jobs.Requeue(job.Id);
         jobs = Start();
         Assert.Equal(("waiting", 0), (jobs.Snapshot()[0].State, jobs.Snapshot()[0].Interrupted));
 
-        await jobs.TakeAsync(Ct);
+        await jobs.TakeAsync(cancel, Ct);
         jobs = Start();
         Assert.Equal(("waiting", 1), (jobs.Snapshot()[0].State, jobs.Snapshot()[0].Interrupted));
         // Another restart before it runs again adds nothing.
         jobs = Start();
         Assert.Equal(1, jobs.Snapshot()[0].Interrupted);
 
-        await jobs.TakeAsync(Ct);
+        await jobs.TakeAsync(cancel, Ct);
         jobs = Start();
         Assert.Equal("failed", jobs.Snapshot()[0].State);
         Assert.Contains("zweimal", jobs.Snapshot()[0].Message);

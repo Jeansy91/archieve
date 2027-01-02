@@ -61,12 +61,13 @@ public class StorageOriginals(GamesFolder folder, IServiceScopeFactory scopes, I
         {
             try
             {
-                if (Directory.Exists(path))
+                if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
                     Directory.Delete(path);
             }
-            // Not empty.
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
+                // An empty folder that stays does no harm.
+                return;
             }
         }
     }

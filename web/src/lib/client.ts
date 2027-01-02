@@ -120,6 +120,10 @@ export const client = {
   remote: () => invoke<Remote>("remote"),
   /** Fails with a text for the user. */
   setRemote: (enabled: boolean) => invoke<void>("set_remote", { enabled }),
+  /** Whether Archieve starts with the computer. The event "autostart" tells when this changes. */
+  autostart: () => invoke<boolean>("autostart"),
+  /** Fails with a text for the user. */
+  setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
   /** Can take some seconds. */
   freeDrives: () => invoke<Drive[]>("free_drives"),
   /** Fails with a text for the user. */

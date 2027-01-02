@@ -26,7 +26,7 @@ onMounted(() => run(loadRenewal));
       <StatusNote v-else-if="status.state === 'current'" kind="success" role="none">Der Client ist aktuell.</StatusNote>
       <StatusNote v-else-if="status.state === 'loading'" kind="loading">Eine neue Version wird geladen …</StatusNote>
       <StatusNote v-else-if="status.state === 'ready'" kind="success">
-        {{ next }} ist bereit. Sie wird eingespielt, sobald du Archieve schließt.
+        {{ next }} ist bereit. Sie wird eingespielt, wenn du Archieve beendest oder es ein paar Minuten neben der Uhr gewartet hat.
       </StatusNote>
       <StatusNote v-else role="status" kind="problem">{{ status.problem }}</StatusNote>
     </template>

@@ -6,6 +6,7 @@ import { told } from "../lib/api";
 import { client, type GamesFolder } from "../lib/client";
 import RemoteAccess from "../RemoteAccess.vue";
 import RenewalCard from "../RenewalCard.vue";
+import StartupCard from "../StartupCard.vue";
 import StatusNote from "../StatusNote.vue";
 import { spaceText, watchSpace } from "../lib/folders";
 import { countGames } from "../lib/games";
@@ -154,6 +155,8 @@ async function keep(path: string) {
       <button data-add :disabled="busy || !installed.loaded" @click="add">Laufwerk hinzufügen</button>
       <AddDrive v-if="adding" @close="adding = false" />
     </section>
+
+    <StartupCard />
 
     <RemoteAccess />
 

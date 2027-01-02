@@ -123,6 +123,10 @@ impl Host for Fake {
         Ok(())
     }
 
+    fn autostart_enabled(&self) -> bool {
+        self.0.autostart.load(Ordering::Relaxed)
+    }
+
     fn notify(&self, _: &str, body: &str) {
         self.0.notified.lock().unwrap().push(body.into());
     }
@@ -615,7 +619,8 @@ async fn switching_off_leaves_the_installation() {
     assert!(world.seen.autostart.load(Ordering::Relaxed));
     world.until("begun", |w| w.begun() == 1).await;
     world.orders.switch_off().await;
-    assert!(!world.seen.autostart.load(Ordering::Relaxed));
+    // The user's own setting.
+    assert!(world.seen.autostart.load(Ordering::Relaxed));
     assert_eq!(world.server().deleted, 1);
     world.server().withdraw();
     pause(100).await;
@@ -631,7 +636,7 @@ async fn another_server_switches_it_off() {
     world.until("polled", |w| w.server().polls > 0).await;
     world.connection.disconnect().unwrap();
     world.until("off", |w| !w.orders.enabled()).await;
-    assert!(!world.seen.autostart.load(Ordering::Relaxed));
+    assert!(world.seen.autostart.load(Ordering::Relaxed));
 }
 
 #[tokio::test]
@@ -643,4 +648,17 @@ async fn it_stays_off_without_autostart_or_with_a_damaged_file() {
     fs::write(world.setup.root.join("data/orders.json"), "{\"enabled\":tr").unwrap();
     let orders = World::agent(&world.setup, &world.connection, &world.seen);
     assert!(!orders.enabled());
+}
+
+#[tokio::test]
+async fn autostart_is_only_taken_back_if_it_was_off() {
+    let world = World::new().await;
+    // A folder in the place of the file cannot be written over.
+    fs::create_dir_all(world.setup.root.join("data/orders.json")).unwrap();
+    assert_eq!(world.orders.switch_on().unwrap_err(), NOT_SAVED);
+    assert!(!world.seen.autostart.load(Ordering::Relaxed));
+    world.seen.autostart.store(true, Ordering::Relaxed);
+    assert_eq!(world.orders.switch_on().unwrap_err(), NOT_SAVED);
+    assert!(world.seen.autostart.load(Ordering::Relaxed));
+    assert!(!world.orders.enabled());
 }

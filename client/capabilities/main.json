@@ -4,5 +4,5 @@
   "windows": ["main"],
   "permissions": [
     "core:default", "opener:default", "allow-server", "allow-connect", "allow-disconnect", "allow-request", "allow-part", "allow-download",
-    "allow-games", "allow-free-drives", "allow-add-games-folder", "allow-pick-folder", "allow-change-games-folder", "allow-set-default-folder", "allow-remove-games-folder", "allow-folder-space", "allow-install", "allow-update", "allow-cancel-install", "allow-uninstall", "allow-programs-of", "allow-choose-program", "allow-refresh-starts", "allow-start", "allow-remote", "allow-set-remote", "allow-renewal", "allow-renew", "allow-set-playing"]
+    "allow-games", "allow-free-drives", "allow-add-games-folder", "allow-pick-folder", "allow-change-games-folder", "allow-set-default-folder", "allow-remove-games-folder", "allow-folder-space", "allow-install", "allow-update", "allow-cancel-install", "allow-uninstall", "allow-programs-of", "allow-choose-program", "allow-refresh-starts", "allow-start", "allow-remote", "allow-set-remote", "allow-autostart", "allow-set-autostart", "allow-renewal", "allow-renew", "allow-set-playing"]
 }

@@ -8,7 +8,9 @@ Starte die Installation eines Spiels auf deinem PC aus jedem Browser, zum Beispi
 2. Wähle mindestens einen [Installationsordner](windows-client.md#installationsordner).
 3. Öffne oben im Client die **Einstellungen** und schalte **Installationen aus dem Web erlauben** ein.
 
-Ab dann startet Archieve mit Windows und wartet neben der Uhr. Wenn du das Fenster schließt, läuft es weiter: Zum Beenden klickst du mit der rechten Maustaste auf das Symbol und wählst **Beenden**. Schaltest du es wieder aus, startet Archieve nicht mehr von selbst, und der PC verschwindet aus dem Web.
+Der Schalter schaltet auch **Mit Windows starten** ein, damit Installationen auch nach einem Neustart ankommen. Das ist [eine eigene Einstellung](windows-client.md#starten-schließen-und-beenden): Sie bleibt an, wenn du die Installationen ausschaltest. Du kannst sie abschalten, dann warten Installationen, bis du Archieve öffnest.
+
+Schaltest du die Installationen aus, verschwindet der PC aus dem Web.
 
 Der Schalter gilt nur für diesen PC und diesen Server.
 

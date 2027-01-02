@@ -18,7 +18,7 @@ use std::{path::PathBuf, sync::Arc};
 use connection::{Answer, Connection};
 use drives::Drive;
 use games::{Choice, Games, Overview};
-use orders::Orders;
+use orders::{Host as _, Orders};
 use renewal::Renewal;
 use serde::Serialize;
 use tauri::{
@@ -330,6 +330,21 @@ async fn set_remote(enabled: bool, orders: State<'_, Arc<Orders>>) -> Result<(),
     }
 }
 
+/// Whether Archieve starts with the computer, as the system has it. Async, as are all that ask
+/// the system, so that the window's thread is not held up.
+#[tauri::command]
+async fn autostart(app: AppHandle) -> bool {
+    shell::App(app).autostart_enabled()
+}
+
+#[tauri::command]
+async fn set_autostart(enabled: bool, app: AppHandle) -> Result<(), String> {
+    shell::App(app).autostart(enabled).map_err(|_| {
+        "Der Start zusammen mit deinem Computer lässt sich nicht ändern. Bitte versuche es noch einmal."
+            .into()
+    })
+}
+
 /// The version of the client, and how updating it is going.
 #[tauri::command]
 fn renewal(renewal: State<'_, Arc<Renewal>>) -> renewal::Status {
@@ -444,6 +459,8 @@ fn main() {
             start,
             remote,
             set_remote,
+            autostart,
+            set_autostart,
             renewal,
             renew,
             set_playing
@@ -482,7 +499,7 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Archieve could not start");
     app.run(|app, event| {
-        // Closing Archieve is the moment to install a new version without anyone noticing.
+        // Quitting Archieve is the moment to install a new version without anyone noticing.
         if let tauri::RunEvent::Exit = event
             && let Some(renewal) = app.try_state::<Arc<Renewal>>()
         {

@@ -149,10 +149,11 @@ public class WishList(
         // Fulfilled by a game that is gone again.
         var gone = same.Where(w => w.State == Wish.Done && w.GameId is { } id && games.All(g => g.Id != id)).ToList();
         var existing = same.Except(gone).FirstOrDefault();
-        if (existing is null && found is null)
+        var wanted = found?.Entry ?? (existing is null ? null : EntryOf(existing));
+        if (wanted is null)
             return null;
 
-        var (owned, game) = Find(found?.Entry ?? EntryOf(existing!), games, existing?.NotGames);
+        var (owned, game) = Find(wanted, games, existing?.NotGames);
         if (owned == Owned.Yes && game is not null)
             return Refuse(game.IsReady
                 ? $"„{game.Title}“ ist schon in der Bibliothek."
@@ -161,7 +162,7 @@ public class WishList(
             return Refuse("Dieser Wunsch wurde abgelehnt." + (existing.Reason is null ? "" : $" Begründung: {existing.Reason}"));
         if (existing is { State: Wish.Done })
             return Refuse("Dieser Wunsch ist schon erfüllt.");
-        if (existing?.Users.Any(u => u.UserId == user) == true)
+        if (existing is not null && existing.Users.Any(u => u.UserId == user))
             return new Wished(existing.Id, null);
         if ((existing is null || existing.State == Wish.Open)
             && all.Count(w => w.State == Wish.Open && w.Users.Any(u => u.UserId == user)) >= MaxOpen)

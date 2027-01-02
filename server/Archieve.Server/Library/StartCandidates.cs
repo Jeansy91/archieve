@@ -43,9 +43,10 @@ public class StartCandidates(GamePackages packages, GameFiles files, ILogger<Sta
         {
             var (names, isRead) = NamesIn(game.Folder, content.Packages.First(p => p.Name == name && p.System == system));
             isComplete &= isRead;
-            foreach (var entry in names)
-                if (GameFiles.TryStartFile(entry, out var path) && path is not null && IsProgram(path, system))
-                    found[path] = path;
+            var programs = names.Select(entry => GameFiles.TryStartFile(entry, out var path) ? path : null)
+                .OfType<string>().Where(path => IsProgram(path, system));
+            foreach (var path in programs)
+                found[path] = path;
         }
 
         var ranked = found.Values.Select(path => (Path: path, Rank: RankOf(path, game.Title)))

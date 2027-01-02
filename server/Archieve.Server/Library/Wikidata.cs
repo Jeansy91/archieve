@@ -104,17 +104,16 @@ public class Wikidata(HttpClient http, WikimediaLimit limit, TimeProvider time)
         claim.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var data)
             && data.TryGetProperty("value", out var value) ? value : default;
 
+    // A date looks like "+2007-10-10T00:00:00Z".
+    private static int? YearOf(JsonElement date) =>
+        date.ValueKind != JsonValueKind.Undefined && date.TryGetProperty("time", out var time)
+            && time.GetString() is { Length: > 5 } written && int.TryParse(written.AsSpan(1, 4), out var year) ? year : null;
+
     // P577 is the date of publication, one per platform and region.
     private static List<int> ReleaseYears(Entity entity)
     {
-        var years = new List<int>();
         if (entity.Claims?.GetValueOrDefault("P577") is not { ValueKind: JsonValueKind.Array } dates)
-            return years;
-        foreach (var value in dates.EnumerateArray().Select(ValueOf).Where(v => v.ValueKind != JsonValueKind.Undefined))
-            // A date looks like "+2007-10-10T00:00:00Z".
-            if (value.TryGetProperty("time", out var time)
-                && time.GetString() is { Length: > 5 } written && int.TryParse(written.AsSpan(1, 4), out var year))
-                years.Add(year);
-        return years;
+            return [];
+        return [.. dates.EnumerateArray().Select(d => YearOf(ValueOf(d))).OfType<int>()];
     }
 }

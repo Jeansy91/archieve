@@ -63,20 +63,21 @@ public class PictureStore(string folder)
         }
 
         // The caller gets the file only if it is a picture.
-        string? type = null;
         try
         {
             var start = new byte[12];
             file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
             file.Position = 0;
-            type = TypeOf(start);
+            if (TypeOf(start) is { } type)
+                return (file, type);
         }
-        finally
+        catch (Exception)
         {
-            if (type is null)
-                file.Dispose();
+            file.Dispose();
+            throw;
         }
-        return type is null ? null : (file, type);
+        file.Dispose();
+        return null;
     }
 
     private string PathFor(Guid game, string? name) =>

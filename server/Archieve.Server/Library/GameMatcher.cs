@@ -427,7 +427,6 @@ public partial class GameMatcher(IServiceScopeFactory scopes, SourcePauses pause
     {
         await using var scope = scopes.CreateAsyncScope();
         var gog = scope.ServiceProvider.GetRequiredService<GogCatalog>();
-        var wikidata = scope.ServiceProvider.GetRequiredService<Wikidata>();
         var failed = new List<string>();
         string? source = null;
         Candidate? direct = null;

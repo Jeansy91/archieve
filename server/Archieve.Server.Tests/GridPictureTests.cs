@@ -46,6 +46,7 @@ public class GridPictureTests
     {
         while (await Fetcher(server).FetchNextAsync(Ct))
         {
+            // Until nothing is left to do.
         }
     }
 

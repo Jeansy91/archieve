@@ -41,6 +41,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Users can [install games on their own PCs from the browser](docs/user/install-from-web.md), also from the phone, and watch the progress. If the PC is off, the installation waits.
 - Long descriptions are folded on phones, **Mehr ansehen** shows the rest. The lines about the sources are gone, texts based on Wikipedia keep a small link to the article.
 - The button for a [new text by the AI](docs/admin/ai-texts.md) shows that it is being written. The finished text appears by itself, and a failure is shown with its reason.
+- [Texts by the AI](docs/admin/ai-texts.md) follow a fixed order of sections and avoid praise and stock phrases. Texts already written stay until they are written anew.
 
 ### Windows client
 

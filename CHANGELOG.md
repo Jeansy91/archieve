@@ -41,7 +41,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Can [start with Windows](docs/user/windows-client.md#start-close-and-quit). Closing the window leaves it next to the clock, and only **Beenden** there quits it.
 - Can [limit the speed of downloads](docs/user/windows-client.md#limit-and-pause-downloads), and pauses them while a game is running. Both are in the settings.
 - A settings page manages the [install folders](docs/user/windows-client.md#install-folders): add drives as in Steam, one folder each, with a default, and a window for installing a game lets you choose version and folder
-- **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once
+- **Speicherplatz** in the settings shows [what takes the space](docs/user/windows-client.md#what-takes-the-space) on each drive, with the size of every game, and uninstalls several at once or moves them to another drive
 - Takes [installations from the web](docs/user/install-from-web.md) if you allow it in the settings. It then starts with Windows and waits next to the clock.
 - Admins get from a game's page to its administration in the browser with [**Im Web bearbeiten**](docs/user/windows-client.md#install-a-game)
 - Your account settings open in the browser. Click your name for them and for signing out. ([Your account](docs/user/account.md))

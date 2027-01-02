@@ -33,8 +33,8 @@ async function add() {
     <DrivePicker v-model="folder" v-model:picking="picking" :disabled="waiting" @confirm="add" />
     <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
     <template #actions>
-      <button :disabled="waiting || !folder" @click="add">Hinzufügen</button>
       <button class="quiet" :disabled="waiting" @click="emit('close')">Abbrechen</button>
+      <button :disabled="waiting || !folder" @click="add">Hinzufügen</button>
     </template>
   </ModalDialog>
 </template>

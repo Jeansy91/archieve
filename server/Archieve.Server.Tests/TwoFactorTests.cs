@@ -341,7 +341,7 @@ public class TwoFactorTests
     {
         await using var server = new TestServer();
         await server.CreateAdminAsync();
-        var request = new HttpRequestMessage(new HttpMethod(method), url) { Content = JsonContent.Create(new { }) };
+        using var request = new HttpRequestMessage(new HttpMethod(method), url) { Content = JsonContent.Create(new { }) };
         var response = await server.CreateClient().SendAsync(request, Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -373,12 +373,12 @@ public class TwoFactorTests
         await using var server = new TestServer();
         var account = await AdminAsync(server);
 
-        var unknown = new StringWriter();
+        using var unknown = new StringWriter();
         Assert.Equal(1, await TwoFactorReset.RunAsync("Niemand", server.Data, unknown));
         Assert.Contains("no account", unknown.ToString());
         Assert.True((await StateAsync(account.Client)).Enabled);
 
-        Assert.Equal(0, await TwoFactorReset.RunAsync(" jENS ", server.Data, new StringWriter()));
+        Assert.Equal(0, await TwoFactorReset.RunAsync(" jENS ", server.Data, TextWriter.Null));
         Assert.Equal(new TwoFactorState(false, 0), await StateAsync(account.Client));
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(server.CreateClient(), null)).StatusCode);
     }
@@ -389,7 +389,7 @@ public class TwoFactorTests
         var folder = Directory.CreateTempSubdirectory("archieve-test-").FullName;
         try
         {
-            var output = new StringWriter();
+            using var output = new StringWriter();
             Assert.Equal(1, await TwoFactorReset.RunAsync("Jens", folder, output));
             Assert.Contains("no database", output.ToString());
             Assert.Empty(Directory.EnumerateFileSystemEntries(folder));

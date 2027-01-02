@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
+- **Verwaltung** > **Spieldateien**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. No file is changed.
 - Wikipedia is no longer a source. Wikidata is still asked, to find games that are called differently at Steam or GOG. For existing games, entries of Wikipedia and Wikidata are removed, and a game with no entry left is searched again. If nothing certain is found, it is missing from the library until an admin matches it. Texts taken directly from Wikipedia disappear or are replaced by texts of the shops. Your own texts and texts by an AI stay, the latter with their link to Wikipedia until they are written anew.
 - On a game's page and in the administration, the platforms of a game are shown as icons of Steam, GOG and IGDB instead of their names. Each icon leads to the entry.
 - Signing out asks for confirmation first

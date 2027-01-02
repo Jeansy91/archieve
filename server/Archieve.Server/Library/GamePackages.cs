@@ -96,7 +96,7 @@ public partial class GamePackages(GamesFolder folder)
             .Where(f => IsArchive(f.Name) && !IsExtra(f.Name))
             .Select(f => Named(f.Name, Path.GetFileNameWithoutExtension(f.Name), true, f.Length, f.LastWriteTimeUtc));
         var unpacked = root.EnumerateDirectories("*", OwnEntries)
-            .Where(d => VersionFolder().IsMatch(d.Name) && !IsExtra(d.Name))
+            .Where(d => IsVersionFolder(d.Name))
             .Select(d => (d.Name, Files: d.EnumerateFiles("*", GameFiles.Everything).ToList()))
             .Where(d => d.Files.Count > 0)
             .Select(d => Named(d.Name, d.Name, false, d.Files.Sum(f => f.Length), d.Files.Max(f => f.LastWriteTimeUtc)));
@@ -110,12 +110,22 @@ public partial class GamePackages(GamesFolder folder)
             : [];
     }
 
-    private static GamePackage Named(string name, string label, bool isArchive, long size, DateTime changedAt)
+    /// <summary>What the name of an archive, without its extension, or of a folder says.</summary>
+    public static (string Version, string? From, string System) ParseLabel(string label)
     {
         var match = Label().Match(label);
         var system = match.Groups["system"] is { Success: true } s ? s.Value.ToLowerInvariant() : "windows";
         var from = match.Groups["from"] is { Success: true } f ? f.Value : null;
-        return new GamePackage(name, match.Groups["version"].Value, from, system, isArchive, size, changedAt);
+        return (match.Groups["version"].Value, from, system);
+    }
+
+    /// <summary>Whether a folder of this name in a game's folder counts as a version.</summary>
+    public static bool IsVersionFolder(string name) => VersionFolder().IsMatch(name) && !IsExtra(name);
+
+    private static GamePackage Named(string name, string label, bool isArchive, long size, DateTime changedAt)
+    {
+        var (version, from, system) = ParseLabel(label);
+        return new GamePackage(name, version, from, system, isArchive, size, changedAt);
     }
 
     /// <summary>A setup or a disc image has to be installed first, which Archieve cannot do yet.</summary>

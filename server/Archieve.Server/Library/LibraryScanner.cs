@@ -15,7 +15,7 @@ public record ScanResult(int Added, int Missing, int Total);
 /// <summary>Brings the database in line with the games folders.</summary>
 public partial class LibraryScanner(
     GamesFolder folder, GameMedia media, GamePackages packages, CoverFetcher fetcher, StartGuessSignal guesses,
-    SourcePauses pauses, IServiceScopeFactory scopes, TimeProvider time, ILogger<LibraryScanner> logger)
+    SourcePauses pauses, StorageCheck storage, IServiceScopeFactory scopes, TimeProvider time, ILogger<LibraryScanner> logger)
 {
     // Folders that a NAS or an operating system puts next to the games.
     private static readonly HashSet<string> SystemFolders = new(StringComparer.OrdinalIgnoreCase)
@@ -49,6 +49,7 @@ public partial class LibraryScanner(
             var result = await SaveAsync(await Task.Run(ReadFolders));
             LastScan = time.GetUtcNow().UtcDateTime;
             guesses.Wake();
+            storage.Again();
             // Scanning by hand also means: ask again.
             pauses.Clear();
             fetcher.Start();
@@ -197,6 +198,14 @@ public partial class LibraryScanner(
 
     private static Game Rename(Game game, string key, string name)
     {
+        // A name that spells what the game already is says nothing new, even where reading it would: without a
+        // year, "Title [Remastered]" would become the title.
+        if (StorageNames.FolderName(StorageSettings.Defaults.FolderPattern!, game.Title, game.Edition, game.Year) is { } spelled
+            && StorageNames.Compose(spelled) == StorageNames.Compose(name))
+        {
+            game.Folder = key;
+            return game;
+        }
         var old = game.Folder[(game.Folder.LastIndexOf('/') + 1)..];
         var isArchive = ArchiveExtensions.Contains(Path.GetExtension(old), StringComparer.OrdinalIgnoreCase);
         var (before, after) = (NamesFor(NameOf(old, isArchive)), NamesFor(name));
@@ -232,6 +241,9 @@ public partial class LibraryScanner(
         var name = key[(key.LastIndexOf('/') + 1)..];
         return NamesFor(NameOf(name, ArchiveExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase))).Year;
     }
+
+    /// <summary>The title in the name of a game's folder.</summary>
+    public static string TitleInName(string key) => NamesFor(key[(key.LastIndexOf('/') + 1)..]).Title;
 
     /// <summary>"Gothic II [Gold Edition] (2003)" becomes the title "Gothic II", the edition "Gold Edition" and the year 2003.</summary>
     private static (string Title, string? Edition, int? Year) NamesFor(string folder)

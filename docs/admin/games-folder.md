@@ -28,6 +28,8 @@ If you rename a folder, Archieve recognizes the game again. If a folder is gone,
 
 Folders whose name starts with `_` or `.` are skipped.
 
+**Verwaltung** > **Spieldateien** shows which folders [do not match the pattern you want](versions.md#rules-and-check).
+
 ## What counts as a game
 
 - **Archives:** `.7z` and `.zip`. RAR and split archives (`.7z.001`) are not recognized.

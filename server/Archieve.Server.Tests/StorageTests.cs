@@ -6,6 +6,7 @@ using System.Text;
 using Archieve.Server.Api;
 using Archieve.Server.Library;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -56,11 +57,11 @@ public class StorageTests
         return bytes;
     }
 
-    private static byte[] Fixture(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
+    private static byte[] Fixture(string name) => File.ReadAllBytes(Path.Join(AppContext.BaseDirectory, "Fixtures", name));
 
     private static string Put(TestServer server, string path, byte[]? content = null, int day = 1)
     {
-        var file = Path.Combine(server.Games, path);
+        var file = Path.Join(server.Games, path);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllBytes(file, content ?? Text(path));
         File.SetLastWriteTimeUtc(file, new DateTime(2026, 1, day, 0, 0, 0, DateTimeKind.Utc));
@@ -128,7 +129,7 @@ public class StorageTests
 
         Assert.Equal(rules, (await CheckAsync(admin, rules)).Rules);
 
-        var file = Path.Combine(server.Data, "storage.json");
+        var file = Path.Join(server.Data, "storage.json");
         Assert.Equal(rules, new StorageSettings(file, Logger()).Current);
         Assert.Equal(new StorageRules("any", false, 30, null), (await CheckAsync(admin, new("any", false, 30, null))).Rules);
         Assert.Null(new StorageSettings(file, Logger()).Current.FolderPattern);
@@ -139,7 +140,7 @@ public class StorageTests
             Assert.Equal(StorageSettings.Defaults, new StorageSettings(file, Logger()).Current);
         }
 
-        static ILogger<StorageSettings> Logger() => new LoggerFactory().CreateLogger<StorageSettings>();
+        static ILogger<StorageSettings> Logger() => NullLogger<StorageSettings>.Instance;
     }
 
     [Theory]
@@ -333,7 +334,7 @@ public class StorageTests
         Assert.Equal(folders.Length, findings.Count);
 
         foreach (var finding in findings)
-            Directory.Move(Path.Combine(server.Games, finding.Current), Path.Combine(server.Games, finding.Target!));
+            Directory.Move(Path.Join(server.Games, finding.Current), Path.Join(server.Games, finding.Target!));
         await ScanAsync(admin);
 
         Assert.Equal(before, (await TestServer.AllGamesAsync(admin)).Games.OrderBy(g => g.Id)
@@ -473,7 +474,7 @@ public class StorageTests
 
         Assert.Equal([("Nordlicht", "name", "schema", "1.0.zip", "v1.0.zip")], findings.Select(Short));
 
-        File.Move(oldest, Path.Combine(server.Games, "Nordlicht", "v1.0.zip"));
+        File.Move(oldest, Path.Join(server.Games, "Nordlicht", "v1.0.zip"));
         (await admin.PostAsync($"{Url}/check", null, Ct)).EnsureSuccessStatusCode();
         findings = (await WaitAsync(admin)).Findings;
 
@@ -495,11 +496,11 @@ public class StorageTests
         // The same files as after the update, which has removed one.
         Assert.Equal(("update", "v2-to-v3.7z", 0, 0, 100), (finding.Kind, finding.Target, finding.Changed, finding.Deleted, finding.Saving));
 
-        File.Delete(Path.Combine(server.Games, "Nordlicht", "v1-to-v2.7z"));
+        File.Delete(Path.Join(server.Games, "Nordlicht", "v1-to-v2.7z"));
         (await admin.PostAsync($"{Url}/check", null, Ct)).EnsureSuccessStatusCode();
         finding = Assert.Single((await WaitAsync(admin)).Findings);
         // "change.txt" and "neu.txt" are 9 of 4009 bytes.
-        var size = new FileInfo(Path.Combine(server.Games, "Nordlicht", "v3.7z")).Length;
+        var size = new FileInfo(Path.Join(server.Games, "Nordlicht", "v3.7z")).Length;
         Assert.Equal(("v1-to-v3.7z", 2, 1, 9 * size / 4009), (finding.Target, finding.Changed, finding.Deleted, finding.TargetSize));
     }
 
@@ -578,8 +579,8 @@ public class StorageTests
     {
         await using var server = new TestServer();
         Put(server, "Nordlicht/1.zip");
-        var other = Directory.CreateDirectory(Path.Combine(server.MoreGames, "platte", "Hafen")).FullName;
-        await File.WriteAllTextAsync(Path.Combine(other, "2.zip"), "x", Ct);
+        var other = Directory.CreateDirectory(Path.Join(server.MoreGames, "platte", "Hafen")).FullName;
+        await File.WriteAllTextAsync(Path.Join(other, "2.zip"), "x", Ct);
         var admin = await server.CreateAdminAsync();
         await CheckAsync(admin, new("any", false, 30, null));
 
@@ -588,7 +589,7 @@ public class StorageTests
 
         // Not scanned again, so the games are still known.
         Directory.Delete(server.MoreGames, recursive: true);
-        Directory.Delete(Path.Combine(server.Games, "Nordlicht"), recursive: true);
+        Directory.Delete(Path.Join(server.Games, "Nordlicht"), recursive: true);
         (await admin.PostAsync($"{Url}/check", null, Ct)).EnsureSuccessStatusCode();
         var finding = Assert.Single((await WaitAsync(admin)).Findings);
         Assert.Equal(("Nordlicht", "note", "unreadable", "Nordlicht", null), Short(finding));

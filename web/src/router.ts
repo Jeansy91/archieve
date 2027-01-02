@@ -4,6 +4,7 @@ import { loadSession, manages, session } from "./lib/session";
 import AiView from "./views/AiView.vue";
 import SourcesView from "./views/SourcesView.vue";
 import AccountView from "./views/AccountView.vue";
+import ClientAccountView from "./views/ClientAccountView.vue";
 import ClientView from "./views/ClientView.vue";
 import ConnectView from "./views/ConnectView.vue";
 import CredentialsView from "./views/CredentialsView.vue";
@@ -52,8 +53,8 @@ export const router = createRouter({
     { path: "/spiel/:id", name: "game", component: GameView, props: true },
     { path: "/spiel/:id/extras", name: "extras", component: ExtrasView, props: true },
     { path: "/wuensche", name: "wishes", component: WishesView },
-    // The client manages the account in the browser: there the route only serves to build that address.
-    { path: "/konto", name: "account", component: AccountView, beforeEnter: () => !inClient || { name: "library" } },
+    // The client has a slim page of its own and leaves password and security to the browser.
+    { path: "/konto", name: "account", component: inClient ? ClientAccountView : AccountView },
     // The client does not offer itself, and installs on its own PC only: there, these addresses lead to the library.
     ...(inClient
       ? []

@@ -2,11 +2,11 @@
 
 In the browser, click your name in the top bar.
 
-In the [Windows client](windows-client.md), click your name, then **Kontoeinstellungen** (account settings). The page opens in your browser, where you sign in the first time. **Abmelden** (sign out) is there too, under your name.
+In the [Windows client](windows-client.md), click your name, then **Kontoeinstellungen** (account settings). There you choose the language of the descriptions. You change your password only in the browser: **Im Web öffnen** (open on the web) takes you there, and the first time you sign in there. **Abmelden** (sign out) is under your name too.
 
 ## Language of the descriptions
 
-Choose German or English. This affects only the descriptions of the games, the app itself stays in German. If a text is missing in your language, you see the other one.
+Choose German or English. This affects only the descriptions of the games, the app itself stays in German. If a text is missing in your language, you see the other one. The choice belongs to your account, so it applies everywhere.
 
 ## Change your password
 

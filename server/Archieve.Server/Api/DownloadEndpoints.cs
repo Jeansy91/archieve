@@ -41,7 +41,7 @@ public static class DownloadEndpoints
             return UnknownGame();
         try
         {
-            var content = packages.Read(game.Folder, game.VersionOrder, game.HiddenVersions);
+            var content = WithFormerNames(packages.Read(game.Folder, game.VersionOrder, game.HiddenVersions), game);
             return Results.Ok(all ? content : Offered(content));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -84,6 +84,18 @@ public static class DownloadEndpoints
         await wishes.CheckAsync(CancellationToken.None);
         return await VersionsAsync(id, db, packages, all: true);
     }
+
+    // A name that a version of the system still has, means that one.
+    private static GameContent WithFormerNames(GameContent content, Game game) => content with
+    {
+        Versions = [.. content.Versions.Select(version => version with
+        {
+            Formerly = [.. game.RenamedVersions
+                .Where(r => r.System == version.System && r.New.Equals(version.Version, StringComparison.OrdinalIgnoreCase)
+                    && !content.Versions.Any(v => v.System == r.System && r.Old.Equals(v.Version, StringComparison.OrdinalIgnoreCase)))
+                .Select(r => r.Old)],
+        })],
+    };
 
     // Without the packages that only lead to hidden versions.
     private static GameContent Offered(GameContent content)

@@ -64,6 +64,10 @@ public record PicturePick(string Kind, string Id);
 /// <param name="Version">Null for the version whose name tells none.</param>
 public record HiddenVersion(string System, string? Version);
 
+/// <summary>A version that was renamed, so that an installed one is still known by its old name.</summary>
+/// <param name="System">"windows", "linux" or "mac".</param>
+public record RenamedVersion(string System, string Old, string New);
+
 /// <summary>A system with an offered version, and the package that its newest one ends with.</summary>
 /// <param name="Package">See <see cref="Library.GamePackage.Name"/>.</param>
 public record OfferedSystem(string System, string Package);
@@ -91,6 +95,9 @@ public class Game
 
     /// <summary>The versions that are not offered. Always replaced as a whole.</summary>
     public List<HiddenVersion> HiddenVersions { get; set; } = [];
+
+    /// <summary>Former names of versions, each leading to the current one. Always replaced as a whole.</summary>
+    public List<RenamedVersion> RenamedVersions { get; set; } = [];
 
     /// <summary>
     /// The systems with an offered version, windows first. Only a cache of the folder, like <see cref="HasHidden"/>,

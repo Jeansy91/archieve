@@ -76,7 +76,7 @@ public class StartGuesser(
             return false;
         GamePackages.Remember(game, packages.PackagesOf(game.Folder));
         var (offered, hidden, key) = (game.Offered, game.HasHidden, game.PackagesKey);
-        return await db.Games.Where(g => g.Id == game.Id && g.PackagesKey == null).ExecuteUpdateAsync(s => s
+        return await db.Games.Where(g => g.Id == game.Id && g.Folder == game.Folder && g.PackagesKey == null).ExecuteUpdateAsync(s => s
             .SetProperty(g => g.Offered, offered)
             .SetProperty(g => g.HasHidden, hidden)
             .SetProperty(g => g.PackagesKey, key), ct) > 0;
@@ -94,8 +94,8 @@ public class StartGuesser(
             : found.Files.Any(f => !f.IsHelper) ? "several"
             : "none";
         var key = game.PackagesKey;
-        // Not for packages that changed while they were looked into.
-        return await db.Games.Where(g => g.Id == game.Id && g.PackagesKey == key).ExecuteUpdateAsync(s => s
+        // Not for packages that changed while they were looked into, or for a folder that was renamed meanwhile.
+        return await db.Games.Where(g => g.Id == game.Id && g.Folder == game.Folder && g.PackagesKey == key).ExecuteUpdateAsync(s => s
             .SetProperty(g => g.StartGuess, guess)
             .SetProperty(g => g.StartGuessState, state), ct) > 0;
     }

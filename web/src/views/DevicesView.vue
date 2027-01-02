@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from "vue";
+import { useRouter } from "vue-router";
+import MediaIcon from "../MediaIcon.vue";
 import StatusNote from "../StatusNote.vue";
 import { formatDate, useAction } from "../lib/action";
 import { api, type Device, type System } from "../lib/api";
 import { changeInstalls, remote, watchInstalls } from "../lib/installs";
 
 watchInstalls();
+
+// The router keeps the previous address in the history state, also over a reload.
+const router = useRouter();
+const previous: unknown = window.history.state?.back;
+const from = typeof previous === "string" ? router.resolve(previous) : null;
+const way =
+  from?.name === "installs"
+    ? { to: "/installationen", label: "Installationen" }
+    : from?.name === "game"
+      ? { to: from.fullPath, label: "Zum Spiel" }
+      : { to: "/konto", label: "Zum Konto" };
 
 const systems: Record<System, string> = { windows: "Windows", linux: "Linux", mac: "Mac" };
 const timeFormat = new Intl.DateTimeFormat("de-DE", { timeStyle: "short" });
@@ -53,7 +66,10 @@ async function remove(id: string) {
 
 <template>
   <main class="page remote-page">
-    <h1 ref="heading" tabindex="-1">Meine PCs</h1>
+    <header class="page-head">
+      <RouterLink class="way-back" :to="way.to"><MediaIcon name="back" />{{ way.label }}</RouterLink>
+      <h1 ref="heading" tabindex="-1">Meine PCs</h1>
+    </header>
     <StatusNote v-if="remote.error" kind="error" large>{{ remote.error }}</StatusNote>
     <StatusNote v-else-if="!remote.loaded" kind="loading" large>Wird geladen …</StatusNote>
     <template v-else>

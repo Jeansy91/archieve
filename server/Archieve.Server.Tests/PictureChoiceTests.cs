@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Archieve.Server.Api;
+using NetVips;
 using Xunit;
 using static Archieve.Server.Tests.DescriptionTests;
 
@@ -262,6 +263,25 @@ public class PictureChoiceTests
         Assert.Equal(["01.jpg"], Shots(server));
         Assert.Equal(2, page.Pictures.Count);
         Assert.Equal(PictureOf("header1"), await FileAsync(server, "cover.jpg"));
+    }
+
+    [Fact]
+    public async Task A_large_picture_chosen_by_hand_is_made_smaller()
+    {
+        var web = Web();
+        byte[] large;
+        using (var noise = Image.Gaussnoise(8000, 2000, sigma: 60, mean: 128))
+        using (var grey = noise.Cast(Enums.BandFormat.Uchar))
+            large = grey.PngsaveBuffer(compression: 1);
+        web.Files["cdn2.steamgriddb.com/picklogo.jpg"] = () => new ByteArrayContent(large);
+        await using var server = new TestServer(web: web);
+        var (admin, id) = await BothShopsAsync(server);
+        var logo = await IdAsync(admin, await OffersAsync(admin, id), "logo", "picklogo-thumb");
+
+        await PickAsync(admin, id, new PicturePicks(Logo: [logo]));
+
+        using var stored = Image.NewFromBuffer(await FileAsync(server, "logo.webp"));
+        Assert.Equal((3840, 960), (stored.Width, stored.Height));
     }
 
     [Fact]

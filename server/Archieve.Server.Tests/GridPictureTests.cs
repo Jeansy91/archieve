@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using NetVips;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -53,6 +54,21 @@ public class GridPictureTests
             return $$"""{"id":{{i.Id}},"url":"{{address}}","thumb":"{{address}}"}""";
         });
         web[$"{Grid}/api/v2/{list}/steam/1"] = $$"""{"data":[{{string.Join(',', data)}}]}""";
+    }
+
+    // Real pictures of noise, which hardly compresses. Made once, because that takes a moment.
+    private static readonly Lazy<byte[]> LargeBanner = new(() => Noise(alpha: null));
+    private static readonly Lazy<byte[]> LargeLogo = new(() => Noise(alpha: 100));
+
+    private static byte[] Noise(int? alpha)
+    {
+        using var noise = Image.Gaussnoise(8000, 2000, sigma: 60, mean: 128);
+        using var grey = noise.Cast(Enums.BandFormat.Uchar);
+        using var bands = alpha is { } value ? grey.Bandjoin(value) : grey.Copy();
+        using var picture = bands.Copy(interpretation: Enums.Interpretation.Bw);
+        var content = picture.PngsaveBuffer(compression: 1);
+        Assert.True(content.Length > PictureStore.MaxBytes);
+        return content;
     }
 
     private static IEnumerable<string> Paused(TestServer server) => server.Services.GetRequiredService<SourcePauses>().Paused;
@@ -211,6 +227,59 @@ public class GridPictureTests
         await RunAsync(server);
 
         Assert.Equal([":cover", ":banner", ":grid-logos"], InFolder(server));
+        Assert.Empty(Paused(server));
+    }
+
+    [Fact]
+    public async Task A_large_banner_and_logo_are_made_smaller()
+    {
+        var web = Web();
+        await using var server = new TestServer(web: web);
+        await LoadedAsync(server);
+        AddGrid(web, "grids");
+        AddList(web, "heroes", (10, "bild:first"), (11, "bild:second"));
+        AddList(web, "logos", (10, "bild:first"));
+        web.Files["cdn2.steamgriddb.com/heroes-10.jpg"] = () => new ByteArrayContent(LargeBanner.Value);
+        web.Files["cdn2.steamgriddb.com/logos-10.jpg"] = () => new ByteArrayContent(LargeLogo.Value);
+        await MarkAsync(server);
+
+        await RunAsync(server);
+
+        foreach (var (name, alpha) in new[] { ("banner", false), ("logo", true) })
+        {
+            var file = Path.Join(server.Games, "Alpha", name + ".webp");
+            Assert.InRange(new FileInfo(file).Length, 1, PictureStore.MaxBytes);
+            using var picture = Image.NewFromBuffer(await File.ReadAllBytesAsync(file, Ct));
+            Assert.Equal((3840, 960), (picture.Width, picture.Height));
+            Assert.Equal(alpha, picture.HasAlpha());
+            if (alpha)
+                Assert.Equal(100, picture[0, 0][^1]);
+        }
+        Assert.Equal([":grid-grids", "-", "-"], InFolder(server));
+        Assert.False((await ChangeAsync(server)).AwaitsGridPictures);
+        Assert.Empty(Paused(server));
+    }
+
+    [Fact]
+    public async Task A_picture_too_large_to_load_is_passed_over_for_the_next_one()
+    {
+        var web = Web();
+        await using var server = new TestServer(web: web);
+        await LoadedAsync(server);
+        AddGrid(web, "grids", "logos");
+        AddList(web, "heroes", (10, "bild:first"), (11, "bild:second"));
+        // Only the length is declared, so that nothing that large has to be made.
+        web.Files["cdn2.steamgriddb.com/heroes-10.jpg"] = () =>
+        {
+            var content = new ByteArrayContent(FakeWeb.Picture);
+            content.Headers.ContentLength = 50_000_001;
+            return content;
+        };
+        await MarkAsync(server);
+
+        await RunAsync(server);
+
+        Assert.Equal([":grid-grids", ":second", ":grid-logos"], InFolder(server));
         Assert.Empty(Paused(server));
     }
 

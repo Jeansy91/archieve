@@ -16,6 +16,9 @@ public sealed class FakeWeb : HttpMessageHandler
 
     public Dictionary<string, HttpStatusCode> Failures { get; } = [];
 
+    /// <summary>Addresses, "host/path", that answer with exactly this content.</summary>
+    public Dictionary<string, Func<HttpContent>> Files { get; } = [];
+
     /// <summary>Hosts that answer by themselves, whatever the request carries. They get the request's body too.</summary>
     public Dictionary<string, Func<HttpRequestMessage, string, CancellationToken, Task<HttpResponseMessage>>> Services { get; } = [];
     public int Requests { get; private set; }
@@ -44,6 +47,8 @@ public sealed class FakeWeb : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
         if (Failures.TryGetValue(uri.Host, out var failure))
             return new HttpResponseMessage(failure);
+        if (Files.TryGetValue(uri.Host + uri.AbsolutePath, out var file))
+            return new HttpResponseMessage { Content = file() };
         if (PageFor(uri) is not { } page)
             return uri.AbsolutePath.EndsWith(".jpg") || uri.AbsolutePath.EndsWith(".png") || uri.Host == "www.steamgriddb.com"
                 ? new HttpResponseMessage(HttpStatusCode.NotFound)

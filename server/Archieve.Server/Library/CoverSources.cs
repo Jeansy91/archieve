@@ -34,8 +34,11 @@ public interface IArtSource
 }
 
 /// <summary>Has portrait covers for nearly everything, old consoles included, but needs a free key.</summary>
-public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICoverSource, IArtSource
+public class SteamGridDb(HttpClient http, IConfiguration configuration, ILogger<SteamGridDb> logger) : ICoverSource, IArtSource
 {
+    // How many of the listed pictures are tried before there is none.
+    private const int MaxTries = 5;
+
     private readonly string? _key = configuration["ARCHIEVE_STEAMGRIDDB_KEY"]?.Trim();
 
     private record Answer<T>(List<T>? Data);
@@ -75,9 +78,15 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration) : ICover
     private async Task<Cover?> FirstAsync(string kind, Entry entry, CancellationToken ct)
     {
         var images = await ImagesAsync(kind, entry, ct);
-        return images.Count > 0 && await PictureAsync(FullOf(kind, images[0]) ?? "", ct) is { } picture
-            ? new Cover($"steamgriddb:{images[0].Id}", picture)
-            : null;
+        var listed = images.Select(i => (i.Id, Address: FullOf(kind, i) ?? "")).Where(i => i.Address.Length > 0);
+        foreach (var (id, address) in listed.Take(MaxTries))
+        {
+            if (await PictureAsync(address, ct) is { } picture && PictureStore.IsUsable(picture))
+                return new Cover($"steamgriddb:{id}", picture);
+            logger.LogInformation(
+                "Skipped {Kind} {Image} of SteamGridDB for {Title}: missing, too large or no usable picture.", kind, id, entry.Title);
+        }
+        return null;
     }
 
     // By the Steam id where there is one, otherwise by what the entry or the game is called.
@@ -290,17 +299,28 @@ public record SteamApp(long Id, string Name);
 
 public static class PictureDownload
 {
-    /// <summary>Only loads from the expected site. An answer must not send the server anywhere else.</summary>
+    /// <summary>
+    /// Only loads from the expected site. An answer must not send the server anywhere else. Null if there is no picture,
+    /// which includes one over the size limit of the client.
+    /// </summary>
     public static async Task<byte[]?> GetPictureAsync(this HttpClient http, string address, string site, CancellationToken ct)
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
             || !uri.Host.EndsWith("." + site, StringComparison.OrdinalIgnoreCase))
             return null;
-        using var response = await http.GetAsync(uri, ct);
-        if (response.StatusCode == HttpStatusCode.NotFound)
+        try
+        {
+            // Reads the whole body, so that the size limit and the timeout of the client cover it.
+            using var response = await http.GetAsync(uri, ct);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                return null;
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsByteArrayAsync(ct);
+        }
+        catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
+        {
             return null;
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadAsByteArrayAsync(ct);
+        }
     }
 
     /// <summary>The first few pictures, empty where one cannot be loaded, so that each keeps its place.</summary>

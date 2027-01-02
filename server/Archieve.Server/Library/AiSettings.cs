@@ -61,22 +61,9 @@ public class AiSettings
         {
             if (change(_current) is not { } next)
                 return;
-            Write(next);
+            SecretFile.Write(_file, next, Json);
             _current = next;
             _revision++;
         }
-    }
-
-    // Written next to the target first, so that a crash never leaves half a file. Only Archieve's user may read it.
-    private void Write(AiConfig config)
-    {
-        var draft = _file + ".tmp";
-        File.Delete(draft);
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows())
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var stream = new FileStream(draft, options))
-            JsonSerializer.Serialize(stream, config, Json);
-        File.Move(draft, _file, overwrite: true);
     }
 }

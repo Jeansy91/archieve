@@ -14,6 +14,7 @@ public partial class DetailsFetcher(
     SteamLimit steamLimit, WikimediaLimit wikimediaLimit, WriterSchedule schedule, TimeProvider time, ILogger<DetailsFetcher> logger)
 {
     private const string WikipediaName = "Wikipedia";
+    private const string IgdbName = "IGDB";
     private const string TextOnly = " text";
     internal const string ArtOnly = " art";
     // After that many failures in a row, or incomplete tries for a game, the writer takes what is there.
@@ -50,9 +51,10 @@ public partial class DetailsFetcher(
                 return false;
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
-            var textsPaused = pauses.Paused.Any(IsForTextsOnly);
+            var textsPaused = pauses.Paused.Any(name => IsForTextsOnly(name) && !name.EndsWith(ArtOnly, StringComparison.Ordinal));
+            var reopened = _reopened.ToList();
             var open = await db.Games
-                .Where(g => !g.IsMissing && (g.MatchState == null || g.ReloadRequested || g.PicturesReloadRequested
+                .Where(g => !g.IsMissing && (g.MatchState == null || reopened.Contains(g.Id) || g.ReloadRequested || g.PicturesReloadRequested
                     || g.DetailsCheckedAt == null
                     || g.ArtCheckedAt == null || !textsPaused && g.TextsCheckedAt == null))
                 .OrderBy(g => g.Title).Select(g => g.Id).ToListAsync(ct);
@@ -153,6 +155,8 @@ public partial class DetailsFetcher(
             if (await db.Games.FindAsync(id) is not { IsMissing: false } game)
                 return WritingRequest.NoGame;
             await media.UpdateAsync(db, game);
+            // Asking confirms the guess that the admin sees.
+            _reopened.Remove(id);
             await MatchAsync(db, game, CancellationToken.None);
             if (game.MatchState == "none")
                 return WritingRequest.NoEntry;
@@ -196,7 +200,10 @@ public partial class DetailsFetcher(
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
         if (await db.Games.FindAsync([id], ct) is not { IsMissing: false } game)
+        {
+            _reopened.Remove(id);
             return;
+        }
         // Takes over what somebody changed in "game.nfo", which may be the entry.
         await media.UpdateAsync(db, game, ct: ct);
         await MatchAsync(db, game, ct);
@@ -491,7 +498,7 @@ public partial class DetailsFetcher(
         var texts = new List<SourceText>();
         var former = new List<string>();
         var failed = new List<string>();
-        var shops = scope.ServiceProvider.GetServices<IDetailsSource>().ToList();
+        var shops = ShopsOf(scope);
         var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
 
         // The chosen entries come first, so that the leading one wins. Then whatever else fits to it.
@@ -499,7 +506,11 @@ public partial class DetailsFetcher(
         foreach (var (other, answered) in chosen)
         {
             if (!answered)
-                failed.Add(other.Shop);
+            {
+                // An entry of IGDB stays when the access goes. It must not keep the others waiting for good.
+                if (other == entry || other.Shop != IgdbName || shops.Exists(s => s.Name == IgdbName))
+                    failed.Add(other.Shop);
+            }
             else if (shops.Find(s => s.Name == other.Shop) is { } shop)
                 await AskShopAsync(shop, other);
             else if (other.Entity is { } article)
@@ -571,6 +582,9 @@ public partial class DetailsFetcher(
             {
                 if (IsDone())
                     break;
+                // It would not be asked, so its pause says nothing about this game.
+                if (source is Igdb && entry.IgdbId is null)
+                    continue;
                 // Not the pause of the details: missing pictures must not hold them up.
                 var (_, answered) = await pauses.AskAsync<object>(source.Name + ArtOnly, async () =>
                 {
@@ -587,7 +601,7 @@ public partial class DetailsFetcher(
 
         // Screenshots are those of the first entry that has any.
         Shots? shots = null;
-        var shops = scope.ServiceProvider.GetServices<IDetailsSource>().ToList();
+        var shops = ShopsOf(scope);
         var recognise = game.SmallPictures && media.StateOf(game, GameMedia.ScreenshotKind) == PictureState.Unknown;
         foreach (var (entry, _) in Wants(game, GameMedia.ScreenshotKind, game.PicturesSource) ? pictures : [])
         {
@@ -612,8 +626,13 @@ public partial class DetailsFetcher(
         bool IsDone() => (banner is not null || !wantsBanner) && (logo is not null || !wantsLogo);
     }
 
+    // IGDB is an extra source: its outage must not stop the background for other games, whatever it is asked for.
     private static bool IsForTextsOnly(string pause) =>
-        pause == WikipediaName || pause.EndsWith(TextOnly, StringComparison.Ordinal);
+        pause == WikipediaName || pause.StartsWith(IgdbName, StringComparison.Ordinal)
+        || pause.EndsWith(TextOnly, StringComparison.Ordinal);
+
+    private static List<IDetailsSource> ShopsOf(AsyncServiceScope scope) =>
+        [.. scope.ServiceProvider.GetServices<IDetailsSource>().Where(s => s.IsConfigured)];
 
     /// <param name="details">Null for an entry without a shop page.</param>
     private static void Apply(Game game, Candidate entry, GameDetails? details)

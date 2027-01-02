@@ -163,7 +163,7 @@ public partial class DetailsFetcher
         await using var scope = scopes.CreateAsyncScope();
         var texts = new List<SourceText>();
         var failed = new List<string>();
-        var shop = scope.ServiceProvider.GetServices<IDetailsSource>().FirstOrDefault(s => s.Name == entry.Shop);
+        var shop = ShopsOf(scope).Find(s => s.Name == entry.Shop);
         var name = shop?.Name ?? WikipediaName;
         var (_, answered) = await pauses.AskAsync<object>(shop is null ? name : name + TextOnly, async () =>
         {

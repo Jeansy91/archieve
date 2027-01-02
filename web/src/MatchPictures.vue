@@ -32,7 +32,7 @@ const available = computed(() =>
 
 const shops = computed(() => {
   const there = new Set(available.value.map((o) => o.offer.shop));
-  return (["Steam", "GOG", "SteamGridDB"] as const).filter((s) => there.has(s));
+  return (["Steam", "GOG", "IGDB", "SteamGridDB"] as const).filter((s) => there.has(s));
 });
 const filter = ref("");
 const shop = computed(() => (shops.value.some((s) => s === filter.value) ? filter.value : ""));

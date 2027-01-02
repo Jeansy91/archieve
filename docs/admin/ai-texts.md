@@ -1,6 +1,6 @@
 # Descriptions written by an AI
 
-This is optional. An AI can turn the texts from Steam, GOG and Wikipedia into descriptions with the same structure for all games, in German and English.
+This is optional. An AI can turn the texts from Steam, GOG and Wikipedia, and from [IGDB](metadata.md#igdb) if you set it up, into descriptions with the same structure for all games, in German and English.
 
 ![The page for the AI](../screenshots/ai-light.webp)
 
@@ -22,7 +22,7 @@ It runs in the background, one game after another. If the provider's limit is re
 
 ## What is sent
 
-Title, edition and the texts from Steam, GOG and Wikipedia go to the provider you choose. Nothing else.
+Title, edition and the texts from Steam, GOG, Wikipedia and IGDB go to the provider you choose. Nothing else.
 
 The key is stored only in `/data/ai.json`, not in the database and therefore not in the [backups](backup-and-updates.md). If you change the provider or the address, you have to enter it again.
 

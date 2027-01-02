@@ -4,7 +4,7 @@ Archieve looks up each game and loads a cover, banner, logo, screenshots, genre,
 
 ## Matching
 
-Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. Everything that comes from the internet follows this entry, unless an admin [chooses pictures by hand](#choosing-pictures-by-hand).
+Archieve looks for the entry of each game at Steam and GOG and, if no shop has it, at Wikidata. If you have set up [IGDB](#igdb), it helps with games that are still uncertain after that. Everything that comes from the internet follows this entry, unless an admin [chooses pictures by hand](#choosing-pictures-by-hand).
 
 With a large library, the first matching can take an hour or more, because Steam and Wikidata limit the number of requests. It continues by itself in the background.
 
@@ -15,7 +15,7 @@ Admins find uncertain games under **Verwaltung** > **Spiele** > **Nicht zugeordn
 
 ### Which entries are this game
 
-Mark all entries that are right, also from several shops, up to five, for example the ones at Steam and at GOG. If yours is missing, search for another term or paste the address of a page at Steam, GOG, Wikipedia or Wikidata. Title and folder of the game stay as they are.
+Mark all entries that are right, also from several shops, up to five, for example the ones at Steam and at GOG. If yours is missing, search for another term or paste the address of a page at Steam, GOG, Wikipedia or Wikidata. With [IGDB](#igdb) set up, its entries are offered for every game too, and addresses like `https://www.igdb.com/games/...` work. Title and folder of the game stay as they are.
 
 - If you mark nothing, Archieve looks nothing up for this game. It counts as matched and can be released.
 - **Automatisch suchen** (search automatically) gives a game you have decided on back to Archieve.
@@ -46,7 +46,8 @@ Archieve takes the first one it finds:
 1. the cover in the game's folder
 2. SteamGridDB, if you have set a key
 3. Steam or GOG, from the entries for the pictures
-4. otherwise a drawing
+4. [IGDB](#igdb), if the game has an entry there
+5. otherwise a drawing
 
 SteamGridDB has the largest choice, also for old games. The key is free: sign in at [steamgriddb.com](https://www.steamgriddb.com), create it in the preferences under **API** and put it into `.env`:
 
@@ -57,6 +58,25 @@ ARCHIEVE_STEAMGRIDDB_KEY=your-key
 Then run `docker compose up -d`.
 
 After you have added many games, covers appear little by little, because Steam allows only a few requests. Details take about one minute for ten games.
+
+## IGDB
+
+[IGDB](https://www.igdb.com) is an optional further source. Without it nothing changes. It is free for non-commercial use only, and you need a free application at Twitch:
+
+1. Have a Twitch account with two-factor authentication.
+2. Register an application at [dev.twitch.tv/console/apps](https://dev.twitch.tv/console/apps), with `https://localhost` as **OAuth Redirect URL** and **Confidential** as client type.
+3. Copy the **Client-ID** and create a secret with **New Secret**.
+4. Open **Verwaltung** > **Quellen** (sources) as an admin, enter both in the card **IGDB** and save. Archieve tests the access while saving.
+
+- Right after that, all uncertain games are searched again. Later, Archieve asks IGDB by itself only for games that are still uncertain after Steam, GOG and Wikidata.
+- IGDB also leads to the right Steam or GOG entry if a game is called differently there.
+- Certain matches and entries you have chosen never change because of it.
+- From its entries come an English text (no German one), genre, developer, year, cover, banner, logo and gameplay pictures. Archieve takes them by itself only from a game's IGDB entry.
+
+The access is stored in `/data/igdb.json`, in plain text and readable only on the server. It is not in the database or its backups, and the app never shows it again. If Twitch rejects it later, IGDB is off and the page **Quellen** says so. [Wishes](wishes.md) do not use IGDB.
+
+> [!NOTE]
+> The connection to IGDB is tested with simulated answers so far. Please report it if it does not work.
 
 ## What lies in the folder
 
@@ -87,7 +107,7 @@ An XML file with title, edition, year, genre, developer and descriptions. Some e
 |---|---|
 | `title`, `edition`, `year`, `genre`, `developer` | as shown on the page |
 | `description`, `description_en` | German and English text in Markdown. If you change it, it counts as your own and is never overwritten. |
-| `source` | the entry, for example `<source match="manual">steam:400</source>`. There can be several: the first one leads and gives genre, developer and year, the others add texts. |
+| `source` | the entry, for example `<source match="manual">steam:400</source>`, at IGDB `igdb:<number>`. There can be several: the first one leads and gives genre, developer and year, the others add texts. |
 | `picturesource` | optional, entries for the pictures, for example `<picturesource>gog:9</picturesource>`, several are possible. Missing or empty: the pictures follow the texts. |
 | `picked` | written by Archieve: kinds of pictures [chosen by hand](#choosing-pictures-by-hand), for example `<picked kind="cover">…</picked>` |
 | `startfiles` | which files start the game, see below |
@@ -115,7 +135,7 @@ The path starts in the folder of the installed game. `linux` and `mac` work the 
 
 ## Descriptions
 
-Archieve collects German and English texts from Steam, GOG and Wikipedia, as far as they belong to the entries, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
+Archieve collects German and English texts from Steam, GOG and Wikipedia, and English ones from [IGDB](#igdb), as far as they belong to the entries, and shows the first of them in tidy form. Every user chooses a [language](../user/account.md#language-of-the-descriptions).
 
 With **Beschreibung bearbeiten** on the tab **Metadaten**, admins write their own text in Markdown. The one that was found is kept and can be brought back at any time. An [AI](ai-texts.md) can write uniform texts from the sources.
 

@@ -38,6 +38,8 @@ The game is matched with the wrong entry. Open the game under **Verwaltung** > *
 
 Right after adding many games: wait, Steam allows only a few requests. A key for [SteamGridDB](metadata.md#covers) finds more, and you can always put a `cover.jpg` into the folder.
 
+If many games stay uncertain or without a cover, [IGDB](metadata.md#igdb) can help.
+
 ## The AI writes nothing
 
 The page **Verwaltung** > **KI** shows problems and pauses. Games with an uncertain match are left out, see [what the AI may write](ai-texts.md#what-the-ai-may-write).

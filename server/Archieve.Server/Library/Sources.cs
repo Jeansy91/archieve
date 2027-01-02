@@ -12,6 +12,7 @@ public record Entry(string Title, string? Source, string? Name)
 {
     public long? SteamId => StoreText.IdIn(Source, "steam");
     public string? GogId => StoreText.IdIn(Source, "gog")?.ToString();
+    public long? IgdbId => StoreText.IdIn(Source, "igdb");
 
     public static Entry Of(Data.Game game) => new(game.Title, game.DetailsSource, game.MatchName);
 }
@@ -89,6 +90,16 @@ public class SourcePauses(TimeProvider time, ILogger<SourcePauses> logger)
     public bool IsPaused(string name) => _until.TryGetValue(name, out var until) && time.GetUtcNow() < until;
 
     public void Clear() => _until.Clear();
+
+    /// <summary>Ends the pauses of one website, those for texts and pictures too.</summary>
+    public void Forget(string source)
+    {
+        foreach (var name in _until.Keys.Concat(_failures.Keys).Where(n => n == source || n.StartsWith(source + " ", StringComparison.Ordinal)))
+        {
+            _until.TryRemove(name, out _);
+            _failures.TryRemove(name, out _);
+        }
+    }
 
     public IEnumerable<string> Paused => _until.Keys.Where(IsPaused);
 

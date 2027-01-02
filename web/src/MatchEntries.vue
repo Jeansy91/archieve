@@ -82,7 +82,7 @@ async function search() {
     <div class="entry-search">
       <form class="link" role="search" @submit.prevent="search">
         <label>
-          Nicht dabei? Anderer Suchbegriff oder Adresse bei Steam, GOG oder Wikipedia
+          Nicht dabei? Anderer Suchbegriff oder Adresse bei Steam, GOG, IGDB oder Wikipedia
           <input v-model="query" maxlength="200" aria-describedby="search-hint" />
         </label>
         <button class="quiet">Suchen</button>

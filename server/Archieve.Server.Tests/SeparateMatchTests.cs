@@ -346,7 +346,7 @@ public class SeparateMatchTests
         }
         var wikipedia = await PutAsync(admin, id, new MatchChange(null, "entries", Texts: ["steam:1"], Pictures: ["wikidata:Q1"]));
         Assert.Equal(HttpStatusCode.BadRequest, wikipedia.StatusCode);
-        Assert.Equal("Wikipedia liefert keine Bilder. Wähle dafür einen Eintrag bei Steam oder GOG.",
+        Assert.Equal("Wikipedia liefert keine Bilder. Wähle dafür einen Eintrag bei Steam, GOG oder IGDB.",
             (await wikipedia.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString());
         var page = await PageAsync(admin, id);
         Assert.Equal(("sure", "steam:1"), (page.Match.State, page.Match.Source));

@@ -2671,8 +2671,9 @@ button.text:hover:not(:disabled) {
   text-decoration-color: currentColor;
 }
 
-/* Settings of the AI: names of models can be long. */
-.ai {
+/* Settings of the AI and the sources: names of models and keys can be long. */
+.ai,
+.sources {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
 }

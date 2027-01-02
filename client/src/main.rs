@@ -159,7 +159,10 @@ async fn ask_folder(app: &AppHandle, start: PathBuf) -> Result<Option<PathBuf>, 
             .await
             .map_err(|_| FAILED)?;
     if !same {
-        return Err("Dieser Ordner liegt auf einem anderen Laufwerk. Wähle einen auf demselben Laufwerk.".into());
+        return Err(
+            "Dieser Ordner liegt auf einem anderen Laufwerk. Wähle einen auf demselben Laufwerk."
+                .into(),
+        );
     }
     Ok(Some(folder))
 }

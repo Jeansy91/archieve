@@ -8,7 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
-- With a [SteamGridDB key](docs/admin/metadata.md#covers), banners and logos come from SteamGridDB first too, not only covers. Games you already have get these pictures exchanged once, little by little. Your own and chosen pictures stay. Pictures over 10 MB are passed over for the next one in the list.
+- With a [SteamGridDB key](docs/admin/metadata.md#covers), banners and logos come from SteamGridDB first too, not only covers. Games you already have get these pictures exchanged once, little by little. Your own and chosen pictures stay. Pictures over 10 MB are made smaller instead of failing.
 - Sign in with a [passkey](docs/user/account.md#passkeys) instead of password and code, in the browser. This needs HTTPS and an address with a name.
 - Everybody can protect their account with a [two-factor sign-in](docs/user/account.md#two-factor-sign-in): a code from an authenticator app in addition to the password, with recovery codes. Admins can [reset it for others](docs/admin/users.md#lost-phone), and a command on the server helps the only admin.
 - **Verwaltung** > **Spieldateien**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. Names of game folders and versions that do not fit can be [corrected with a click](docs/admin/versions.md#correcting-names), one by one or all at once. Complete versions can be [turned into updates](docs/admin/versions.md#turning-complete-versions-into-updates) in the background, and versions can be [stored in another format](docs/admin/versions.md#changing-the-format) (7z, ZIP or unpacked), with settings for 7z as in 7-Zip. The originals are kept until you delete them.

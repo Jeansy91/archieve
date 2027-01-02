@@ -49,7 +49,7 @@ Archieve takes the first one it finds:
 4. [IGDB](#igdb), if the game has an entry there
 5. otherwise a drawing
 
-Banner and logo follow the same order, but without GOG, which has none, and without a drawing. Gameplay pictures come from Steam, GOG or IGDB, because SteamGridDB has none. If SteamGridDB does not answer, Archieve takes the next source. Games from before this version get their cover, banner and logo exchanged once if a key is set, also if you set it later. This happens little by little in the background. Your own and chosen pictures stay, and so does every picture for which SteamGridDB has no replacement.
+Banner and logo follow the same order, but without GOG, which has none, and without a drawing. Gameplay pictures come from Steam, GOG or IGDB, because SteamGridDB has none. If SteamGridDB does not answer, Archieve takes the next source. Games from before this version get their cover, banner and logo exchanged once if a key is set, also if you set it later. This happens little by little in the background. Your own and chosen pictures stay, and so does every picture for which SteamGridDB has no replacement. Pictures from online that are over 10 MB are made smaller, at most 3840 pixels wide or high.
 
 SteamGridDB has the largest choice, also for old games. The key is free: sign in at [steamgriddb.com](https://www.steamgriddb.com), create it in the preferences under **API** and put it into `.env`:
 

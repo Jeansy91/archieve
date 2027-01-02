@@ -63,7 +63,7 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration, ILogger<
         var (list, options) = kind switch
         {
             GameMedia.CoverKind => ("grids", "dimensions=600x900,342x482,660x930&types=static"),
-            // The full picture of a banner can have more than 10 MB, its thumbnail is too small for the page.
+            // No PNG: such banners are many times larger without looking better. Thumbnails are too small for the page.
             PictureStore.Banner => ("heroes", "dimensions=1920x620,3840x1240&mimes=image/jpeg,image/webp&types=static"),
             _ => ("logos", "mimes=image/png,image/webp&types=static"),
         };
@@ -84,7 +84,7 @@ public class SteamGridDb(HttpClient http, IConfiguration configuration, ILogger<
             if (await PictureAsync(address, ct) is { } picture && PictureStore.IsUsable(picture))
                 return new Cover($"steamgriddb:{id}", picture);
             logger.LogInformation(
-                "Skipped {Kind} {Image} of SteamGridDB for {Title}: missing, too large or no usable picture.", kind, id, entry.Title);
+                "Skipped {Kind} {Image} of SteamGridDB for {Title}: missing, far too large or no usable picture.", kind, id, entry.Title);
         }
         return null;
     }
@@ -299,9 +299,16 @@ public record SteamApp(long Id, string Name);
 
 public static class PictureDownload
 {
+    // Larger ones are not even loaded.
+    private const long MaxDownload = 50_000_000;
+
+    // For the body: the timeout of the client ends with the headers.
+    private static readonly TimeSpan BodyTimeout = TimeSpan.FromMinutes(2);
+
     /// <summary>
-    /// Only loads from the expected site. An answer must not send the server anywhere else. Null if there is no picture,
-    /// which includes one over the size limit of the client.
+    /// Only loads from the expected site. An answer must not send the server anywhere else. A picture over
+    /// <see cref="PictureStore.MaxBytes"/> is made smaller. Null if there is no picture, which includes one that is too
+    /// large to load or cannot be made small enough.
     /// </summary>
     public static async Task<byte[]?> GetPictureAsync(this HttpClient http, string address, string site, CancellationToken ct)
     {
@@ -310,12 +317,23 @@ public static class PictureDownload
             return null;
         try
         {
-            // Reads the whole body, so that the size limit and the timeout of the client cover it.
-            using var response = await http.GetAsync(uri, ct);
+            using var response = await http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return null;
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsByteArrayAsync(ct);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(BodyTimeout);
+            try
+            {
+                await response.Content.LoadIntoBufferAsync(MaxDownload, limit.Token);
+            }
+            catch (OperationCanceledException e) when (!ct.IsCancellationRequested)
+            {
+                // Callers take this for an outage, as with the timeout of the client.
+                throw new TaskCanceledException("The picture took too long to load.", new TimeoutException(e.Message, e));
+            }
+            var content = await response.Content.ReadAsByteArrayAsync(ct);
+            return content.LongLength <= PictureStore.MaxBytes ? content : await PictureScaler.ShrinkAsync(content, ct);
         }
         catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded)
         {

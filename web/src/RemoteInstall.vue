@@ -28,7 +28,7 @@ function refusal({ id, system, games, folders }: Device) {
   if (games.includes(props.id)) return "Schon installiert";
   if (jobs.value.some((i) => i.device.id === id && isActive(i))) return "Ist schon unterwegs";
   if (!props.versions?.versions.some((v) => v.system === system)) return `Keine Version für ${systems[system]} vorhanden`;
-  return folders.length ? "" : "Dort ist noch kein Installationspfad gewählt";
+  return folders.length ? "" : "Dort ist noch kein Laufwerk hinzugefügt";
 }
 const about = (device: Device) =>
   refusal(device) || (device.isOnline ? "Eingeschaltet" : "Ausgeschaltet, startet beim nächsten Einschalten");

@@ -6,9 +6,9 @@ import MediaIcon from "./MediaIcon.vue";
 import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told } from "./lib/api";
-import { client, fileAddress, type InstalledGame } from "./lib/client";
+import { client, type InstalledGame } from "./lib/client";
 import { collator, hasWords } from "./lib/games";
-import { blocked, installed, percentOf, progressOf, refresh, working } from "./lib/installed";
+import { blocked, installed, percentOf, pictureOf, progressOf, refresh, working } from "./lib/installed";
 import { updateOf } from "./lib/updates";
 
 const props = defineProps<{ /** The server cannot be reached, so there is no page to go to. */ offline: boolean }>();
@@ -24,11 +24,6 @@ const query = ref("");
 const games = computed(() =>
   installed.games.filter((g) => hasWords(g.title, query.value)).sort((a, b) => collator.compare(a.title, b.title)),
 );
-
-const pictureOf = ({ id, title, picture }: InstalledGame) => ({
-  title,
-  cover: picture === null ? null : fileAddress(`/installed/${id}?v=${picture}`),
-});
 
 const notes: Partial<Record<InstalledGame["status"], string>> = {
   running: "Läuft gerade",

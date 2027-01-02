@@ -1207,8 +1207,8 @@ fn on_disk(size: u64) -> u64 {
     size.div_ceil(CLUSTER).saturating_mul(CLUSTER)
 }
 
-/// The room that the files in the folder take.
-fn usage(folder: &Path) -> u64 {
+/// The room that the files in the folder take. Links are not followed.
+pub(super) fn usage(folder: &Path) -> u64 {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries
         .map(|entry| match entry.metadata() {

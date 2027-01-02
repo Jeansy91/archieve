@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { reactive } from "vue";
-import { client, inClient, type GameUpdate, type InstalledGame, type Overview } from "./client";
+import { client, fileAddress, inClient, type GameUpdate, type InstalledGame, type Overview } from "./client";
 
 /** The games on this computer, the same for the whole app. Stays empty in a browser. */
 export const installed = reactive({ loaded: false, folder: null, folders: [], games: [], paused: false } as Overview & { loaded: boolean });
@@ -31,6 +31,11 @@ export function progressOf(job: Job) {
   const name = job.status === "loading" ? "Lädt" : "Wird entpackt";
   return percent === undefined ? `${name} …` : `${name}, ${percent} %`;
 }
+
+export const pictureOf = ({ id, title, picture }: InstalledGame) => ({
+  title,
+  cover: picture === null ? null : fileAddress(`/installed/${id}?v=${picture}`),
+});
 
 let reading: Promise<void> | null = null;
 let outdated = false;

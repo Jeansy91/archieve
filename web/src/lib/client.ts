@@ -47,6 +47,10 @@ export interface InstalledGame {
   update: GameUpdate | null;
   /** The folder with files of the user which the last update set aside. */
   aside: string | null;
+  /** The games folder it lies in. */
+  folder: string;
+  /** In milliseconds. Null if unknown. */
+  lastPlayed: number | null;
 }
 
 /** A folder for games, at most one per drive. */
@@ -70,6 +74,26 @@ export interface Downloads {
   /** Bytes per second, null for unlimited. */
   limit: number | null;
   pauseWhilePlaying: boolean;
+}
+
+/** A drive without a games folder. */
+export interface Drive {
+  root: string;
+  name: string | null;
+  /** The folder suggested on it. */
+  folder: string;
+  /** In bytes, like `total`. */
+  free: number;
+  total: number;
+}
+
+/** The drive, or share, that a folder is on. */
+export interface DriveSpace {
+  root: string;
+  name: string | null;
+  /** In bytes, like `total`. */
+  free: number;
+  total: number;
 }
 
 /** Whether this PC accepts installations from the web. */
@@ -124,17 +148,27 @@ export const client = {
   autostart: () => invoke<boolean>("autostart"),
   /** Fails with a text for the user. */
   setAutostart: (enabled: boolean) => invoke<void>("set_autostart", { enabled }),
+  /** Can take some seconds. */
+  freeDrives: () => invoke<Drive[]>("free_drives"),
+  /** Fails with a text for the user. */
+  addGamesFolder: (folder: string) => invoke<void>("add_games_folder", { folder }),
   /**
-   * Opens a dialog, then adds the chosen folder or puts it in place of `replacing`. Null if the user cancelled, or
-   * fails with a text for the user.
+   * Opens a dialog at `start`. Saves nothing. Null if the user cancelled, or fails with a text for the user, as for a
+   * folder on another drive.
    */
-  chooseGamesFolder: (replacing: string | null) => invoke<string | null>("choose_games_folder", { replacing }),
+  pickFolder: (start: string) => invoke<string | null>("pick_folder", { start }),
+  /** Opens a dialog and puts the chosen folder, on the same drive, in place of this one. Otherwise like `pickFolder`. */
+  changeGamesFolder: (folder: string) => invoke<string | null>("change_games_folder", { folder }),
   /** Fails with a text for the user. */
   setDefaultFolder: (folder: string) => invoke<void>("set_default_folder", { folder }),
   /** Never touches files. Fails with a text for the user. */
   removeGamesFolder: (folder: string) => invoke<void>("remove_games_folder", { folder }),
   /** Free bytes, null if the drive cannot be reached. Can take a while for network drives. */
   folderSpace: (folder: string) => invoke<number | null>("folder_space", { folder }),
+  /** Null if the folder cannot be reached. Can take a while for network drives. */
+  driveOf: (folder: string) => invoke<DriveSpace | null>("drive_of", { folder }),
+  /** Bytes on the drive, null if they cannot be read. Can take seconds for a big game. */
+  gameSize: (id: string) => invoke<number | null>("game_size", { id }),
   /** Returns at once. A version of null means the newest, a folder of null the default. */
   install: (id: string, title: string, version: string | null, folder: string | null) =>
     invoke<void>("install", { id, title, version, folder }),

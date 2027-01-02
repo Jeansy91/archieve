@@ -15,7 +15,7 @@ The client shows the same library as the browser and can also install, update, s
 
 You get the client that belongs to the version of your server. If the server has none, for example because its image was built by hand, the button leads to the [latest release](https://github.com/Jeansy91/archieve/releases/latest) on GitHub: take the file ending in `-setup.exe`. The release also has its SHA-256 checksum.
 
-Click your name at the top to sign out, or to change [your account](account.md) in the browser.
+Click your name at the top to sign out, or to open [your account](account.md) settings.
 
 ## Start, close and quit
 

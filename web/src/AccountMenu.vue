@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { onMounted, onUnmounted, ref, useId, useTemplateRef, watch } from "vue";
+import { useRoute } from "vue-router";
 import MediaIcon from "./MediaIcon.vue";
 import { session } from "./lib/session";
 
@@ -8,9 +8,6 @@ import { session } from "./lib/session";
 const emit = defineEmits<{ signOut: [] }>();
 
 const route = useRoute();
-const router = useRouter();
-// The account is managed in the browser only.
-const settings = computed(() => session.server + router.resolve({ name: "account" }).href);
 
 const listId = useId();
 const open = ref(false);
@@ -70,7 +67,7 @@ onUnmounted(() => {
     <p>{{ session.user?.name }}</p>
     <ul :id="listId" :class="{ open }" @click="chosen">
       <li>
-        <a :href="settings" target="_blank" rel="noopener noreferrer">Kontoeinstellungen<small>Öffnet im Browser</small></a>
+        <RouterLink :to="{ name: 'account' }">Kontoeinstellungen</RouterLink>
       </li>
       <li>
         <button type="button" @click="signOut">Abmelden</button>

@@ -132,8 +132,8 @@ nav {
   align-items: center;
   gap: 0.25rem 1.1rem;
 }
-/* The account is named by the user: a long name must not push the row apart. */
-nav a[href="/konto"] {
+/* The account is named by the user: a long name must not push the row apart. Not the item in the client's menu. */
+nav :where(.menu-group) > a[href="/konto"] {
   max-width: 9rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -208,12 +208,6 @@ nav a.router-link-exact-active {
 .account li > :is(a, button):not(:disabled):is(:hover, :focus-visible) {
   color: var(--on-fold);
   background: var(--fold);
-}
-.account li small {
-  color: var(--hint);
-}
-.account li > a:is(:hover, :focus-visible) small {
-  color: inherit;
 }
 .account li > :focus-visible {
   outline-offset: -3px;
@@ -365,6 +359,24 @@ nav a.router-link-exact-active {
   max-width: 68rem;
   margin: 0 auto;
   padding: 1.5rem var(--gutter) 4rem;
+}
+/* A heading with the way back above it. */
+.page-head {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+.way-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.5rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.way-back:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .card {
   display: grid;

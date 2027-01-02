@@ -27,7 +27,7 @@ public class MediaTests
         ["shared.akamai.steamstatic.com/0.jpg"] = "bild",
         ["shared.akamai.steamstatic.com/store_item_assets/steam/apps/400/library_600x900.jpg"] = "bild",
         ["shared.akamai.steamstatic.com/store_item_assets/steam/apps/400/library_hero.jpg"] = "bild",
-        // Steam has no logo, so the next source is asked.
+        // Only SteamGridDB has a logo.
         ["www.steamgriddb.com/api/v2/search/autocomplete/Portal"] = """{"data":[{"id":7,"name":"Portal"}]}""",
         ["www.steamgriddb.com/api/v2/logos/game/7"] = """{"data":[{"id":3,"url":"https://cdn2.steamgriddb.com/logo/a.png"}]}""",
         ["cdn2.steamgriddb.com/logo/a.png"] = "bild",
@@ -56,6 +56,96 @@ public class MediaTests
         var id = Assert.Single((await ScanAsync(admin)).Games).Id;
         await admin.PostAsync($"/api/games/{id}/details", null, Ct);
         return (admin, await PageAsync(admin, id));
+    }
+
+    // Steam has banner and logo, and SteamGridDB has its own of both.
+    private static FakeWeb BothHavePictures()
+    {
+        var web = Web();
+        web["shared.akamai.steamstatic.com/store_item_assets/steam/apps/400/library_hero.jpg"] = "bild:steambanner";
+        web["shared.akamai.steamstatic.com/store_item_assets/steam/apps/400/logo.png"] = "bild:steamlogo";
+        AddGrid(web, 400);
+        return web;
+    }
+
+    private static void AddGrid(FakeWeb web, int app)
+    {
+        foreach (var (list, name) in new[] { ("heroes", "gridbanner"), ("logos", "gridlogo") })
+        {
+            web[$"www.steamgriddb.com/api/v2/{list}/steam/{app}"] =
+                $$"""{"data":[{"id":9,"url":"https://cdn2.steamgriddb.com/{{name}}.jpg"}]}""";
+            web[$"cdn2.steamgriddb.com/{name}.jpg"] = $"bild:{name}";
+        }
+    }
+
+    // What was downloaded, by the name the fake internet gave it.
+    private static async Task<string> NameOfAsync(string file) =>
+        System.Text.Encoding.UTF8.GetString((await File.ReadAllBytesAsync(file, Ct))[FakeWeb.Picture.Length..]);
+
+    [Theory]
+    [InlineData("has them", ":gridbanner", ":gridlogo")]
+    // Without an answer worth taking, Steam is next.
+    [InlineData("has none", ":steambanner", ":steamlogo")]
+    [InlineData("no picture", ":steambanner", ":steamlogo")]
+    [InlineData("fails", ":steambanner", ":steamlogo")]
+    public async Task Banner_and_logo_come_from_SteamGridDB_first(string grid, string banner, string logo)
+    {
+        var web = BothHavePictures();
+        if (grid == "has none")
+        {
+            web["www.steamgriddb.com/api/v2/heroes/steam/400"] = """{"data":[]}""";
+            web["www.steamgriddb.com/api/v2/logos/steam/400"] = """{"data":[]}""";
+            web["www.steamgriddb.com/api/v2/logos/game/7"] = """{"data":[]}""";
+        }
+        if (grid == "no picture")
+        {
+            web["cdn2.steamgriddb.com/gridbanner.jpg"] = "<html>";
+            web["cdn2.steamgriddb.com/gridlogo.jpg"] = "<html>";
+        }
+        if (grid == "fails")
+            web.Failures["www.steamgriddb.com"] = System.Net.HttpStatusCode.ServiceUnavailable;
+        await using var server = new TestServer(web: web);
+
+        await AddPortalAsync(server);
+
+        var folder = Path.Join(server.Games, "Portal (2007)");
+        Assert.Equal(banner, await NameOfAsync(Path.Join(folder, "banner.jpg")));
+        Assert.Equal(logo, await NameOfAsync(Path.Join(folder, "logo.jpg")));
+    }
+
+    [Fact]
+    public async Task SteamGridDB_is_asked_about_every_entry_before_any_shop()
+    {
+        var web = BothHavePictures();
+        // SteamGridDB knows only the second entry, by its Steam id.
+        web["www.steamgriddb.com/api/v2/search/autocomplete/Portal"] = """{"data":[]}""";
+        web["www.steamgriddb.com/api/v2/heroes/steam/400"] = """{"data":[]}""";
+        web["www.steamgriddb.com/api/v2/logos/steam/400"] = """{"data":[]}""";
+        AddGrid(web, 620);
+        await using var server = new TestServer(web: web);
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal (2007)")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "game.nfo"), """
+            <game><source match="manual">steam:400</source><source match="manual">steam:620</source></game>
+            """, Ct);
+
+        await AddPortalAsync(server);
+
+        Assert.Equal(":gridbanner", await NameOfAsync(Path.Join(folder, "banner.jpg")));
+        Assert.Equal(":gridlogo", await NameOfAsync(Path.Join(folder, "logo.jpg")));
+    }
+
+    [Fact]
+    public async Task An_own_banner_stays_although_SteamGridDB_has_one()
+    {
+        await using var server = new TestServer(web: BothHavePictures());
+        var folder = Directory.CreateDirectory(Path.Join(server.Games, "Portal (2007)")).FullName;
+        await File.WriteAllBytesAsync(Path.Join(folder, "banner.png"), Png, Ct);
+
+        await AddPortalAsync(server);
+
+        Assert.Equal(Png, await File.ReadAllBytesAsync(Path.Join(folder, "banner.png"), Ct));
+        Assert.False(File.Exists(Path.Join(folder, "banner.jpg")));
+        Assert.Equal(":gridlogo", await NameOfAsync(Path.Join(folder, "logo.jpg")));
     }
 
     [Fact]

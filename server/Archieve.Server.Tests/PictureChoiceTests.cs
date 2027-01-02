@@ -16,7 +16,8 @@ public class PictureChoiceTests
 
     private static byte[] PictureOf(string name) => [.. FakeWeb.Picture, .. Encoding.UTF8.GetBytes(":" + name)];
 
-    // Steam has "Alpha" and "Beta", GOG has "Alpha", and SteamGridDB has one picture of each kind for "Alpha".
+    // Steam has "Alpha" and "Beta", GOG has "Alpha", and SteamGridDB has one picture of each kind for "Alpha",
+    // and a second logo, which Archieve does not take by itself.
     private static FakeWeb Web()
     {
         var web = new FakeWeb
@@ -46,6 +47,12 @@ public class PictureChoiceTests
             web[$"cdn2.steamgriddb.com/{name}.jpg"] = $"bild:{name}";
             web[$"cdn2.steamgriddb.com/{name}-thumb.jpg"] = $"bild:{name}-thumb";
         }
+        web["www.steamgriddb.com/api/v2/logos/steam/1"] = """
+            {"data":[{"id":13,"thumb":"https://cdn2.steamgriddb.com/gridlogo-thumb.jpg","url":"https://cdn2.steamgriddb.com/gridlogo.jpg"},
+              {"id":14,"thumb":"https://cdn2.steamgriddb.com/picklogo-thumb.jpg","url":"https://cdn2.steamgriddb.com/picklogo.jpg"}]}
+            """;
+        web["cdn2.steamgriddb.com/picklogo.jpg"] = "bild:picklogo";
+        web["cdn2.steamgriddb.com/picklogo-thumb.jpg"] = "bild:picklogo-thumb";
         return web;
     }
 
@@ -152,7 +159,7 @@ public class PictureChoiceTests
         return new PicturePicks(
             Cover: [await IdAsync(admin, offers, "cover", "header1")],
             Banner: [await IdAsync(admin, offers, "banner", "small1-2")],
-            Logo: [await IdAsync(admin, offers, "logo", "gridlogo-thumb")],
+            Logo: [await IdAsync(admin, offers, "logo", "picklogo-thumb")],
             Screenshots: [await IdAsync(admin, offers, "screenshots", "gogsmall"), await IdAsync(admin, offers, "screenshots", "small1-2")]);
     }
 
@@ -172,7 +179,7 @@ public class PictureChoiceTests
     {
         Assert.Equal(PictureOf("header1"), await FileAsync(server, "cover.jpg"));
         Assert.Equal(PictureOf("shot1-2"), await FileAsync(server, "banner.jpg"));
-        Assert.Equal(PictureOf("gridlogo"), await FileAsync(server, "logo.jpg"));
+        Assert.Equal(PictureOf("picklogo"), await FileAsync(server, "logo.jpg"));
         Assert.Equal(["01.jpg", "02.jpg"], Shots(server));
         Assert.Equal(PictureOf("goglarge"), await FileAsync(server, Path.Join("Screenshots", "01.jpg")));
         Assert.Equal(PictureOf("shot1-2"), await FileAsync(server, Path.Join("Screenshots", "02.jpg")));
@@ -194,7 +201,7 @@ public class PictureChoiceTests
         Assert.Equal(["Steam", "Steam", "SteamGridDB", "GOG"], Of(offers, "cover").Select(o => o.Shop));
         // The screenshots follow the real banners.
         Assert.Equal(["Steam", "SteamGridDB", "Steam", "Steam", "GOG"], Of(offers, "banner").Select(o => o.Shop));
-        Assert.Equal(["Steam", "SteamGridDB"], Of(offers, "logo").Select(o => o.Shop));
+        Assert.Equal(["Steam", "SteamGridDB", "SteamGridDB"], Of(offers, "logo").Select(o => o.Shop));
         Assert.Equal(["Steam", "Steam", "GOG"], Of(offers, "screenshots").Select(o => o.Shop));
         Assert.All(offers, o =>
         {
@@ -410,7 +417,7 @@ public class PictureChoiceTests
         var offers = await OffersAsync(admin, id);
         Assert.Equal("own", (await KindAsync(admin, id, "cover")).State);
         var cover = await IdAsync(admin, offers, "cover", "header1");
-        var logo = await IdAsync(admin, offers, "logo", "gridlogo-thumb");
+        var logo = await IdAsync(admin, offers, "logo", "picklogo-thumb");
         var before = await FileAsync(server, "logo.jpg");
 
         var response = await PutAsync(admin, id, new PicturePicks(Cover: [cover], Logo: [logo]), ["cover"]);
@@ -430,7 +437,7 @@ public class PictureChoiceTests
         var (admin, id) = await LoadedAsync(server);
         var offers = await OffersAsync(admin, id);
         Assert.Equal("unknown", (await KindAsync(admin, id, "logo")).State);
-        var logo = await IdAsync(admin, offers, "logo", "gridlogo-thumb");
+        var logo = await IdAsync(admin, offers, "logo", "picklogo-thumb");
 
         var response = await PutAsync(admin, id, new PicturePicks(Logo: [logo]), ["cover"]);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -438,7 +445,7 @@ public class PictureChoiceTests
         Assert.Equal(PictureOf("mine"), await FileAsync(server, "logo.jpg"));
 
         await PickAsync(admin, id, new PicturePicks(Logo: [logo]), ["logo"]);
-        Assert.Equal(PictureOf("gridlogo"), await FileAsync(server, "logo.jpg"));
+        Assert.Equal(PictureOf("picklogo"), await FileAsync(server, "logo.jpg"));
     }
 
     [Fact]
@@ -570,7 +577,7 @@ public class PictureChoiceTests
         Assert.Equal(PictureOf("goglarge"), await FileAsync(server, Path.Join("Screenshots", "02.jpg")));
         Assert.Equal(PictureOf("shot1-1"), await FileAsync(server, Path.Join("Screenshots", "03.jpg")));
         // The kinds without a choice are automatic.
-        Assert.Equal(PictureOf("logo1"), await FileAsync(server, "logo.jpg"));
+        Assert.Equal(PictureOf("gridlogo"), await FileAsync(server, "logo.jpg"));
         Assert.Equal(picks.Screenshots!, (await KindAsync(admin, id, "screenshots")).Picked);
     }
 
@@ -605,7 +612,7 @@ public class PictureChoiceTests
         if (isOwn)
             await File.WriteAllBytesAsync(Path.Join(folder, "logo.jpg"), PictureOf("mine"), Ct);
         var offers = await PreviewsAsync(admin, id, "steam:1");
-        var logo = await IdAsync(admin, offers, "logo", "gridlogo-thumb");
+        var logo = await IdAsync(admin, offers, "logo", "picklogo-thumb");
         var before = await PageAsync(admin, id);
         var change = new MatchChange(null, "entries", Texts: ["steam:1", "gog:7"], Picks: new PicturePicks(Logo: [logo]));
 
@@ -620,7 +627,7 @@ public class PictureChoiceTests
         // Replacing all pictures covers the chosen ones, but never own ones.
         response = await PutAsync(admin, id, change with { ReplacePictures = true });
         Assert.Equal(isOwn ? HttpStatusCode.BadRequest : HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(PictureOf(isOwn ? "mine" : "gridlogo"), await FileAsync(server, "logo.jpg"));
+        Assert.Equal(PictureOf(isOwn ? "mine" : "picklogo"), await FileAsync(server, "logo.jpg"));
     }
 
     [Fact]
@@ -646,7 +653,7 @@ public class PictureChoiceTests
         await MatchAsync(admin, id, new MatchChange(null, "entries", Texts: ["gog:7"]));
         Assert.Equal(["logo"], Picked(server).Select(e => (string?)e.Attribute("kind")));
         Assert.Equal(PictureOf("gogcover"), await FileAsync(server, "cover.jpg"));
-        Assert.Equal(PictureOf("gridlogo"), await FileAsync(server, "logo.jpg"));
+        Assert.Equal(PictureOf("picklogo"), await FileAsync(server, "logo.jpg"));
         Assert.Equal(PictureOf("goglarge"), await FileAsync(server, Path.Join("Screenshots", "01.jpg")));
     }
 

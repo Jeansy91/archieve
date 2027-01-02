@@ -100,9 +100,10 @@ services.AddHttpClient<Wikidata>(c =>
     c.Timeout = TimeSpan.FromSeconds(30);
     c.DefaultRequestHeaders.UserAgent.ParseAdd("Archieve/1.0 (self-hosted game library; +https://github.com/Jeansy91/archieve)");
 }).RemoveAllLoggers();
+// Order counts: SteamGridDB first, as with covers.
+services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());
 services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamStore>());
 services.AddTransient<IArtSource>(s => s.GetRequiredService<Igdb>());
-services.AddTransient<IArtSource>(s => s.GetRequiredService<SteamGridDb>());
 services.AddSingleton(s => new AiSettings(Path.Combine(dataDir, "ai.json"), s.GetRequiredService<ILogger<AiSettings>>()));
 services.AddSingleton<AiClient>();
 services.AddSingleton<IDescriptionWriter, AiWriter>();

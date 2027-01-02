@@ -544,27 +544,25 @@ public partial class DetailsFetcher(
         var wantsBanner = Wants(game, PictureStore.Banner, game.BannerSource);
         var wantsLogo = Wants(game, PictureStore.Logo, game.LogoSource);
         var sources = scope.ServiceProvider.GetServices<IArtSource>().Where(s => s.IsConfigured).ToList();
-        foreach (var link in game.PictureLinks().DefaultIfEmpty())
+        if (IsDone())
+            sources.Clear();
+        await foreach (var (entry, source) in InOrderAsync(game, sources, ct))
         {
-            var entry = await AskedForAsync(game, link, ct);
-            foreach (var source in sources)
+            // It would not be asked, so its pause says nothing about this game.
+            if (source is Igdb && entry.IgdbId is null)
+                continue;
+            // Not the pause of the details: missing pictures must not hold them up.
+            var (_, answered) = await pauses.AskAsync<object>(source.Name + ArtOnly, async () =>
             {
-                if (IsDone())
-                    break;
-                // It would not be asked, so its pause says nothing about this game.
-                if (source is Igdb && entry.IgdbId is null)
-                    continue;
-                // Not the pause of the details: missing pictures must not hold them up.
-                var (_, answered) = await pauses.AskAsync<object>(source.Name + ArtOnly, async () =>
-                {
-                    if (wantsBanner)
-                        banner ??= await source.FindBannerAsync(entry, ct);
-                    if (wantsLogo)
-                        logo ??= await source.FindLogoAsync(entry, ct);
-                    return null;
-                }, ct);
-                complete &= answered;
-            }
+                if (wantsBanner)
+                    banner ??= PictureOnly(await source.FindBannerAsync(entry, ct));
+                if (wantsLogo)
+                    logo ??= PictureOnly(await source.FindLogoAsync(entry, ct));
+                return null;
+            }, ct);
+            complete &= answered;
+            if (IsDone())
+                break;
         }
         complete |= IsDone();
 

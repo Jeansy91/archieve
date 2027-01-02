@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Archieve.Server.Data.Migrations
 {
     [DbContext(typeof(ArchieveDb))]
-    [Migration("20270102022823_Passkeys")]
+    [Migration("20270102023950_Passkeys")]
     partial class Passkeys
     {
         /// <inheritdoc />
@@ -182,6 +182,10 @@ namespace Archieve.Server.Data.Migrations
                     b.Property<bool>("ReloadRequested")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("RenamedVersions")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("ReplacePictures")
                         .HasColumnType("INTEGER");
 
@@ -313,13 +317,13 @@ namespace Archieve.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
                         .HasColumnType("BLOB");
-
-                    b.Property<string>("RpId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
 
                     b.Property<long>("SignCount")
                         .HasColumnType("INTEGER");

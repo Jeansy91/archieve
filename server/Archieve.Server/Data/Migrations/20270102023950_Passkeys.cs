@@ -20,7 +20,7 @@ namespace Archieve.Server.Data.Migrations
                     CredentialId = table.Column<byte[]>(type: "BLOB", nullable: false),
                     PublicKey = table.Column<byte[]>(type: "BLOB", nullable: false),
                     SignCount = table.Column<long>(type: "INTEGER", nullable: false),
-                    RpId = table.Column<string>(type: "TEXT", nullable: false),
+                    Origin = table.Column<string>(type: "TEXT", nullable: false),
                     Name = table.Column<string>(type: "TEXT", nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false),
                     LastUsedAt = table.Column<DateTime>(type: "TEXT", nullable: true)

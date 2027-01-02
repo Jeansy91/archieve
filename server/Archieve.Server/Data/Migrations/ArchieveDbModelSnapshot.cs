@@ -314,13 +314,13 @@ namespace Archieve.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<byte[]>("PublicKey")
                         .IsRequired()
                         .HasColumnType("BLOB");
-
-                    b.Property<string>("RpId")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
 
                     b.Property<long>("SignCount")
                         .HasColumnType("INTEGER");

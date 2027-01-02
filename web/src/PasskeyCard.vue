@@ -12,7 +12,7 @@ const adding = ref(false);
 const added = ref(false);
 const pendingDelete = ref("");
 const problem = passkeyProblem();
-const host = location.hostname;
+const origin = location.origin;
 
 const refresh = async () => {
   passkeys.value = await api.passkeys();
@@ -58,7 +58,7 @@ const remove = (id: string) => {
             angelegt am {{ formatDate(item.createdAt) }},
             {{ item.lastUsedAt ? `zuletzt benutzt am ${formatDate(item.lastUsedAt)}` : "noch nie benutzt" }}
           </small>
-          <small v-if="item.rpId !== host">gilt nur unter {{ item.rpId }}</small>
+          <small v-if="item.origin !== origin">gilt nur unter {{ item.origin }}</small>
           <small v-if="pendingDelete === item.id">Lösche ihn auch auf deinem Gerät oder in deinem Passwortmanager.</small>
         </div>
         <div v-if="pendingDelete === item.id" class="actions">

@@ -14,6 +14,7 @@ public sealed record PasskeySignIn(string Origin, AssertionOptions Options) : Pa
 /// <summary>Open passkey challenges, each for a single use. Kept in memory only.</summary>
 public sealed class PasskeyChallenges(TimeProvider time)
 {
+    /// <summary>For each kind.</summary>
     public const int MaxOpen = 1000;
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
 
@@ -28,9 +29,11 @@ public sealed class PasskeyChallenges(TimeProvider time)
         {
             foreach (var old in _open.Where(c => c.Value.Until <= now).Select(c => c.Key).ToList())
                 _open.Remove(old);
-            // Anyone may ask for a sign-in, so there is a bound. All live equally long: the first to end is the oldest.
-            if (_open.Count >= MaxOpen)
-                _open.Remove(_open.MinBy(c => c.Value.Until).Key);
+            // Anyone may ask for a sign-in, so there is a bound. Each kind has its own, so that sign-ins cannot push
+            // out new passkeys. All live equally long: the first to end is the oldest.
+            var same = _open.Where(c => c.Value.Challenge.GetType() == challenge.GetType()).ToList();
+            if (same.Count >= MaxOpen)
+                _open.Remove(same.MinBy(c => c.Value.Until).Key);
             _open[token] = (challenge, now + Lifetime);
         }
         return token;

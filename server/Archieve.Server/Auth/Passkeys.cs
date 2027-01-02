@@ -1,5 +1,3 @@
-using System.Formats.Cbor;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Archieve.Server.Data;
 using Fido2NetLib;
@@ -39,9 +37,11 @@ public sealed class Passkeys
     /// header would not do, reverse proxies rewrite it.
     /// </summary>
     /// <remarks>
-    /// Trusting the header is safe: an authenticator only offers a passkey to pages of the RP ID it was made
-    /// for, and the server compares that ID with the stored one. Whoever sends a made-up origin without a
-    /// browser still needs a signature of the passkey for exactly that ID.
+    /// An authenticator offers a passkey to every page of the RP ID it was made for. That keeps other host
+    /// names out, but not other ports: a page on another port of the same host gets a signature too and could
+    /// pass it on, with its own origin. So every passkey is stored with its full origin, and a sign-in has to
+    /// come from exactly that one. Whoever makes up the header without a browser still needs a signature in
+    /// which a browser has written the same origin.
     /// </remarks>
     /// <returns>Null if passkeys do not work there: they need HTTPS (or localhost) and a host name.</returns>
     public static Passkeys? For(HttpRequest request)
@@ -54,8 +54,11 @@ public sealed class Passkeys
             // Nothing but scheme, host and port, written the way browsers write them.
             || origin != uri.GetLeftPart(UriPartial.Authority))
             return null;
-        return new Passkeys(origin, uri.IdnHost.ToLowerInvariant());
+        return new Passkeys(origin, RpIdOf(origin));
     }
+
+    /// <summary>The RP ID of a stored origin.</summary>
+    public static string RpIdOf(string origin) => new Uri(origin).IdnHost.ToLowerInvariant();
 
     /// <summary>What the authenticator knows the account as.</summary>
     public static byte[] UserHandle(Guid user) => user.ToByteArray();
@@ -96,7 +99,8 @@ public sealed class Passkeys
                 IsCredentialIdUniqueToUserCallback = (_, _) => Task.FromResult(true),
             }, ct);
         }
-        catch (Exception e) when (IsBadInput(e))
+        // The library and its parsers throw all kinds of exceptions for made-up input.
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             return null;
         }
@@ -120,7 +124,8 @@ public sealed class Passkeys
             }, ct);
             return result.SignCount;
         }
-        catch (Exception e) when (IsBadInput(e))
+        // The library and its parsers throw all kinds of exceptions for made-up input.
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             return null;
         }
@@ -139,9 +144,4 @@ public sealed class Passkeys
             return null;
         }
     }
-
-    // What the library and the parsers below it throw for input that is broken or made up.
-    private static bool IsBadInput(Exception e) => e is Fido2VerificationException or JsonException or FormatException
-        or CborContentException or CryptographicException or ArgumentException or InvalidCastException
-        or KeyNotFoundException;
 }

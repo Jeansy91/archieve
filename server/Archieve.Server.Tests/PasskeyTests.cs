@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Formats.Cbor;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -8,6 +10,8 @@ using Archieve.Server.Api;
 using Archieve.Server.Auth;
 using Archieve.Server.Data;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Archieve.Server.Tests;
@@ -17,6 +21,27 @@ public class PasskeyTests
     private const string Origin = "https://archieve.example";
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>What the passkeys write to the log.</summary>
+    private sealed class Logs : ILoggerProvider
+    {
+        public ConcurrentQueue<(LogLevel Level, string Text)> Entries { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName == typeof(Passkeys).FullName ? new Logger(Entries) : NullLogger.Instance;
+
+        public void Dispose() { }
+
+        private sealed class Logger(ConcurrentQueue<(LogLevel, string)> entries) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(
+                LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                Func<TState, Exception?, string> formatter) => entries.Enqueue((logLevel, formatter(state, exception)));
+        }
+    }
 
     private sealed record Ceremony(string Token, JsonElement Options);
 
@@ -132,7 +157,7 @@ public class PasskeyTests
         Assert.Equal(HttpStatusCode.OK, added.StatusCode);
         var passkey = (await added.Content.ReadFromJsonAsync<PasskeyInfo>(Ct))!;
         Assert.Equal("Mein Laptop", passkey.Name);
-        Assert.Equal("archieve.example", passkey.RpId);
+        Assert.Equal(Origin, passkey.Origin);
         Assert.Null(passkey.LastUsedAt);
         Assert.Equal([passkey], await ListAsync(admin));
 
@@ -231,7 +256,10 @@ public class PasskeyTests
         await using var server = new TestServer();
         var admin = At(await server.CreateAdminAsync(), origin);
         using var key = new SoftAuthenticator(origin);
-        Assert.Equal(rpId, (await RegisterAsync(admin, key)).RpId);
+        var ceremony = await CeremonyAsync(await AskToAddAsync(admin));
+        Assert.Equal(rpId, ceremony.Options.GetProperty("rp").GetProperty("id").GetString());
+        var added = await AddAsync(admin, ceremony.Token, key.Create(ceremony.Options));
+        Assert.Equal(origin, (await added.Content.ReadFromJsonAsync<PasskeyInfo>(Ct))!.Origin);
         Assert.Equal(HttpStatusCode.OK, (await UseAsync(server, key)).StatusCode);
     }
 
@@ -311,22 +339,35 @@ public class PasskeyTests
     }
 
     [Fact]
-    public void The_oldest_challenge_goes_when_there_are_too_many()
+    public void The_oldest_challenge_of_its_kind_goes_when_there_are_too_many()
     {
         var clock = new TestClock();
         var challenges = new PasskeyChallenges(clock);
-        var challenge = new PasskeySignIn(Origin, null!);
-        var first = challenges.Add(challenge);
+        var signIn = new PasskeySignIn(Origin, null!);
+        var creation = new PasskeyCreation(Origin, Guid.NewGuid(), null!);
+        var kept = challenges.Add(creation);
         clock.Advance(TimeSpan.FromSeconds(1));
-        var second = challenges.Add(challenge);
+        var first = challenges.Add(signIn);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var second = challenges.Add(signIn);
         clock.Advance(TimeSpan.FromSeconds(1));
         for (var i = 2; i <= PasskeyChallenges.MaxOpen; i++)
-            challenges.Add(challenge);
+            challenges.Add(signIn);
 
         Assert.Null(challenges.Take(first));
         Assert.NotNull(challenges.Take(second));
         Assert.Null(challenges.Take(second));
         Assert.Null(challenges.Take(null));
+        Assert.NotNull(challenges.Take(kept));
+
+        // And new passkeys push out only each other.
+        var waiting = challenges.Add(signIn);
+        var oldest = challenges.Add(creation);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        for (var i = 0; i < PasskeyChallenges.MaxOpen; i++)
+            challenges.Add(creation);
+        Assert.Null(challenges.Take(oldest));
+        Assert.NotNull(challenges.Take(waiting));
     }
 
     [Fact]
@@ -480,6 +521,35 @@ public class PasskeyTests
     }
 
     [Fact]
+    public async Task Another_port_of_the_same_host_cannot_pass_a_sign_in_on()
+    {
+        using var logs = new Logs();
+        await using var server = new TestServer(logs: logs);
+        var admin = await AdminAsync(server);
+        using var key = new SoftAuthenticator(Origin);
+        await RegisterAsync(admin, key);
+        Assert.Contains((LogLevel.Information, "Passkey added for \"Jens\"."), logs.Entries);
+
+        // The other page asks the server itself, lets the browser sign for the same RP ID and passes that on.
+        const string other = Origin + ":9000";
+        var relay = At(server.CreateClient(), other);
+        var ceremony = await CeremonyAsync(await AskToSignInAsync(relay));
+        Assert.Equal("archieve.example", ceremony.Options.GetProperty("rpId").GetString());
+        await RefusedAsync(await SignInAsync(relay, ceremony.Token, key.Get(ceremony.Options, new Tamper { Origin = other })),
+            HttpStatusCode.Unauthorized, PasskeyEndpoints.Unknown);
+        Assert.Single(logs.Entries, e => e.Level == LogLevel.Warning && e.Text.Contains("\"Jens\""));
+
+        // Claiming the right origin does not help, the browser has written the other one into what is signed.
+        await RefusedAsync(await UseAsync(server, key, new Tamper { Origin = other }),
+            HttpStatusCode.Unauthorized, PasskeyEndpoints.Unknown);
+        Assert.Equal(2, logs.Entries.Count(e => e.Level == LogLevel.Warning));
+
+        // The authenticator would replace the passkey, so it is still excluded there.
+        var options = (await CeremonyAsync(await AskToAddAsync(At(admin, other)))).Options;
+        Assert.Single(options.GetProperty("excludeCredentials").EnumerateArray());
+    }
+
+    [Fact]
     public async Task Everybody_sees_and_deletes_only_their_own()
     {
         await using var server = new TestServer();
@@ -549,73 +619,142 @@ public class PasskeyTests
                     $"{url} {body}: {response.StatusCode}");
             }
 
-        var add = await CeremonyAsync(await AskToAddAsync(admin));
-        var signIn = await CeremonyAsync(await AskToSignInAsync(client));
         using var fresh = new SoftAuthenticator(Origin);
-        foreach (var broken in Broken(fresh.Create(add.Options)))
+        foreach (var broken in Broken(attestation: true))
         {
-            add = await CeremonyAsync(await AskToAddAsync(admin));
-            await RefusedAsync(await AddAsync(admin, add.Token, broken),
+            var add = await CeremonyAsync(await AskToAddAsync(admin));
+            await RefusedAsync(await AddAsync(admin, add.Token, broken(fresh.Create(add.Options))),
                 HttpStatusCode.BadRequest, PasskeyEndpoints.Unverified);
         }
-        foreach (var broken in Broken(key.Get(signIn.Options)))
+        foreach (var broken in Broken(attestation: false))
         {
-            signIn = await CeremonyAsync(await AskToSignInAsync(client));
-            await RefusedAsync(await SignInAsync(client, signIn.Token, broken),
+            var signIn = await CeremonyAsync(await AskToSignInAsync(client));
+            await RefusedAsync(await SignInAsync(client, signIn.Token, broken(key.Get(signIn.Options))),
                 HttpStatusCode.Unauthorized, PasskeyEndpoints.Unknown);
         }
         Assert.Single(await ListAsync(admin));
     }
 
-    /// <summary>A right answer with one thing broken at a time.</summary>
-    private static List<JsonNode?> Broken(JsonObject answer)
+    /// <summary>Ways to break one thing of a right answer.</summary>
+    private static List<Func<JsonObject, JsonNode?>> Broken(bool attestation)
     {
-        List<JsonNode?> all = [null, JsonValue.Create("x"), JsonValue.Create(5), new JsonArray(), new JsonObject()];
+        List<Func<JsonObject, JsonNode?>> all =
+        [
+            _ => null, _ => JsonValue.Create("x"), _ => JsonValue.Create(5), _ => new JsonArray(), _ => new JsonObject(),
+        ];
 
-        JsonObject With(Action<JsonObject> change)
+        void With(Action<JsonObject> change) => all.Add(answer =>
         {
-            var copy = answer.DeepClone().AsObject();
-            change(copy);
-            return copy;
-        }
+            change(answer);
+            return answer;
+        });
 
+        // The user handle may be missing, and transports do not matter.
+        string[] parts = attestation
+            ? ["clientDataJSON", "attestationObject"]
+            : ["clientDataJSON", "authenticatorData", "signature"];
         var garbage = new JsonNode?[] { null, "", "!!!", "AAAA", 5, SoftAuthenticator.Encode(new byte[37]) };
         foreach (var value in garbage)
         {
-            all.AddRange(answer["response"]!.AsObject()
-                .Select(p => p.Key)
-                // The user handle may be missing, and transports do not matter.
-                .Where(name => name is not ("userHandle" or "transports"))
-                .Select(name => With(c => c["response"]![name] = value?.DeepClone())));
-            all.Add(With(c => c["rawId"] = value?.DeepClone()));
+            foreach (var part in parts)
+                With(c => c["response"]![part] = value?.DeepClone());
+            With(c => c["rawId"] = value?.DeepClone());
         }
-        all.Add(With(c => c["response"] = null));
-        all.Add(With(c => c["type"] = "password"));
-        if (answer["response"]!["attestationObject"] is not null)
-            all.AddRange(BrokenAttestations().Select(a => With(c => c["response"]!["attestationObject"] = a)));
+        With(c => c["response"] = null);
+        With(c => c["type"] = "password");
+        if (attestation)
+        {
+            foreach (var broken in BrokenAttestations())
+                With(c => c["response"]!["attestationObject"] = broken);
+        }
+        else
+        {
+            foreach (var broken in BrokenAuthData())
+                With(c => c["response"]!["authenticatorData"] = SoftAuthenticator.Encode(broken));
+        }
         return all;
+    }
+
+    /// <summary>Authenticator data that breaks off, or has a public key that makes no sense.</summary>
+    private static IEnumerable<byte[]> BrokenAuthData()
+    {
+        // The right hash and the flags for user present, verified and "a credential follows".
+        byte[] head = [.. SHA256.HashData("archieve.example"u8), 0x45, 0, 0, 0, 1];
+        byte[] credential = [.. head, .. new byte[16], 0, 4, 1, 2, 3, 4];
+
+        yield return head[..36];
+        yield return head;
+        yield return [.. head, .. new byte[10]];
+        // An ID that is longer than the rest, and longer than any may be.
+        yield return [.. head, .. new byte[16], 0, 200, 1, 2, 3];
+        yield return [.. head, .. new byte[16], 0xFF, 0xFF, 1, 2, 3];
+        // No key, half a key, no map.
+        yield return credential;
+        yield return [.. credential, 0xA5, 0x01, 0x02];
+        yield return [.. credential, 0x05];
+
+        var x = new byte[32];
+        (int, object)[][] keys =
+        [
+            [],
+            [(1, 2)],
+            [(1, 99), (3, -7)],
+            [(1, 2), (3, -7)],
+            [(1, 2), (3, -7), (-1, 1), (-2, new byte[5]), (-3, x)],
+            [(1, 2), (3, -7), (-1, "P-256"), (-2, x), (-3, x)],
+            // Not a point of the curve.
+            [(1, 2), (3, -7), (-1, 1), (-2, x), (-3, x)],
+            [(1, 3), (3, -257)],
+            [(1, 3), (3, -257), (-1, 5), (-2, 5)],
+            [(1, 1), (3, -8), (-1, 6), (-2, new byte[3])],
+        ];
+        foreach (var key in keys)
+        {
+            var cbor = new CborWriter();
+            cbor.WriteStartMap(key.Length);
+            foreach (var (label, value) in key)
+            {
+                cbor.WriteInt32(label);
+                if (value is byte[] bytes)
+                    cbor.WriteByteString(bytes);
+                else if (value is string text)
+                    cbor.WriteTextString(text);
+                else
+                    cbor.WriteInt32((int)value);
+            }
+            cbor.WriteEndMap();
+            yield return [.. credential, .. cbor.Encode()];
+        }
+    }
+
+    private static string Attestation(string format, byte[] authData, bool statement)
+    {
+        var cbor = new CborWriter();
+        cbor.WriteStartMap(3);
+        cbor.WriteTextString("fmt");
+        cbor.WriteTextString(format);
+        cbor.WriteTextString("attStmt");
+        cbor.WriteStartMap(statement ? 1 : 0);
+        if (statement)
+        {
+            cbor.WriteTextString("x5c");
+            cbor.WriteInt32(1);
+        }
+        cbor.WriteEndMap();
+        cbor.WriteTextString("authData");
+        cbor.WriteByteString(authData);
+        cbor.WriteEndMap();
+        return SoftAuthenticator.Encode(cbor.Encode());
     }
 
     private static IEnumerable<string> BrokenAttestations()
     {
-        // Nested far too deeply, then a format that does not exist and one with a statement that makes no sense.
+        // Nested far too deeply, then formats that do not exist or have a statement that makes no sense.
         yield return SoftAuthenticator.Encode([.. Enumerable.Repeat((byte)0x81, 100_000), 0x00]);
         foreach (var format in new[] { "unknown", "packed", "tpm", "fido-u2f", "apple", "android-key" })
-        {
-            var cbor = new CborWriter();
-            cbor.WriteStartMap(3);
-            cbor.WriteTextString("fmt");
-            cbor.WriteTextString(format);
-            cbor.WriteTextString("attStmt");
-            cbor.WriteStartMap(1);
-            cbor.WriteTextString("x5c");
-            cbor.WriteInt32(1);
-            cbor.WriteEndMap();
-            cbor.WriteTextString("authData");
-            cbor.WriteByteString(new byte[37]);
-            cbor.WriteEndMap();
-            yield return SoftAuthenticator.Encode(cbor.Encode());
-        }
+            yield return Attestation(format, new byte[37], statement: true);
+        foreach (var authData in BrokenAuthData())
+            yield return Attestation("none", authData, statement: false);
     }
 
     [Theory]

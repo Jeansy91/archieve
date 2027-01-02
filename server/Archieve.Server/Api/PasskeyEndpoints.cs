@@ -9,9 +9,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
-public record PasskeyInfo(Guid Id, string Name, string RpId, DateTime CreatedAt, DateTime? LastUsedAt)
+public record PasskeyInfo(Guid Id, string Name, string Origin, DateTime CreatedAt, DateTime? LastUsedAt)
 {
-    public static PasskeyInfo From(Passkey p) => new(p.Id, p.Name, p.RpId, p.CreatedAt, p.LastUsedAt);
+    public static PasskeyInfo From(Passkey p) => new(p.Id, p.Name, p.Origin, p.CreatedAt, p.LastUsedAt);
 }
 
 /// <param name="Code">Time-based or recovery code, for accounts with two-factor sign-in.</param>
@@ -76,14 +76,16 @@ public static class PasskeyEndpoints
             && await TwoFactorEndpoints.CheckCodeAsync(user, body.Code, db, twoFactor) is { } problem)
             return problem;
 
-        var options = passkeys.CreationOptions(user, own.Where(p => p.RpId == passkeys.RpId).Select(p => p.CredentialId));
+        // Also those of other ports: an authenticator keeps one per RP ID and account, a second one replaces it.
+        var sameHost = own.Where(p => Passkeys.RpIdOf(p.Origin) == passkeys.RpId).Select(p => p.CredentialId);
+        var options = passkeys.CreationOptions(user, sameHost);
         var token = challenges.Add(new PasskeyCreation(passkeys.Origin, user.Id, options));
         return Results.Ok(new PasskeyOptions(token, JsonNode.Parse(options.ToJson())!));
     }
 
     private static async Task<IResult> Add(
         NewPasskey body, HttpContext http, ClaimsPrincipal principal, ArchieveDb db, PasskeyChallenges challenges,
-        TimeProvider time)
+        TimeProvider time, ILogger<Passkeys> logger)
     {
         // Checked first, so that a bad name does not use up the token.
         var name = body.Name?.Trim() ?? "";
@@ -106,19 +108,22 @@ public static class PasskeyEndpoints
             return Problems.Conflict(Known);
         if (await db.Passkeys.CountAsync(p => p.UserId == user) >= Passkey.MaxPerUser)
             return Problems.Conflict(TooMany);
+        if (await db.Users.FindAsync(user) is not { } account)
+            return Results.Unauthorized();
         var passkey = new Passkey
         {
             UserId = user,
             CredentialId = credential.Id,
             PublicKey = credential.PublicKey,
             SignCount = credential.SignCount,
-            RpId = passkeys.RpId,
+            Origin = passkeys.Origin,
             Name = name,
             CreatedAt = time.GetUtcNow().UtcDateTime,
         };
         db.Passkeys.Add(passkey);
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
+        logger.LogInformation("Passkey added for \"{Name}\".", account.Name);
         return Results.Ok(PasskeyInfo.From(passkey));
     }
 
@@ -140,7 +145,8 @@ public static class PasskeyEndpoints
 
     // No code is asked for: the authenticator has checked PIN or fingerprint.
     private static async Task<IResult> SignIn(
-        PasskeyCredentials body, HttpContext http, ArchieveDb db, PasskeyChallenges challenges, TimeProvider time)
+        PasskeyCredentials body, HttpContext http, ArchieveDb db, PasskeyChallenges challenges, TimeProvider time,
+        ILogger<Passkeys> logger)
     {
         if (Passkeys.For(http.Request) is not { } passkeys)
             return Problems.Invalid(NotPossible);
@@ -149,18 +155,22 @@ public static class PasskeyEndpoints
         if (Passkeys.Read<AuthenticatorAssertionRawResponse>(body.Credential) is not { RawId: { } credentialId } response)
             return Problems.Unauthorized(Unknown);
 
-        var passkey = await db.Passkeys.AsNoTracking()
-            .SingleOrDefaultAsync(p => p.CredentialId == credentialId && p.RpId == passkeys.RpId);
-        if (passkey is null
-            || await passkeys.VerifySignInAsync(response, challenge.Options, passkey, http.RequestAborted) is not { } count)
+        var passkey = await db.Passkeys.AsNoTracking().SingleOrDefaultAsync(p => p.CredentialId == credentialId);
+        if (passkey is null || await db.Users.FindAsync(passkey.UserId) is not { } user)
             return Problems.Unauthorized(Unknown);
+        // The origin has to be the stored one, see Passkeys.For.
+        if (passkey.Origin != passkeys.Origin
+            || await passkeys.VerifySignInAsync(response, challenge.Options, passkey, http.RequestAborted) is not { } count)
+        {
+            logger.LogWarning("A sign-in with a passkey of \"{Name}\" did not pass the check.", user.Name);
+            return Problems.Unauthorized(Unknown);
+        }
 
         var now = time.GetUtcNow().UtcDateTime;
         // Nothing if it was deleted or used meanwhile.
         var changed = await db.Passkeys.Where(p => p.Id == passkey.Id && p.SignCount == passkey.SignCount)
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.SignCount, (long)count).SetProperty(p => p.LastUsedAt, now));
-        var user = await db.Users.FindAsync(passkey.UserId);
-        if (changed != 1 || user is null)
+        if (changed != 1)
             return Problems.Unauthorized(Unknown);
 
         await SessionAuth.SignInAsync(http, db, user, now);

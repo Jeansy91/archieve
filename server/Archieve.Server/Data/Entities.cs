@@ -49,8 +49,8 @@ public class Passkey
     /// <summary>The authenticator's counter, which stays 0 for many of them.</summary>
     public long SignCount { get; set; }
 
-    /// <summary>The host name it was made for. It works under no other one.</summary>
-    public required string RpId { get; init; }
+    /// <summary>The page it was made on, as browsers send it in "Origin". It works under no other one.</summary>
+    public required string Origin { get; init; }
 
     public required string Name { get; init; }
     public DateTime CreatedAt { get; init; }

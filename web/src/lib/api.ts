@@ -35,8 +35,8 @@ export interface RecoveryCodes {
 export interface Passkey {
   id: string;
   name: string;
-  /** The host name it works under. */
-  rpId: string;
+  /** The page it works on, like location.origin: scheme, host name and port. */
+  origin: string;
   createdAt: string;
   lastUsedAt: string | null;
 }

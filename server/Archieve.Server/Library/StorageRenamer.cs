@@ -15,6 +15,7 @@ public record Renamed(Guid GameId, string Title, string Kind, List<NameChange> N
 /// <param name="Message">German, shown as it is.</param>
 public record NotRenamed(Guid GameId, string Title, string Kind, string Message);
 
+/// <summary>What one request did.</summary>
 /// <param name="UndoId">Null if there is nothing to undo, and after an undo.</param>
 public record RenameResult(Guid? UndoId, List<Renamed> Renamed, List<NotRenamed> Failed, StorageReport Report);
 

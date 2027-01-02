@@ -49,6 +49,7 @@ public class StorageRenamer(
 
     private sealed class Refused(string message) : Exception(message);
 
+    /// <summary>Renames what still fits the proposals of the current rules.</summary>
     /// <returns>Null while a scan is running.</returns>
     public async Task<RenameResult?> RenameAsync(List<Renaming> wanted)
     {
@@ -77,6 +78,7 @@ public class StorageRenamer(
         }
     }
 
+    /// <summary>Takes one earlier request back.</summary>
     /// <returns>Not known: never there or used up. No result while a scan is running.</returns>
     public async Task<(bool IsKnown, RenameResult? Result)> UndoAsync(Guid undoId)
     {
@@ -181,11 +183,10 @@ public class StorageRenamer(
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
-        var wanted = new List<(Guid, string, string)>();
-        foreach (var game in await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync())
-            if (StorageCheck.FolderTarget(rules, game) is { } target && IsFolder(game.Folder))
-                wanted.Add((game.Id, StorageCheck.Split(game.Folder).Root, target));
-        return wanted;
+        var games = await db.Games.AsNoTracking().Where(g => !g.IsMissing).ToListAsync();
+        return [.. games.Select(g => (Game: g, Target: StorageCheck.FolderTarget(rules, g)))
+            .Where(g => g.Target is not null && IsFolder(g.Game.Folder))
+            .Select(g => (g.Game.Id, StorageCheck.Split(g.Game.Folder).Root, g.Target!))];
     }
 
     private bool IsFolder(string key)

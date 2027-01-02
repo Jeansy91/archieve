@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Library;
 
+/// <summary>A game as a scan finds it in a games folder.</summary>
 /// <param name="Name">The title and perhaps the edition, still as the folder or file spells them.</param>
 /// <param name="Media">What lies next to the game itself.</param>
 /// <param name="IsGog">See <see cref="GogCheck"/>.</param>

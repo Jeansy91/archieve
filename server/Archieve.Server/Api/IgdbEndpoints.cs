@@ -7,6 +7,7 @@ namespace Archieve.Server.Api;
 /// <param name="Problem">Why IGDB is not asked although there is an access, or null.</param>
 public record IgdbInfo(string? ClientId, bool HasSecret, string? Problem);
 
+/// <summary>New access data for IGDB.</summary>
 /// <param name="ClientId">Empty switches IGDB off and deletes the secret.</param>
 /// <param name="ClientSecret">Empty keeps the stored one, as long as the client ID stays.</param>
 public record IgdbChange(string? ClientId, string? ClientSecret)

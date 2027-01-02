@@ -61,7 +61,7 @@ public static class ExtraEndpoints
                 return Task.FromResult(Problems.NotFound("Dieses Extra gibt es nicht."));
             http.Response.Headers.CacheControl = "private, no-cache";
             return Task.FromResult(Results.File(
-                new FileStream(found.File.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, useAsync: true),
+                GameFiles.OpenShared(found.File),
                 found.Type,
                 // With a name, the browser saves the file. What it cannot show is never opened in the page.
                 fileDownloadName: download || found.View is null ? found.File.Name : null,

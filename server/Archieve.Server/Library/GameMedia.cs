@@ -426,12 +426,12 @@ public partial class GameMedia(
             {
                 var written = new List<FileInfo>();
                 for (var i = 0; i < game.PictureCount; i++)
-                    if (await CopyBackAsync($"{i}", isArchive ? $"{prefix}-screenshot-{i + 1:00}" : Path.Combine(Screenshots, $"{i + 1:00}")) is { } file)
+                    if (await CopyBackAsync($"{i}", isArchive ? $"{prefix}-screenshot-{i + 1:00}" : Path.Join(Screenshots, $"{i + 1:00}")) is { } file)
                         written.Add(file);
                 if (written.Count > 0)
                     game.PicturesSource = SourceOf(written);
             }
-            await WriteNfoAsync(game, files.Nfo ?? new FileInfo(Path.Combine(root, isArchive ? prefix + ".nfo" : NfoName)));
+            await WriteNfoAsync(game, files.Nfo ?? new FileInfo(Path.Join(root, isArchive ? prefix + ".nfo" : NfoName)));
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -450,7 +450,7 @@ public partial class GameMedia(
             if (store.Open(game.Id, stored) is not { } picture)
                 return null;
             await using var content = picture.Content;
-            var target = Path.Combine(root, name + PictureStore.ExtensionFor(picture.Type));
+            var target = Path.Join(root, name + PictureStore.ExtensionFor(picture.Type));
             // The folder of the game itself is never created: it may just be gone for the moment.
             if (Directory.Exists(root) && Path.GetDirectoryName(target) is { } parent && parent != root)
                 Directory.CreateDirectory(parent);
@@ -487,7 +487,7 @@ public partial class GameMedia(
     /// <summary>Written next to the target first, so that a crash never leaves half a file under its name.</summary>
     private static async Task ReplaceAsync(string target, Stream content, bool overwrite)
     {
-        var draft = Path.Combine(Path.GetDirectoryName(target)!, $".archieve-{Guid.NewGuid():N}.tmp");
+        var draft = Path.Join(Path.GetDirectoryName(target)!, $".archieve-{Guid.NewGuid():N}.tmp");
         try
         {
             await using (var file = new FileStream(draft, FileMode.CreateNew))

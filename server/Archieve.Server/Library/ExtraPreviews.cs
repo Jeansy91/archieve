@@ -17,7 +17,7 @@ public class ExtraPreviews(string folder, ILogger<ExtraPreviews> logger)
     public async Task<byte[]?> GetAsync(FileInfo file, bool isMusic, bool large, CancellationToken ct)
     {
         // Only the small ones are stored: there are many on a page and they take little space.
-        var stored = Path.Combine(folder, Convert.ToHexStringLower(
+        var stored = Path.Join(folder, Convert.ToHexStringLower(
             SHA256.HashData(Encoding.UTF8.GetBytes($"{file.FullName}|{GameFiles.VersionOf(file)}"))) + ".webp");
         if (!large && File.Exists(stored))
             return await File.ReadAllBytesAsync(stored, ct);

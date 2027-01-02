@@ -35,6 +35,7 @@ public interface IDetailsSource
     Task<List<byte[]>> FindScreenshotsAsync(Candidate entry, bool former, CancellationToken ct);
 }
 
+/// <summary>What one source says about a game.</summary>
 /// <param name="Former">The German description as Archieve made it before, to recognise texts that nobody edited.</param>
 /// <param name="Names">What the shop calls the game, in German and English.</param>
 public record GameDetails(

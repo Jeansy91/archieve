@@ -149,19 +149,20 @@ public class WishList(
         // Fulfilled by a game that is gone again.
         var gone = same.Where(w => w.State == Wish.Done && w.GameId is { } id && games.All(g => g.Id != id)).ToList();
         var existing = same.Except(gone).FirstOrDefault();
-        if (existing is null && found is null)
+        var wanted = found?.Entry ?? (existing is null ? null : EntryOf(existing));
+        if (wanted is null)
             return null;
 
-        var (owned, game) = Find(found?.Entry ?? EntryOf(existing!), games, existing?.NotGames);
-        if (owned == Owned.Yes)
-            return Refuse(game!.IsReady
+        var (owned, game) = Find(wanted, games, existing?.NotGames);
+        if (owned == Owned.Yes && game is not null)
+            return Refuse(game.IsReady
                 ? $"„{game.Title}“ ist schon in der Bibliothek."
                 : $"„{game.Title}“ liegt schon auf dem Server und wird noch vorbereitet.");
         if (existing is { State: Wish.Declined })
             return Refuse("Dieser Wunsch wurde abgelehnt." + (existing.Reason is null ? "" : $" Begründung: {existing.Reason}"));
         if (existing is { State: Wish.Done })
             return Refuse("Dieser Wunsch ist schon erfüllt.");
-        if (existing?.Users.Any(u => u.UserId == user) == true)
+        if (existing is not null && existing.Users.Any(u => u.UserId == user))
             return new Wished(existing.Id, null);
         if ((existing is null || existing.State == Wish.Open)
             && all.Count(w => w.State == Wish.Open && w.Users.Any(u => u.UserId == user)) >= MaxOpen)
@@ -323,6 +324,7 @@ public class WishList(
             return (IResult?)null;
         });
 
+    /// <summary>Deletes a user along with the open wishes that only they had.</summary>
     /// <returns>False if there is no such user.</returns>
     public Task<bool> DeleteUserAsync(Guid user) =>
         LockedAsync(async db =>
@@ -399,7 +401,7 @@ public class WishList(
     // Only these columns, so that nothing changed meanwhile is undone.
     private async Task SavePriceAsync(ArchieveDb db, Guid id, StorePrice? price)
     {
-        var (cents, currency, now) = (price?.Cents, price?.Currency, (DateTime?)time.GetUtcNow().UtcDateTime);
+        var (cents, currency, now) = (price?.Cents, price?.Currency, time.GetUtcNow().UtcDateTime);
         await db.Wishes.Where(w => w.Id == id).ExecuteUpdateAsync(s => s
             .SetProperty(w => w.PriceCents, cents)
             .SetProperty(w => w.PriceCurrency, currency)

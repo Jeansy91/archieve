@@ -96,13 +96,13 @@ public partial class SetupTests
         await using var before = new TestServer();
         await before.CreateAdminAsync();
         before.Services.GetRequiredService<Backups>().Save();
-        var backup = Assert.Single(Directory.GetFiles(Path.Combine(before.Data, "backups"), "*.db"));
+        var backup = Assert.Single(Directory.GetFiles(Path.Join(before.Data, "backups"), "*.db"));
 
         var logs = new Log();
         await using var server = new TestServer(logs: logs);
-        var folder = Directory.CreateDirectory(Path.Combine(server.Data, "backups")).FullName;
-        File.Copy(backup, Path.Combine(folder, Path.GetFileName(backup)));
-        await File.WriteAllTextAsync(Path.Combine(server.Data, "archieve.db"), new string('x', 5000), Ct);
+        var folder = Directory.CreateDirectory(Path.Join(server.Data, "backups")).FullName;
+        File.Copy(backup, Path.Join(folder, Path.GetFileName(backup)));
+        await File.WriteAllTextAsync(Path.Join(server.Data, "archieve.db"), new string('x', 5000), Ct);
 
         var client = server.CreateClient();
         Assert.Contains("restored", logs.ToString());

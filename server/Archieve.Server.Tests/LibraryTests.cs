@@ -15,9 +15,9 @@ public class LibraryTests
 
     private static void AddGame(TestServer server, string folder, int size = 10)
     {
-        var path = Path.Combine(server.Games, folder, "daten");
+        var path = Path.Join(server.Games, folder, "daten");
         Directory.CreateDirectory(path);
-        File.WriteAllBytes(Path.Combine(path, "setup.exe"), new byte[size]);
+        File.WriteAllBytes(Path.Join(path, "setup.exe"), new byte[size]);
     }
 
     private static async Task<ScanResult> ScanAsync(HttpClient admin)
@@ -45,10 +45,10 @@ public class LibraryTests
         AddGame(server, "Anno 1404");
         // A version, so that the games can be released.
         foreach (var folder in new[] { "Die_Säulen_der_Erde", "Anno 1404" })
-            File.WriteAllBytes(Path.Combine(server.Games, folder, "v1.0.zip"), []);
+            File.WriteAllBytes(Path.Join(server.Games, folder, "v1.0.zip"), []);
         AddGame(server, ".versteckt");
         AddGame(server, "@eaDir");
-        File.WriteAllText(Path.Combine(server.Games, "liesmich.txt"), "kein Spiel");
+        File.WriteAllText(Path.Join(server.Games, "liesmich.txt"), "kein Spiel");
 
         Assert.Empty(await ReadyAsync(member));
         Assert.Equal(new ScanResult(2, 0, 2), await ScanAsync(admin));
@@ -73,9 +73,9 @@ public class LibraryTests
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
         AddGame(server, "Anno 1404");
-        File.WriteAllBytes(Path.Combine(server.Games, $"Gothic_II_(Gold_Edition){extension}"), new byte[30]);
-        File.WriteAllBytes(Path.Combine(server.Games, "gothic_ii_(gold_edition).jpg"), FakeWeb.Picture);
-        File.WriteAllBytes(Path.Combine(server.Games, $"._Portal{extension}"), new byte[5]);
+        File.WriteAllBytes(Path.Join(server.Games, $"Gothic_II_(Gold_Edition){extension}"), new byte[30]);
+        File.WriteAllBytes(Path.Join(server.Games, "gothic_ii_(gold_edition).jpg"), FakeWeb.Picture);
+        File.WriteAllBytes(Path.Join(server.Games, $"._Portal{extension}"), new byte[5]);
 
         Assert.Equal(new ScanResult(2, 0, 2), await ScanAsync(admin));
         var game = (await GamesAsync(admin)).Single(g => g.Title != "Anno 1404");
@@ -83,7 +83,7 @@ public class LibraryTests
         Assert.Equal(FakeWeb.Picture, await admin.GetByteArrayAsync(game.Cover, Ct));
 
         Assert.Equal(new ScanResult(0, 0, 2), await ScanAsync(admin));
-        File.Delete(Path.Combine(server.Games, $"Gothic_II_(Gold_Edition){extension}"));
+        File.Delete(Path.Join(server.Games, $"Gothic_II_(Gold_Edition){extension}"));
         Assert.Equal(new ScanResult(0, 1, 1), await ScanAsync(admin));
     }
 
@@ -110,7 +110,7 @@ public class LibraryTests
         await ScanAsync(admin);
         var before = Assert.Single(await GamesAsync(admin));
 
-        Directory.Delete(Path.Combine(server.Games, "Anno 1404"), recursive: true);
+        Directory.Delete(Path.Join(server.Games, "Anno 1404"), recursive: true);
         Assert.Equal(new ScanResult(0, 1, 0), await ScanAsync(admin));
         Assert.Equal(new ScanResult(0, 0, 0), await ScanAsync(admin));
         Assert.Empty(await GamesAsync(admin));
@@ -139,7 +139,7 @@ public class LibraryTests
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
         AddGame(server, "Anno 1404", 10);
-        Directory.CreateSymbolicLink(Path.Combine(server.Games, "Anno 1404", "kreis"), server.Games);
+        Directory.CreateSymbolicLink(Path.Join(server.Games, "Anno 1404", "kreis"), server.Games);
 
         await ScanAsync(admin);
         Assert.Equal(10, Assert.Single(await GamesAsync(admin)).Size);
@@ -196,7 +196,7 @@ public class LibraryTests
             foreach (var game in db.Games)
             {
                 // The earlier version did not write it.
-                File.Delete(Path.Combine(server.Games, game.Folder, "game.nfo"));
+                File.Delete(Path.Join(server.Games, game.Folder, "game.nfo"));
                 game.NfoVersion = null;
                 game.Edition = game.Title == "Portal" ? "Von Hand" : null;
                 (game.Title, game.Year) = (game.Folder, null);
@@ -242,10 +242,10 @@ public class LibraryTests
         var admin = await server.CreateAdminAsync();
         AddGame(server, "Anno 1404");
         // The same name in two folders is two games.
-        var first = Directory.CreateDirectory(Path.Combine(server.MoreGames, "gog", "Anno 1404")).FullName;
-        File.WriteAllBytes(Path.Combine(first, "v2.0.7z"), new byte[30]);
-        var second = Directory.CreateDirectory(Path.Combine(server.MoreGames, "Alte Spiele")).FullName;
-        File.WriteAllBytes(Path.Combine(second, "Gothic (2001).zip"), new byte[40]);
+        var first = Directory.CreateDirectory(Path.Join(server.MoreGames, "gog", "Anno 1404")).FullName;
+        File.WriteAllBytes(Path.Join(first, "v2.0.7z"), new byte[30]);
+        var second = Directory.CreateDirectory(Path.Join(server.MoreGames, "Alte Spiele")).FullName;
+        File.WriteAllBytes(Path.Join(second, "Gothic (2001).zip"), new byte[40]);
         Assert.Equal(new ScanResult(3, 0, 3), await ScanAsync(admin));
         Assert.Equal(new ScanResult(0, 0, 3), await ScanAsync(admin));
 
@@ -274,7 +274,7 @@ public class LibraryTests
     {
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
-        var path = Path.Combine(server.Games, "Gothic", file);
+        var path = Path.Join(server.Games, "Gothic", file);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllBytesAsync(path, new byte[10], Ct);
         Assert.Equal(expected, await IsGogAsync(admin));
@@ -297,8 +297,8 @@ public class LibraryTests
         BitConverter.TryWriteBytes(program.AsSpan(entry), 1000);
         BitConverter.TryWriteBytes(program.AsSpan(entry + 4), 500);
         System.Text.Encoding.ASCII.GetBytes(signer).CopyTo(program, 1100);
-        Directory.CreateDirectory(Path.Combine(server.Games, "Gothic"));
-        await File.WriteAllBytesAsync(Path.Combine(server.Games, "Gothic", "Gothic Setup.exe"), program, Ct);
+        Directory.CreateDirectory(Path.Join(server.Games, "Gothic"));
+        await File.WriteAllBytesAsync(Path.Join(server.Games, "Gothic", "Gothic Setup.exe"), program, Ct);
         Assert.Equal(expected, await IsGogAsync(admin));
     }
 
@@ -307,7 +307,7 @@ public class LibraryTests
     {
         await using var server = new TestServer();
         var admin = await server.CreateAdminAsync();
-        await using (var zip = await ZipFile.OpenAsync(Path.Combine(server.Games, "Gothic.zip"), ZipArchiveMode.Create, Ct))
+        await using (var zip = await ZipFile.OpenAsync(Path.Join(server.Games, "Gothic.zip"), ZipArchiveMode.Create, Ct))
             zip.CreateEntry("Gothic/goggame-1207658718.info");
         Assert.True(await IsGogAsync(admin));
     }

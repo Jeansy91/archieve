@@ -2,6 +2,7 @@ using System.Text.Json;
 
 namespace Archieve.Server.Library;
 
+/// <summary>The settings of the AI that writes the descriptions.</summary>
 /// <param name="Provider">One of <see cref="AiSettings.Providers"/>, or null if no AI writes.</param>
 /// <param name="Address">Only for "other".</param>
 public record AiConfig(string? Provider, string? Address, string Model, string? Key)

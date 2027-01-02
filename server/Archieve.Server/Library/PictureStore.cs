@@ -62,17 +62,26 @@ public class PictureStore(string folder)
             return null;
         }
 
-        var start = new byte[12];
-        file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
-        file.Position = 0;
-        if (TypeOf(start) is { } type)
-            return (file, type);
+        // The caller gets the file only if it is a picture.
+        try
+        {
+            var start = new byte[12];
+            file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            file.Position = 0;
+            if (TypeOf(start) is { } type)
+                return (file, type);
+        }
+        catch (Exception)
+        {
+            file.Dispose();
+            throw;
+        }
         file.Dispose();
         return null;
     }
 
     private string PathFor(Guid game, string? name) =>
-        Path.Combine(folder, name is null ? $"{game}" : $"{game}-{name}");
+        Path.Join(folder, name is null ? $"{game}" : $"{game}-{name}");
 
     // Judged by content, because a file name can promise anything.
     public static string? TypeOf(ReadOnlySpan<byte> content) => content switch

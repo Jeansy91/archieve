@@ -8,15 +8,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Archieve.Server.Api;
 
+/// <summary>A game as the library grid shows it.</summary>
 /// <param name="Cover">Address of the picture, or null. It changes with the picture, so browsers can keep it.</param>
 /// <param name="Picture">Address of the large picture, or null.</param>
 public record GameInfo(
     Guid Id, string Title, string? Edition, string? Genre, int? Year, long Size, DateTime AddedAt, string? Cover, string? Picture);
 
+/// <summary>The library as it is right now.</summary>
 /// <param name="CoversLoading">More covers are on their way, so it is worth asking again.</param>
 /// <param name="CoverProblem">For admins only.</param>
 public record LibraryInfo(List<GameInfo> Games, bool CoversLoading, string? CoverProblem);
 
+/// <summary>Everything the page of one game shows.</summary>
 /// <param name="Pictures">Addresses, the first one is the large picture.</param>
 /// <param name="Logo">Address of the lettering with a transparent background, or null.</param>
 /// <param name="Description">Markdown in the user's language, or in the other one if that is missing.</param>
@@ -51,12 +54,15 @@ public record StartFiles(string? Windows, string? Linux, string? Mac);
 
 public record StartEntryChange(string? Path, string? Name = null, string? Arguments = null);
 
+/// <summary>The new start entries of one system.</summary>
 /// <param name="Entries">All entries of one system, the default first. Empty removes them.</param>
 public record StartEntriesChange(List<StartEntryChange?>? Entries);
 
+/// <summary>A new edition for a game.</summary>
 /// <param name="Edition">Empty or null removes it.</param>
 public record EditionChange(string? Edition);
 
+/// <summary>A description written by an admin, in one language.</summary>
 /// <param name="Description">Markdown. Empty or null brings back the one that was found online.</param>
 /// <param name="Language">"de" or "en". Null means "de".</param>
 public record DescriptionChange(string? Description, string? Language = null);

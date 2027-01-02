@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import LanguageCard from "../LanguageCard.vue";
+import PasskeyCard from "../PasskeyCard.vue";
 import TwoFactorCard from "../TwoFactorCard.vue";
 import StatusNote from "../StatusNote.vue";
 import { useAction } from "../lib/action";
@@ -50,5 +51,6 @@ const submit = () => {
       </form>
     </section>
     <TwoFactorCard />
+    <PasskeyCard />
   </main>
 </template>

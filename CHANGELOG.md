@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Server
 
+- Sign in with a [passkey](docs/user/account.md#passkeys) instead of password and code, in the browser. This needs HTTPS and an address with a name.
 - Everybody can protect their account with a [two-factor sign-in](docs/user/account.md#two-factor-sign-in): a code from an authenticator app in addition to the password, with recovery codes. Admins can [reset it for others](docs/admin/users.md#lost-phone), and a command on the server helps the only admin.
 - **Verwaltung** > **Spieldateien**: set [rules for how versions are stored](docs/admin/versions.md#rules-and-check) and see what deviates. Names of game folders and versions that do not fit can be [corrected with a click](docs/admin/versions.md#correcting-names), one by one or all at once.
 - Wikipedia is no longer a source. Wikidata is still asked, to find games that are called differently at Steam or GOG. For existing games, entries of Wikipedia and Wikidata are removed, and a game with no entry left is searched again. If nothing certain is found, it is missing from the library until an admin matches it. Texts taken directly from Wikipedia disappear or are replaced by texts of the shops. Your own texts and texts by an AI stay, the latter with their link to Wikipedia until they are written anew.

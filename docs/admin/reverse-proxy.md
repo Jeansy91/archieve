@@ -1,6 +1,6 @@
 # Reverse proxy and HTTPS
 
-At home, `http://<your-server>:8080` is enough. For access from outside, use a VPN or a reverse proxy with HTTPS. Archieve has no HTTPS of its own.
+At home, `http://<your-server>:8080` is enough. For access from outside, use a VPN or a reverse proxy with HTTPS. Archieve has no HTTPS of its own. [Passkeys](../user/account.md#passkeys) need HTTPS and an address with a name, at home too.
 
 ## Tell Archieve about the proxy
 

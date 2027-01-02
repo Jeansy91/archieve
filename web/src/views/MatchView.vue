@@ -51,11 +51,11 @@ watch(markedSources, (now, before) => {
   now.forEach(previews.load);
 });
 
-/** What the marked entries offer, each picture once, those of the shops before SteamGridDB. */
+/** What the marked entries offer, each picture once, those of SteamGridDB first, as the automatic choice takes them. */
 const offers = computed(() => {
   const all: Record<PictureKind, Map<string, PictureOffer>> = { cover: new Map(), banner: new Map(), logo: new Map(), screenshots: new Map() };
   const found = markedSources.value.flatMap((source) => previews.states.get(source)?.data?.pictures ?? []);
-  found.sort((a, b) => Number(a.shop === "SteamGridDB") - Number(b.shop === "SteamGridDB"));
+  found.sort((a, b) => Number(b.shop === "SteamGridDB") - Number(a.shop === "SteamGridDB"));
   for (const p of found) if (!all[p.kind].has(p.id)) all[p.kind].set(p.id, p);
   return all;
 });

@@ -47,7 +47,7 @@ public record EntryPreview(string? De, string? En, List<PreviewPicture> Pictures
 
 /// <summary>A picture that an entry offers.</summary>
 /// <param name="Id">The same for the same picture, whichever entry shows it.</param>
-/// <param name="Shop">"Steam", "GOG" or "SteamGridDB".</param>
+/// <param name="Shop">"Steam", "GOG", "IGDB" or "SteamGridDB".</param>
 /// <param name="Title">What the entry is called.</param>
 /// <param name="Preview">Address on this server, because the page loads no pictures from elsewhere.</param>
 public record PreviewPicture(string Id, string Kind, string Shop, string Title, string Preview);
@@ -73,7 +73,7 @@ public static class MatchEndpoints
     {
         if (await FindAsync(id, db, ct) is not { } game)
             return NoGame();
-        var result = await matcher.DecideAsync(game, ct);
+        var result = await matcher.DecideAsync(game, ct, forAdmin: true);
         var candidates = result.Candidates;
         var failed = result.Failed;
         var offered = GameMatcher.WithWikipedia(game, candidates);
@@ -86,7 +86,7 @@ public static class MatchEndpoints
                 (entry, var missing) = await matcher.ByIdAsync(game, link.Source, ct);
                 failed = [.. failed.Union(missing)];
                 if (entry is not null && link.Source == game.DetailsSource)
-                    candidates = [.. candidates.Take(11).Append(entry).OrderBy(c => !c.Fits)];
+                    candidates = [.. candidates.Where((c, i) => i < 11 || c.Igdb is not null).Append(entry).OrderBy(c => !c.Fits)];
             }
             // An assigned entry is never left out, also while its website does not answer.
             if (entry is null)
@@ -118,7 +118,7 @@ public static class MatchEndpoints
             return problem;
         if (await FindAsync(id, db, ct) is not { } game)
             return NoGame();
-        var result = await matcher.FindAsync(game, term, ct);
+        var result = await matcher.FindAsync(game, term, ct, forAdmin: true);
         return Results.Ok(new CandidateSearch(
             [.. GameMatcher.WithWikipedia(game, result.Candidates).Select(c => Info(c, matcher))], ProblemOf(result.Failed)));
     }
@@ -180,7 +180,7 @@ public static class MatchEndpoints
         if (texts.Distinct().Count() < texts.Count || pictures.Distinct().Count() < pictures.Count)
             return Problems.Invalid("Wähle jeden Eintrag nur einmal.");
         if (pictures.Any(s => s!.StartsWith("wikidata:", StringComparison.Ordinal)))
-            return Problems.Invalid("Wikipedia liefert keine Bilder. Wähle dafür einen Eintrag bei Steam oder GOG.");
+            return Problems.Invalid("Wikipedia liefert keine Bilder. Wähle dafür einen Eintrag bei Steam, GOG oder IGDB.");
 
         var chosen = new Dictionary<string, List<ChosenPicture>>();
         if (choosesPictures && body.Picks is not null)
@@ -224,14 +224,15 @@ public static class MatchEndpoints
     }
 
     private static async Task<IResult> Picture(
-        string source, HttpContext http, GameMatcher matcher, SteamStore steam, GogCatalog gog, CancellationToken ct)
+        string source, HttpContext http, GameMatcher matcher, SteamStore steam, GogCatalog gog, Igdb igdb,
+        CancellationToken ct)
     {
         var missing = Problems.NotFound("Dieses Bild gibt es nicht.");
         if (!GameMatcher.IsSource(source))
             return missing;
         if (!matcher.ShownPictures.TryGetValue(source, out var picture))
         {
-            picture = await ShopPicture.LoadAsync(source, matcher.PictureOf(source), steam, gog, ct);
+            picture = await ShopPicture.LoadAsync(source, matcher.PictureOf(source), steam, gog, igdb, ct);
             if (picture is null)
                 return missing;
             if (matcher.ShownPictures.Count >= CachedPictures)

@@ -38,7 +38,7 @@ const unmatched = computed(() => games.value.filter(isUnmatched));
 const ready = computed(() => games.value.filter((g) => g.state === "ready"));
 const uninstallable = computed(() => games.value.filter((g) => !isUnmatched(g) && g.state !== "ready"));
 const tabs = computed(() => [
-  { key: "zuordnung" as const, count: unmatched.value.length, title: "Nicht zugeordnet", text: "Steam, GOG oder Wikipedia fehlt" },
+  { key: "zuordnung" as const, count: unmatched.value.length, title: "Nicht zugeordnet", text: "Kein sicherer Eintrag" },
   { key: "installation" as const, count: uninstallable.value.length, title: "Ohne Installation", text: "Zugeordnet, aber noch nicht installierbar" },
   { key: "bibliothek" as const, count: ready.value.length, title: "In der Bibliothek", text: "Für alle sichtbar" },
 ]);

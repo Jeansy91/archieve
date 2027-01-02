@@ -9,6 +9,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Server
 
 - Signing out asks for confirmation first
+- Admins can add [IGDB as a further source](docs/admin/metadata.md#igdb) under **Verwaltung** > **Quellen**. It helps with uncertain games and brings English texts and pictures.
 - In windows over the page, the buttons sit at the bottom right with the main one last, and actions inside the content are underlined words
 - The library shows only [games that are ready to install](docs/admin/games-folder.md#from-folder-to-library): matched, with a 7z, ZIP or unpacked version whose start file an admin has confirmed. Games with only an installer from GOG wait until the client can run it.
 - Everything admins do is in an area of its own, **Verwaltung**: an overview of what is to do, games, wishes, users and AI. The library and the pages of games have no buttons for editing any more, only one link for admins.

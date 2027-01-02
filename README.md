@@ -64,7 +64,7 @@ Covers, texts and a readable <code>game.nfo</code> lie next to each game. Game f
 <br><br>
 <b>A page for every game</b>
 <br><br>
-Pictures and descriptions from Steam, GOG and Wikipedia, in German or English. You correct what does not fit.
+Pictures and descriptions from Steam, GOG and Wikipedia, in German or English, and from IGDB if you set it up. You correct what does not fit.
 <br><br>
 <a href="docs/admin/metadata.md">Covers, details and matching</a>
 <br><br>
@@ -130,7 +130,7 @@ Invite others with a link. Everybody has an account, only admins edit.
 | **Library** | Shows only games that are identified and ready to install, the rest waits for admins in an [area of its own](docs/admin/games-folder.md#from-folder-to-library) |
 | **Folders** | [Any number](docs/admin/games-folder.md#more-folders), with title, edition and year from the name |
 | **GOG** | Games from GOG are recognized by their files |
-| **Covers** | From the folder, SteamGridDB, Steam or GOG, otherwise a drawing |
+| **Covers** | From the folder, SteamGridDB, Steam or GOG, IGDB if set up, otherwise a drawing |
 | **Descriptions** | [Optionally written by an AI](docs/admin/ai-texts.md) of your choice, compared with the sources before they are saved |
 | **Search** | The best match shown large, filters by genre |
 | **Wishes** | Users [wish for missing games](docs/user/wishes.md), admins decide, and Archieve ticks them off when the game is in the library |
@@ -276,7 +276,7 @@ Accounts are the only thing that exists solely in the database. It is copied eve
 
 ## Privacy
 
-There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG, Wikidata and Wikipedia, and to SteamGridDB if you set a key. An AI gets titles and the texts found only if you set one up. More: [privacy and security](docs/admin/privacy.md).
+There is no telemetry. To find covers and texts, your server sends the titles of your games to Steam, GOG, Wikidata and Wikipedia, and to SteamGridDB if you set a key. If you set up IGDB, it gets titles and search texts, and Twitch the access data. An AI gets titles and the texts found only if you set one up. More: [privacy and security](docs/admin/privacy.md).
 
 ## Planned
 
@@ -306,4 +306,4 @@ Archieve is free. If it is useful to you, you can support its development.
 
 Archieve is licensed under the [GNU Affero General Public License v3.0](LICENSE). Libraries under other licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Archieve is not affiliated with Valve, GOG, SteamGridDB, Wikimedia or any other company named here. It contains no games. Share games only with people who are allowed to use them.
+Archieve is not affiliated with Valve, GOG, SteamGridDB, Wikimedia, IGDB, Twitch or any other company named here. It contains no games. Share games only with people who are allowed to use them.

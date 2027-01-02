@@ -34,7 +34,7 @@ services:
 
 | Pfad | Inhalt |
 |---|---|
-| `/data` | Datenbank, Sicherungen, Cover, Schlüssel der KI. Das ist das Volume `archieve-data`. |
+| `/data` | Datenbank, Sicherungen, Cover, Schlüssel der KI, Zugang zu IGDB. Das ist das Volume `archieve-data`. |
 | `/games` | dein Spieleordner |
 | `/more-games/<name>` | [weitere Spieleordner](games-folder.md#weitere-ordner) |
 
@@ -42,4 +42,4 @@ Bindest du für `/data` einen eigenen Ordner ein, muss er dem Nutzer 1654 gehör
 
 ## In der Weboberfläche
 
-Die [KI](ai-texts.md) richtest du unter **Verwaltung** > **KI** ein. Alles zu einem einzelnen Spiel steht unter **Verwaltung** > **Spiele** oder in seiner [`game.nfo`](metadata.md#gamenfo).
+Die [KI](ai-texts.md) richtest du unter **Verwaltung** > **KI** ein, [IGDB](metadata.md#igdb) unter **Verwaltung** > **Quellen**. Alles zu einem einzelnen Spiel steht unter **Verwaltung** > **Spiele** oder in seiner [`game.nfo`](metadata.md#gamenfo).

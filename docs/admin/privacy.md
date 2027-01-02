@@ -11,6 +11,8 @@ There is no telemetry, no account with us and no cloud. Your browser and the cli
 | Steam, GOG | for prices of wishes, at most once a day | the number or title of the game |
 | Wikidata, Wikipedia | for each game | the title |
 | SteamGridDB | only with your key | the title |
+| Twitch | only if you set up [IGDB](metadata.md#igdb) | its Client-ID and Client-Secret |
+| IGDB | only if you set it up | the title of uncertain games and of games whose texts are collected, and the search text on the matching page |
 | The AI provider you choose | only if you set it up | title, edition and the texts found |
 
 These services also see the address of your internet connection. For a single game you can prevent the lookup by marking no entry in its [matching](metadata.md#matching), but the first lookup happens soon after the game is added. There is no switch for the whole library yet.
@@ -24,6 +26,7 @@ Pictures and texts are downloaded once and then come from your server. The fonts
 - **Invitations** are valid for 7 days and for one account.
 - **Wishes** with the names of those who share them. Only admins see the names.
 - **The key for the AI** in plain text in `/data/ai.json`, readable only on the server. The app never shows it again.
+- **The access to IGDB** (Client-ID and Client-Secret) in plain text in `/data/igdb.json`, readable only on the server. It is not in the database or its backups, and the app never shows it again.
 - **PCs** on which their user has allowed [installing from the web](../user/install-from-web.md): name, install folders with free space, installed games and when the PC was last there. In the app, only the user sees them. They are deleted when the user switches it off or the PC is signed out.
 - **The client** keeps its session in your Windows user folder, not encrypted.
 

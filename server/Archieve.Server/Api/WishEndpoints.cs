@@ -120,7 +120,8 @@ public static class WishEndpoints
         WishRequest? body, ClaimsPrincipal principal, ArchieveDb db, WishList wishes, CancellationToken ct)
     {
         if (body?.Source is not { } source || !GameMatcher.IsSource(source)
-            || source.StartsWith("wikidata:", StringComparison.Ordinal))
+            || source.StartsWith("wikidata:", StringComparison.Ordinal)
+            || source.StartsWith("igdb:", StringComparison.Ordinal))
             return Problems.Invalid("Diesen Eintrag gibt es nicht. Wähle einen aus der Suche.");
         var (id, refused) = await wishes.WishAsync(source, SessionAuth.UserId(principal), ct);
         return refused ?? await OneAsync(id, principal, db);

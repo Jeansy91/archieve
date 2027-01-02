@@ -109,6 +109,9 @@ export default defineConfig({
         // The browser tab follows the system: the light logo on light systems.
         { tag: 'link', attrs: { rel: 'icon', type: 'image/svg+xml', media: '(prefers-color-scheme: light)', href: base.replace(/\/$/, '') + '/logo-light.svg' } },
         { tag: 'meta', attrs: { property: 'og:image', content: new URL(base.replace(/\/$/, '') + '/og.png', site).href } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1280' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '640' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'Archieve. Your games, on your own server.' } },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
       ],
       sidebar: [

@@ -41,6 +41,8 @@ Version 0.1.0 cannot do this yet. Download the client from your server once more
 
 Open its page and click **Installieren**. A window opens that shows the version and the folder the game goes to, with its free space. If there are several versions or folders, you choose them there. **Installieren** in that window starts the download, **Abbrechen** closes it.
 
+Below that, choose whether the game gets [shortcuts](#shortcuts).
+
 The first time, the window shows your drives under **Installieren in**. Pick one: Archieve suggests a folder on it, and **Ändern** lets you take another one on the same drive. **Installieren** adds the drive and starts the download. Each game gets its own folder in it, named after its title. Folders that are already there are never touched.
 
 Games are installed one after another.
@@ -94,11 +96,21 @@ If the connection breaks or you quit the client, click **Fortsetzen** (continue)
 
 ## Play
 
-**Spielen** starts the game. If it is not clear which file does that, the client asks once. You can change it later with the gear (**Startdatei ändern**).
+**Spielen** starts the game. If it is not clear which file does that, the client asks once. You can change it later with the gear (**Startdatei und Verknüpfungen**).
 
 If a game has more to start, such as an expansion or a map editor, the arrow next to **Spielen** (**Anderes starten**) shows it. Admins [set these entries](../admin/metadata.md#which-files-start-the-game) on the server. The client takes over changes when you open the game's page.
 
 The bar on the left shows all games on this computer. You can start them there even if the server cannot be reached. Installed games also keep working if they are no longer in the library.
+
+### Shortcuts
+
+Under **Verknüpfungen** (shortcuts) in the window for installing, choose whether the game gets a shortcut on the desktop (**Auf dem Desktop**) and in the start menu (**Im Startmenü**), there in the folder `Archieve`. Archieve remembers your choice for the next game. To add or remove shortcuts later, click the gear on the game's page.
+
+A shortcut starts the game without opening the window of Archieve. If Archieve is not running yet, it starts next to the clock. If the game cannot start, the window opens and says why.
+
+You can rename shortcuts. They are deleted when you uninstall the game, except those that you have moved to another folder. Games installed [from the web](install-from-web.md) get none at first. If you uninstall Archieve itself, delete what is left of them by hand.
+
+Shortcuts open an address such as `archieve://start/…`. It can only start a game that is installed already, with the start file that is set.
 
 ## Update a game
 
@@ -136,4 +148,4 @@ The client deletes only folders that it has created. It recognizes them by the f
 
 **Not enough space.** The message says how much is missing. Free some space and click **Fortsetzen**. Or click **Verwerfen**, [add a folder](#install-folders) on another drive, then click **Installieren** again and choose it under **Installieren in**. With **Als Standard** it gets the next games too.
 
-**A game does not start.** Choose another file with the gear (**Startdatei ändern**). Some games need software that is missing on your computer, see above.
+**A game does not start.** Choose another file with the gear (**Startdatei und Verknüpfungen**). Some games need software that is missing on your computer, see above.

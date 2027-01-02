@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, reactive, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
+import ShopIcon from "./ShopIcon.vue";
 import StatusNote from "./StatusNote.vue";
 import { api, ApiError, type Wish, type WishHit, type WishSearch } from "./lib/api";
 import { session } from "./lib/session";
@@ -129,7 +130,7 @@ async function add(hit: WishHit) {
           </svg>
           <div>
             <strong>{{ hit.title }}</strong>
-            <small>{{ [hit.year, hit.shop].filter(Boolean).join(", ") }}</small>
+            <small><ShopIcon :name="hit.shop" labelled class="before" />{{ hit.year }}</small>
             <small v-if="hit.inLibrary === 'maybe' && hit.game && hit.game.isReady !== false">
               Vielleicht schon da:
               <RouterLink :to="{ name: 'game', params: { id: hit.game.id } }">{{ hit.game.title }}</RouterLink>

@@ -51,6 +51,37 @@ public partial class DetailsFetcher
         }
     }
 
+    /// <summary>
+    /// Takes what is left of Wikipedia out of all games, see <see cref="OldWikipedia"/>. Does nothing the second time.
+    /// </summary>
+    public async Task RemoveWikipediaAsync(CancellationToken ct = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
+        // The further entries are JSON, so the database cannot pick the games.
+        var affected = (await db.Games.AsNoTracking().ToListAsync(ct)).Where(OldWikipedia.IsIn).Select(g => g.Id).ToList();
+        foreach (var id in affected)
+        {
+            // One by one, so that pages do not wait for all of them.
+            await _lock.WaitAsync(ct);
+            try
+            {
+                if (await db.Games.FindAsync([id], ct) is not { } game)
+                    continue;
+                // Also if the folder is gone for the moment.
+                await media.UpdateAsync(db, game, () =>
+                {
+                    OldWikipedia.Remove(game);
+                    return Task.CompletedTask;
+                }, ct);
+            }
+            finally
+            {
+                _lock.Release();
+            }
+        }
+    }
+
     public static List<ICoverSource> CoverSourcesOf(AsyncServiceScope scope) =>
         [.. scope.ServiceProvider.GetServices<ICoverSource>().Where(s => s.IsConfigured)];
 
@@ -287,7 +318,7 @@ public partial class DetailsFetcher
                 return [];
             }
             // Wikidata may stay broken, then the shop's word has to do.
-            if (missing.Any(n => n != "Wikipedia" || pauses.Failures(n) < GivenUp))
+            if (missing.Any(n => n != GameMatcher.WikidataName || pauses.Failures(n) < GivenUp))
                 return missing;
         }
 

@@ -44,7 +44,7 @@ const turnOff = () => change(null, null, "IGDB ist ausgeschaltet.");
   <main class="page sources">
     <h1>Quellen</h1>
     <p>
-      Archieve sucht Angaben, Texte und Bilder bei Steam, GOG und Wikipedia. IGDB, eine große Spieledatenbank, kannst du
+      Archieve sucht Angaben, Texte und Bilder bei Steam und GOG. IGDB, eine große Spieledatenbank, kannst du
       dazunehmen. Sie hilft vor allem bei alten und seltenen Spielen, die kein Shop hat. Texte gibt es dort nur auf
       Englisch.
     </p>

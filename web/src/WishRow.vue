@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import GamePicture from "./GamePicture.vue";
+import ShopLinks from "./ShopLinks.vue";
 import StatusNote from "./StatusNote.vue";
 import { formatDate, useAction } from "./lib/action";
 import { api, type Wish, type WishPrice, type WishState } from "./lib/api";
@@ -97,8 +98,8 @@ const label = (action: string) => `${action}: ${props.wish.title}`;
         <span v-if="admin && wish.isMine" class="tag">Von dir</span>
       </strong>
       <small>
-        <template v-if="wish.year">{{ wish.year }}, </template>
-        <a :href="wish.address" target="_blank" rel="noopener noreferrer" :aria-label="`${wish.title} bei ${wish.shop} ansehen`">{{ wish.shop }}</a>
+        <ShopLinks class="flush" :links="[{ source: wish.source, address: wish.address, name: wish.title }]" />
+        {{ wish.year }}
       </small>
       <span v-if="wish.state === 'open'">Noch offen</span>
       <span v-else-if="wish.state === 'accepted'">Angenommen</span>

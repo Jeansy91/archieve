@@ -4,6 +4,7 @@ import { useRouter } from "vue-router";
 import InstalledBar from "./InstalledBar.vue";
 import MusicPlayer from "./MusicPlayer.vue";
 import SignOutDialog from "./SignOutDialog.vue";
+import StartProblemDialog from "./StartProblemDialog.vue";
 import TopBar from "./TopBar.vue";
 import { useAction } from "./lib/action";
 import { inClient } from "./lib/client";
@@ -89,6 +90,7 @@ async function changeServer() {
           @sign-out="run(signOut)"
         />
       </template>
+      <StartProblemDialog v-if="inClient" :offline="offline" />
     </div>
   </div>
 </template>

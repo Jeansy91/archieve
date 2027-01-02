@@ -13,7 +13,6 @@ public partial class DetailsFetcher(
     IServiceScopeFactory scopes, PictureStore store, GameMedia media, GameMatcher matcher, SourcePauses pauses,
     SteamLimit steamLimit, WikimediaLimit wikimediaLimit, WriterSchedule schedule, TimeProvider time, ILogger<DetailsFetcher> logger)
 {
-    private const string WikipediaName = "Wikipedia";
     private const string IgdbName = "IGDB";
     private const string TextOnly = " text";
     internal const string ArtOnly = " art";
@@ -47,7 +46,7 @@ public partial class DetailsFetcher(
         await _lock.WaitAsync(ct);
         try
         {
-            if (pauses.Paused.Any(name => !IsForTextsOnly(name)))
+            if (pauses.Paused.Any(name => name != GameMatcher.WikidataName && !IsForTextsOnly(name)))
                 return false;
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
@@ -81,8 +80,8 @@ public partial class DetailsFetcher(
     public async Task WaitForTurnAsync(CancellationToken ct)
     {
         await steamLimit.WaitForBackgroundAsync(ct);
-        // A paused Wikipedia is not asked, so there is nothing to wait for.
-        if (!pauses.IsPaused(WikipediaName))
+        // A paused Wikidata is not asked, so there is nothing to wait for.
+        if (!pauses.IsPaused(GameMatcher.WikidataName))
             await wikimediaLimit.WaitForBackgroundAsync(ct);
     }
 
@@ -106,8 +105,8 @@ public partial class DetailsFetcher(
             await _lock.WaitAsync(ct);
             try
             {
-                // Waits for sources with a short failure, not for those that keep failing.
-                if (pauses.Paused.Any(name => !name.EndsWith(ArtOnly, StringComparison.Ordinal)
+                // Waits for sources with a short failure, not for those that keep failing. Wikidata has no texts.
+                if (pauses.Paused.Any(name => name != GameMatcher.WikidataName && !name.EndsWith(ArtOnly, StringComparison.Ordinal)
                     && pauses.Failures(name) < EnoughTries))
                     return false;
                 var db = scope.ServiceProvider.GetRequiredService<ArchieveDb>();
@@ -499,7 +498,6 @@ public partial class DetailsFetcher(
         var former = new List<string>();
         var failed = new List<string>();
         var shops = ShopsOf(scope);
-        var wikipedia = scope.ServiceProvider.GetRequiredService<Wikipedia>();
 
         // The chosen entries come first, so that the leading one wins. Then whatever else fits to it.
         var chosen = more.Prepend((Entry: entry, Answered: true)).Where(e => e.Entry.Source != "").ToList();
@@ -513,26 +511,9 @@ public partial class DetailsFetcher(
             }
             else if (shops.Find(s => s.Name == other.Shop) is { } shop)
                 await AskShopAsync(shop, other);
-            else if (other.Entity is { } article)
-                await AskWikipediaAsync(() => Task.FromResult<WikiGame?>(article));
         }
         foreach (var shop in shops.Where(s => chosen.All(e => e.Entry.Shop != s.Name)))
             await AskShopAsync(shop, entry);
-        if (chosen.All(e => e.Entry.Shop != WikipediaName))
-        {
-            await AskWikipediaAsync(async () =>
-            {
-                if (entry.Entity is { } shown)
-                    return shown;
-                var found = await wikipedia.SearchByTitleAsync(game.Title, ct);
-                // Without an entry, the best hit is shown as a guess.
-                return entry.Source != ""
-                    ? found.FirstOrDefault(e => GameEvidence.FitsTo(entry, game, e.Id, e.Names.Concat(e.Articles.Values), e.Years))
-                    // Without "(Computerspiel)" and the like.
-                    : TitleMatch.Best(game.Title, [.. found.SelectMany(e => e.Names.Concat(e.Articles.Values)
-                        .Select(n => Tuple.Create(e, TitleMatch.SearchTerm(n))))], n => n.Item2)?.Item1;
-            });
-        }
         return new(
             details, detailsComplete, [.. texts.DistinctBy(t => (t.Source, t.Language))], failed.Count == 0, former,
             [.. failed.Distinct()]);
@@ -551,18 +532,6 @@ public partial class DetailsFetcher(
             texts.AddRange(found.Texts);
             if (found.Former is not null)
                 former.Add(found.Former);
-        }
-
-        async Task AskWikipediaAsync(Func<Task<WikiGame?>> find)
-        {
-            var (_, reached) = await pauses.AskAsync<object>(WikipediaName, async () =>
-            {
-                if (await find() is { } shown)
-                    texts.AddRange(await wikipedia.ArticlesAsync(shown, ct));
-                return null;
-            }, ct);
-            if (!reached)
-                failed.Add(WikipediaName);
         }
     }
 
@@ -628,7 +597,7 @@ public partial class DetailsFetcher(
 
     // IGDB is an extra source: its outage must not stop the background for other games, whatever it is asked for.
     private static bool IsForTextsOnly(string pause) =>
-        pause == WikipediaName || pause.StartsWith(IgdbName, StringComparison.Ordinal)
+        pause.StartsWith(IgdbName, StringComparison.Ordinal)
         || pause.EndsWith(TextOnly, StringComparison.Ordinal);
 
     private static List<IDetailsSource> ShopsOf(AsyncServiceScope scope) =>

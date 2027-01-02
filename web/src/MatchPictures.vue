@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, type ComponentPublicInstance } from "vue";
 import MediaIcon from "./MediaIcon.vue";
 import MediaViewer from "./MediaViewer.vue";
+import ShopIcon, { hasShopIcon } from "./ShopIcon.vue";
 import StatusNote from "./StatusNote.vue";
 import type { PictureKind } from "./lib/api";
 import { pictureKindList, type PictureOffer } from "./lib/matching";
@@ -143,8 +144,18 @@ const label = (o: { offer: PictureOffer; number: number }) => {
     <div class="offer-filter">
       <h3>Angebote</h3>
       <div v-if="shops.length > 1" class="actions choice" role="group" aria-label="Angebote von">
-        <button v-for="s in ['', ...shops]" :key="s" type="button" class="quiet" :aria-pressed="shop === s" @click="filter = s">
-          {{ s || "Alle" }}
+        <button
+          v-for="s in ['', ...shops]"
+          :key="s"
+          type="button"
+          class="quiet"
+          :aria-pressed="shop === s"
+          :aria-label="hasShopIcon(s) ? s : undefined"
+          :title="hasShopIcon(s) ? s : undefined"
+          @click="filter = s"
+        >
+          <ShopIcon v-if="hasShopIcon(s)" :name="s" />
+          <template v-else>{{ s || "Alle" }}</template>
         </button>
       </div>
     </div>
@@ -164,7 +175,10 @@ const label = (o: { offer: PictureOffer; number: number }) => {
           @click="choose(o.offer.id)"
         >
           <img :src="o.offer.preview" alt="" loading="lazy" decoding="async" @error="broken.add(o.offer.preview)" />
-          <span class="caption">{{ o.offer.shop }}</span>
+          <span class="caption">
+            <ShopIcon v-if="hasShopIcon(o.offer.shop)" :name="o.offer.shop" labelled />
+            <template v-else>{{ o.offer.shop }}</template>
+          </span>
           <span v-if="limit > 1 && chosen.includes(o.offer.id)" class="number" aria-hidden="true">
             {{ chosen.indexOf(o.offer.id) + 1 }}
           </span>

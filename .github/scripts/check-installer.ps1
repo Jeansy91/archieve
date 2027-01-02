@@ -24,6 +24,9 @@ function Invoke-Setup([string]$Arguments) {
 
 Invoke-Setup "/S"
 if (-not (Test-Path $app)) { throw "$app is missing." }
+$command = (Get-Item "HKCU:\Software\Classes\archieve\shell\open\command").GetValue("")
+if ($command -notlike "*$app*%1*") { throw "Shortcuts of games would open: $command" }
+Write-Host "ok: shortcuts of games open the client"
 Start-Process $app
 Wait-For "the client runs" { (Get-Client).Count -eq 1 }
 Start-Sleep 3
@@ -46,3 +49,18 @@ Invoke-Setup "/S /UPDATE"
 Start-Sleep 3
 if ((Get-Client).Count -ne 0) { throw "The client runs after an update while closing." }
 Write-Host "ok: updated while closing, not started again"
+
+$link = "archieve://start/00000000-0000-0000-0000-000000000001"
+Start-Process $link
+Wait-For "a shortcut starts the client" {
+    $now = Get-Client
+    $now.Count -eq 1 -and $now[0].CommandLine -like "*$link*"
+}
+Start-Sleep 3
+$old = (Get-Client)[0].ProcessId
+Start-Process $link
+Start-Sleep 3
+Wait-For "a shortcut goes to the client that runs" {
+    $now = Get-Client
+    $now.Count -eq 1 -and $now[0].ProcessId -eq $old
+}

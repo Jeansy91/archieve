@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import GamePicture from "../GamePicture.vue";
 import ReleaseBar from "../ReleaseBar.vue";
 import SelectBox from "../SelectBox.vue";
+import ShopIcon from "../ShopIcon.vue";
 import StatusNote from "../StatusNote.vue";
 import SystemIcon from "../SystemIcon.vue";
 import { api, ApiError, type ManagedGame, type Release } from "../lib/api";
@@ -357,9 +358,9 @@ onUnmounted(() => {
                 <span v-if="game.state === 'pending'">Archieve sucht noch nach diesem Spiel …</span>
                 <template v-else-if="game.suggestion">
                   <span>
+                    <ShopIcon :name="shopName(game.suggestionSource ?? '') ?? ''" labelled class="before" />
                     <a v-if="game.suggestionAddress" :href="game.suggestionAddress" target="_blank" rel="noopener noreferrer">{{ game.suggestion }}</a>
                     <template v-else>{{ game.suggestion }}</template>
-                    <template v-if="shopName(game.suggestionSource ?? '')"> bei {{ shopName(game.suggestionSource!) }}</template>
                   </span>
                   <small>Vermutung, Jahr oder Titel weicht ab</small>
                 </template>

@@ -9,11 +9,13 @@ Es gibt keine Telemetrie, kein Konto bei uns und keine Cloud. Dein Browser und d
 | Steam, GOG | für jedes Spiel | der Titel, um Cover, Angaben und Texte zu finden |
 | Steam, GOG, Wikidata | wenn jemand ein Spiel für einen [Wunsch](wishes.md) sucht | der Suchtext |
 | Steam, GOG | für Preise von Wünschen, höchstens einmal am Tag | Nummer oder Titel des Spiels |
-| Wikidata, Wikipedia | für jedes Spiel | der Titel |
+| Wikidata | für jedes Spiel | der Titel, um Spiele zu finden, die bei Steam oder GOG anders heißen |
 | SteamGridDB | nur mit deinem Schlüssel | der Titel |
 | Twitch | nur wenn du [IGDB](metadata.md#igdb) einrichtest | dessen Client-ID und Client-Secret |
 | IGDB | nur wenn du es einrichtest | der Titel unsicherer Spiele und von Spielen, deren Texte gesammelt werden, und der Suchtext auf der Seite zur Zuordnung |
 | Der KI-Anbieter deiner Wahl | nur wenn du ihn einrichtest | Titel, Edition und die gefundenen Texte |
+
+Wikipedia wird nicht mehr gefragt.
 
 Diese Dienste sehen auch die Adresse deines Internetanschlusses. Für ein einzelnes Spiel schaltest du die Suche ab, indem du in der [Zuordnung](metadata.md#zuordnung) keinen Eintrag markierst, die erste Suche läuft aber schon kurz nach dem Hinzufügen. Einen Schalter für die ganze Bibliothek gibt es noch nicht.
 

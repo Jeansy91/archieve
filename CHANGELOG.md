@@ -19,6 +19,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - The log no longer lists every request and database command, so that messages are easy to find
 - On phones and other narrow screens the top bar stays in one row, with the links under **Menü**
 - The top bar stays visible while scrolling
+- On a game's page a slim banner with its name stays visible while scrolling
 - Empty pages, loading, errors and confirmations look alike everywhere, with an icon on a plane of its own. Empty pages say what to do next.
 - The library and the search results show covers upright and as a whole
 - The genres stay on one line that scrolls sideways

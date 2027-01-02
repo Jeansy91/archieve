@@ -16,6 +16,7 @@ mod unpack;
 use std::{path::PathBuf, sync::Arc};
 
 use connection::{Answer, Connection};
+use drives::Drive;
 use games::{Choice, Games, Overview};
 use orders::Orders;
 use renewal::Renewal;
@@ -108,20 +109,40 @@ async fn background<T: Send + 'static>(
         .map_err(|_| "Das hat nicht geklappt. Bitte versuche es noch einmal.".into())
 }
 
-/// Lets the user choose a games folder, in place of `replacing` or as another one.
-/// Returns null if they changed their mind.
+/// The drives that have no games folder yet.
 #[tauri::command]
-async fn choose_games_folder(
-    replacing: Option<PathBuf>,
+async fn free_drives(games: State<'_, Arc<Games>>) -> Result<Vec<Drive>, String> {
+    background(&games, |games| games.free_drives()).await
+}
+
+#[tauri::command]
+async fn add_games_folder(
+    folder: PathBuf,
     app: AppHandle,
     games: State<'_, Arc<Games>>,
-) -> Result<Option<PathBuf>, String> {
+) -> Result<(), String> {
+    background(&games, move |games| games.choose_folder(folder, None)).await??;
+    let _ = app.emit("games", ());
+    Ok(())
+}
+
+/// Shows the dialog for a folder at `start`, or what is there above it. Returns null if the user
+/// changed their mind, and refuses a folder on another drive.
+async fn ask_folder(app: &AppHandle, start: PathBuf) -> Result<Option<PathBuf>, String> {
+    const FAILED: &str = "Das hat nicht geklappt. Bitte versuche es noch einmal.";
+    // A network drive may take long to look at.
+    let (start, existing) = tauri::async_runtime::spawn_blocking(move || {
+        let existing = start.ancestors().find(|p| p.is_dir()).map(PathBuf::from);
+        (start, existing)
+    })
+    .await
+    .map_err(|_| FAILED)?;
     let mut dialog = app
         .dialog()
         .file()
         .set_title("Ordner für deine Spiele wählen");
-    if let Some(folder) = replacing.clone().or_else(|| games.folder()) {
-        dialog = dialog.set_directory(folder);
+    if let Some(existing) = existing {
+        dialog = dialog.set_directory(existing);
     }
     let (sender, receiver) = tokio::sync::oneshot::channel();
     dialog.pick_folder(move |folder| {
@@ -133,13 +154,37 @@ async fn choose_games_folder(
     let folder = folder
         .into_path()
         .map_err(|_| "Dieser Ordner lässt sich nicht verwenden.")?;
-    let chosen = folder.clone();
-    background(&games, move |games| {
-        games.choose_folder(chosen, replacing.as_deref())
-    })
-    .await??;
-    let _ = app.emit("games", ());
+    let (same, folder) =
+        tauri::async_runtime::spawn_blocking(move || (drives::same(&start, &folder), folder))
+            .await
+            .map_err(|_| FAILED)?;
+    if !same {
+        return Err("Dieser Ordner liegt auf einem anderen Laufwerk. Wähle einen auf demselben Laufwerk.".into());
+    }
     Ok(Some(folder))
+}
+
+/// Only asks for a folder on the drive of `start`, nothing is saved.
+#[tauri::command]
+async fn pick_folder(start: PathBuf, app: AppHandle) -> Result<Option<PathBuf>, String> {
+    ask_folder(&app, start).await
+}
+
+/// Lets the user put another folder of the same drive in the place of a games folder.
+/// Returns null if they changed their mind.
+#[tauri::command]
+async fn change_games_folder(
+    folder: PathBuf,
+    app: AppHandle,
+    games: State<'_, Arc<Games>>,
+) -> Result<Option<PathBuf>, String> {
+    let Some(chosen) = ask_folder(&app, folder.clone()).await? else {
+        return Ok(None);
+    };
+    let new = chosen.clone();
+    background(&games, move |games| games.choose_folder(new, Some(&folder))).await??;
+    let _ = app.emit("games", ());
+    Ok(Some(chosen))
 }
 
 #[tauri::command]
@@ -382,7 +427,10 @@ fn main() {
             part,
             download,
             games,
-            choose_games_folder,
+            free_drives,
+            add_games_folder,
+            pick_folder,
+            change_games_folder,
             set_default_folder,
             remove_games_folder,
             folder_space,

@@ -1,6 +1,293 @@
-//! Tells which folders share a drive.
+//! The drives of this computer, and which folders share one.
 
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    sync::mpsc,
+    thread,
+    time::{Duration, Instant},
+};
+
+use serde::Serialize;
+
+/// A network drive can take very long to answer.
+const PATIENCE: Duration = Duration::from_secs(8);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Drive {
+    pub root: PathBuf,
+    /// The label of the volume, if it has one.
+    pub name: Option<String>,
+    /// Where its games would go.
+    pub folder: PathBuf,
+    /// Bytes.
+    pub free: u64,
+    pub total: u64,
+}
+
+/// The drives that games can go on. Those that do not answer in time are left out.
+pub fn list() -> Vec<Drive> {
+    #[cfg(windows)]
+    let mut drives = gather(candidates(), query);
+    #[cfg(unix)]
+    let mut drives = one_per_device(gather(candidates(), query));
+    drives.sort_by(|a, b| a.root.cmp(&b.root));
+    drives
+}
+
+/// A device can be mounted more than once. The shortest mount point stands for it.
+#[cfg(unix)]
+fn one_per_device(mut found: Vec<Found>) -> Vec<Drive> {
+    found.sort_by(|a, b| {
+        let length = |f: &Found| f.drive.root.as_os_str().len();
+        length(a)
+            .cmp(&length(b))
+            .then_with(|| a.drive.root.cmp(&b.drive.root))
+    });
+    let mut drives: Vec<(u64, Drive)> = Vec::new();
+    let mut homes = Vec::new();
+    for Found {
+        device,
+        home,
+        drive,
+    } in found
+    {
+        homes.extend(home.map(|home| (device, home)));
+        if !drives.iter().any(|(d, _)| *d == device) {
+            drives.push((device, drive));
+        }
+    }
+    for (device, home) in homes {
+        // The home folder can be on another device than the mount that holds it.
+        if let Some((_, drive)) = drives.iter_mut().find(|(d, _)| *d == device)
+            && same(&home, &drive.root)
+        {
+            drive.folder = home.join("Archieve");
+        }
+    }
+    drives.into_iter().map(|(_, drive)| drive).collect()
+}
+
+/// Asks about each in its own thread, so that none holds up the others.
+fn gather<C, A>(candidates: Vec<C>, ask: fn(C) -> Option<A>) -> Vec<A>
+where
+    C: Send + 'static,
+    A: Send + 'static,
+{
+    let (sender, receiver) = mpsc::channel();
+    for candidate in candidates {
+        let sender = sender.clone();
+        thread::spawn(move || {
+            let _ = sender.send(ask(candidate));
+        });
+    }
+    drop(sender);
+    let deadline = Instant::now() + PATIENCE;
+    let mut answers = Vec::new();
+    while let Ok(answer) = receiver.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+    {
+        answers.extend(answer);
+    }
+    answers
+}
+
+/// Free and total bytes. None if they cannot be read, or there is no room at all.
+fn space(root: &Path) -> Option<(u64, u64)> {
+    let stats = fs4::statvfs(root).ok()?;
+    (stats.total_space() > 0).then(|| (stats.available_space(), stats.total_space()))
+}
+
+#[cfg(windows)]
+fn candidates() -> Vec<PathBuf> {
+    use windows_sys::Win32::Storage::FileSystem::GetLogicalDrives;
+
+    // SAFETY: takes nothing and only returns the letters in use, one bit each.
+    let letters = unsafe { GetLogicalDrives() };
+    (0..26u8)
+        .filter(|i| letters & (1 << i) != 0)
+        .map(|i| PathBuf::from(format!("{}:\\", char::from(b'A' + i))))
+        .collect()
+}
+
+#[cfg(windows)]
+fn query(root: PathBuf) -> Option<Drive> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::{
+        Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW},
+        System::{
+            Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetThreadErrorMode},
+            WindowsProgramming::{DRIVE_FIXED, DRIVE_REMOTE, DRIVE_REMOVABLE},
+        },
+    };
+
+    // An empty card reader must not ask the user for a disk.
+    // SAFETY: only changes this thread, and the old mode is not wanted.
+    unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, std::ptr::null_mut()) };
+    let path: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the path ends in zero.
+    let kind = unsafe { GetDriveTypeW(path.as_ptr()) };
+    if ![DRIVE_FIXED, DRIVE_REMOVABLE, DRIVE_REMOTE].contains(&kind) {
+        return None;
+    }
+    let (free, total) = space(&root)?;
+    let mut label = [0u16; 261];
+    // SAFETY: the path ends in zero, the length given is that of the buffer, and the rest
+    // is not asked for.
+    let found = unsafe {
+        GetVolumeInformationW(
+            path.as_ptr(),
+            label.as_mut_ptr(),
+            label.len() as u32,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    let length = label.iter().position(|c| *c == 0).unwrap_or(0);
+    let name = String::from_utf16_lossy(&label[..length]);
+    Some(Drive {
+        name: (found != 0 && !name.is_empty()).then_some(name),
+        folder: root.join("Archieve"),
+        root,
+        free,
+        total,
+    })
+}
+
+/// A line of the table of mounts.
+#[cfg(target_os = "linux")]
+#[derive(Debug, PartialEq)]
+struct Mount {
+    source: PathBuf,
+    point: PathBuf,
+    kind: String,
+    read_only: bool,
+}
+
+#[cfg(target_os = "linux")]
+impl Mount {
+    /// Whether it looks like a place the user would keep games on.
+    fn is_drive(&self) -> bool {
+        let below = ["/mnt", "/media", "/run/media"];
+        !self.read_only
+            && (self
+                .source
+                .as_os_str()
+                .as_encoded_bytes()
+                .starts_with(b"/dev/")
+                || ["nfs", "nfs4", "cifs", "smb3"].contains(&self.kind.as_str())
+                || (below.iter()).any(|b| self.point != Path::new(b) && self.point.starts_with(b)))
+    }
+}
+
+/// Reads /proc/self/mounts, where spaces and the like are written as \040.
+#[cfg(target_os = "linux")]
+fn mounts(table: &[u8]) -> Vec<Mount> {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+
+    fn plain(field: &[u8]) -> PathBuf {
+        let mut bytes = Vec::with_capacity(field.len());
+        let mut rest = field;
+        while let Some((&first, tail)) = rest.split_first() {
+            let code = (first == b'\\')
+                .then(|| tail.get(..3))
+                .flatten()
+                .and_then(|digits| std::str::from_utf8(digits).ok())
+                .and_then(|digits| u8::from_str_radix(digits, 8).ok());
+            bytes.push(code.unwrap_or(first));
+            rest = if code.is_some() { &tail[3..] } else { tail };
+        }
+        OsString::from_vec(bytes).into()
+    }
+
+    let lines = table.split(|b| *b == b'\n');
+    lines
+        .filter_map(|line| {
+            let mut fields = line.split(|b| *b == b' ');
+            let (source, point) = (fields.next()?, fields.next()?);
+            let (kind, options) = (fields.next()?, fields.next()?);
+            Some(Mount {
+                source: plain(source),
+                point: plain(point),
+                kind: String::from_utf8_lossy(kind).into_owned(),
+                read_only: options.split(|b| *b == b',').any(|o| o == b"ro"),
+            })
+        })
+        .collect()
+}
+
+/// A mount, or the home folder, whose drive is listed whatever it is mounted as.
+#[cfg(unix)]
+struct Candidate {
+    root: PathBuf,
+    home: Option<PathBuf>,
+}
+
+#[cfg(unix)]
+struct Found {
+    device: u64,
+    home: Option<PathBuf>,
+    drive: Drive,
+}
+
+#[cfg(target_os = "linux")]
+fn candidates() -> Vec<Candidate> {
+    let table = std::fs::read("/proc/self/mounts").unwrap_or_default();
+    let mounts = mounts(&table);
+    let home = std::env::home_dir().map(|home| {
+        let holding = mounts.iter().filter(|m| home.starts_with(&m.point));
+        let root = holding.max_by_key(|m| m.point.as_os_str().len());
+        Candidate {
+            root: root.map_or_else(|| home.clone(), |m| m.point.clone()),
+            home: Some(home),
+        }
+    });
+    let drives = mounts.iter().filter(|m| m.is_drive()).map(|m| Candidate {
+        root: m.point.clone(),
+        home: None,
+    });
+    home.into_iter().chain(drives).collect()
+}
+
+/// Only the drive of the home folder.
+#[cfg(all(unix, not(target_os = "linux")))]
+fn candidates() -> Vec<Candidate> {
+    let home = std::env::home_dir().map(|home| {
+        let mut root = home.as_path();
+        while let Some(above) = root.parent().filter(|above| same(above, &home)) {
+            root = above;
+        }
+        Candidate {
+            root: root.into(),
+            home: Some(home.clone()),
+        }
+    });
+    home.into_iter().collect()
+}
+
+#[cfg(unix)]
+fn query(candidate: Candidate) -> Option<Found> {
+    use std::{fs, os::unix::fs::MetadataExt};
+
+    let Candidate { root, home } = candidate;
+    let metadata = fs::metadata(&root).ok()?;
+    if !metadata.is_dir() {
+        return None;
+    }
+    let (free, total) = space(&root)?;
+    Some(Found {
+        device: metadata.dev(),
+        home,
+        drive: Drive {
+            name: None,
+            folder: root.join("Archieve"),
+            root,
+            free,
+            total,
+        },
+    })
+}
 
 /// False if it cannot be told.
 #[cfg(unix)]
@@ -74,6 +361,59 @@ mod tests {
         ));
         #[cfg(target_os = "linux")]
         assert!(!same(Path::new("/proc"), &temp));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_table_of_mounts_is_read() {
+        let table = b"/dev/sda2 / ext4 rw,relatime 0 0\n\
+            proc /proc proc rw 0 0\n\
+            //nas/games /home/me/My\\040Games cifs rw,vers=3.0 0 0\n\
+            /dev/sr0 /media/me/disc iso9660 ro,nosuid 0 0\n\
+            tank/games /mnt/a\\134b zfs rw 0 0\n\
+            tmpfs /mnt tmpfs rw 0 0\n\
+            broken\n";
+        let mounts = mounts(table);
+        let points: Vec<_> = mounts.iter().map(|m| m.point.to_str().unwrap()).collect();
+        assert_eq!(
+            points,
+            [
+                "/",
+                "/proc",
+                "/home/me/My Games",
+                "/media/me/disc",
+                r"/mnt/a\b",
+                "/mnt"
+            ]
+        );
+        assert_eq!(mounts[2].source, Path::new("//nas/games"));
+        assert_eq!(mounts[2].kind, "cifs");
+        assert!(mounts[3].read_only);
+        let drives: Vec<_> = mounts.iter().map(Mount::is_drive).collect();
+        assert_eq!(drives, [true, false, true, false, true, false]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_drive_of_the_home_folder_is_listed() {
+        let home = std::env::home_dir().unwrap();
+        let drives = list();
+        let drive = drives.iter().find(|d| d.folder == home.join("Archieve"));
+        let drive = drive.unwrap_or_else(|| panic!("no home in {drives:?}"));
+        assert!(same(&drive.root, &home));
+        assert!(drive.total > 0 && drive.free <= drive.total);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_system_drive_is_listed() {
+        let system = std::env::var("SystemDrive").unwrap();
+        let root = PathBuf::from(format!("{system}\\"));
+        let drives = list();
+        let drive = drives.iter().find(|d| d.root == root);
+        let drive = drive.unwrap_or_else(|| panic!("no {system} in {drives:?}"));
+        assert_eq!(drive.folder, root.join("Archieve"));
+        assert!(drive.total > 0 && drive.free <= drive.total);
     }
 
     #[test]

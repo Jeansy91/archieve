@@ -17,7 +17,8 @@ use tokio::sync::watch;
 use crate::{
     awake::Awake,
     connection::{Connection, NOT_SAVED, file_name, write_json},
-    drives, programs,
+    drives::{self, Drive},
+    programs,
     unpack::{STOPPED, inside},
 };
 
@@ -233,6 +234,8 @@ pub struct Games {
     free_space: fn(&Path) -> io::Result<u64>,
     /// Whether two folders are on the same drive.
     same_drive: fn(&Path, &Path) -> bool,
+    /// The drives of this computer.
+    drives: fn() -> Vec<Drive>,
     /// The first wait before loading a file is tried again, halved.
     pause: Duration,
     /// Applying an update stops after so many steps, as if the client had died.
@@ -285,6 +288,7 @@ impl Games {
             changed: Box::new(changed),
             free_space: |folder| fs4::available_space(folder),
             same_drive: drives::same,
+            drives: drives::list,
             pause: Duration::from_secs(1),
             #[cfg(test)]
             crash_after: None,
@@ -384,6 +388,7 @@ impl Games {
         }
     }
 
+    #[cfg(test)]
     pub fn folder(&self) -> Option<PathBuf> {
         self.current().folder
     }
@@ -407,6 +412,15 @@ impl Games {
     pub fn folders(&self) -> (Vec<PathBuf>, Option<PathBuf>) {
         let saved = self.current();
         (saved.folders, saved.folder)
+    }
+
+    /// The drives without a games folder. This can take a while.
+    pub fn free_drives(&self) -> Vec<Drive> {
+        let mut drives = (self.drives)();
+        let (listed, _) = self.folders();
+        drives
+            .retain(|drive| !(listed.iter()).any(|folder| (self.same_drive)(&drive.root, folder)));
+        drives
     }
 
     /// Adds a games folder, or puts it in the place of `replacing`. Games that are already
@@ -434,6 +448,10 @@ impl Games {
                 "Auf diesem Laufwerk ist schon „{}“ eingetragen. Pro Laufwerk geht ein Ordner, du kannst ihn ändern.",
                 other.display()
             ));
+        }
+        // A listed folder stands for its drive. If that cannot be told, it is refused too.
+        if replacing.is_some_and(|old| !(self.same_drive)(old, &folder)) {
+            return Err("Dieser Ordner liegt auf einem anderen Laufwerk. Füge es über „Laufwerk hinzufügen“ hinzu.".into());
         }
         fs::create_dir_all(folder.join(WORKSHOP)).map_err(|_| {
             "In diesen Ordner kann Archieve nicht schreiben. Wähle einen anderen.".to_string()
@@ -1629,6 +1647,16 @@ pub(crate) mod tests {
             }
         }
 
+        /// Puts `new` in the place of the only games folder, which for this counts as on the
+        /// same drive.
+        fn replace(&mut self, old: &Path, new: &Path) {
+            assert_eq!(self.games.folders().0, [old]);
+            let games = Arc::get_mut(&mut self.games).unwrap();
+            games.same_drive = |_, _| true;
+            games.choose_folder(new.into(), Some(old)).unwrap();
+            games.same_drive = |_, _| false;
+        }
+
         pub(crate) fn package(&self, name: &str, is_archive: bool, files: &[(&str, &[u8])]) {
             let files = files
                 .iter()
@@ -1786,10 +1814,7 @@ pub(crate) mod tests {
         setup.restart();
         assert_eq!(setup.error(), INTERRUPTED);
         let other = setup.root.join("other");
-        setup
-            .games
-            .choose_folder(other, Some(&setup.folder))
-            .unwrap();
+        setup.replace(&setup.folder.clone(), &other);
         setup.remote.lock().unwrap().then = None;
         setup.install(ID, "Neustart").await;
         setup.assert_ready(ID);
@@ -1870,7 +1895,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn cancelling_removes_the_workshop() {
-        let setup = Setup::new().await;
+        let mut setup = Setup::new().await;
         setup.package("v1", false, &[("a.bin", &long())]);
         {
             let mut remote = setup.remote.lock().unwrap();
@@ -1894,10 +1919,7 @@ pub(crate) mod tests {
         setup.error();
         assert!(setup.workshop().exists());
         let other = setup.root.join("other");
-        setup
-            .games
-            .choose_folder(other, Some(&setup.folder))
-            .unwrap();
+        setup.replace(&setup.folder.clone(), &other);
         setup.games.cancel(ID);
         assert!(setup.shown(ID).is_none());
         assert!(!setup.workshop().exists());
@@ -2122,11 +2144,11 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn only_the_folder_of_the_game_is_deleted() {
-        let setup = Setup::new().await;
+        let mut setup = Setup::new().await;
         setup.package("v1", false, &[("a.txt", b"eins")]);
         setup.install(ID, "Echt").await;
         let folder = setup.folder.join("Echt");
-        let refused = async || {
+        let refused = async |setup: &Setup| {
             let error = setup.games.uninstall(ID).await.unwrap_err();
             assert!(error.contains("nichts gelöscht"), "{error}");
             assert_eq!(setup.read("Echt/a.txt"), "eins");
@@ -2135,25 +2157,20 @@ pub(crate) mod tests {
 
         let marker = fs::read(folder.join(MARKER)).unwrap();
         fs::remove_file(folder.join(MARKER)).unwrap();
-        refused().await;
+        refused(&setup).await;
         fs::write(folder.join(MARKER), r#"{"id":"b2"}"#).unwrap();
-        refused().await;
+        refused(&setup).await;
         fs::write(folder.join(MARKER), marker).unwrap();
 
         // The games folder lies in it.
+        let games_folder = setup.folder.clone();
         let inside = folder.join("games");
-        setup
-            .games
-            .choose_folder(inside.clone(), Some(&setup.folder))
-            .unwrap();
-        refused().await;
-        setup
-            .games
-            .choose_folder(setup.folder.clone(), Some(&inside))
-            .unwrap();
+        setup.replace(&games_folder, &inside);
+        refused(&setup).await;
+        setup.replace(&inside, &games_folder);
         // Also if it is not the default one.
         setup.games.choose_folder(inside.clone(), None).unwrap();
-        refused().await;
+        refused(&setup).await;
         setup.games.remove_folder(&inside).unwrap();
 
         #[cfg(unix)]
@@ -2161,7 +2178,7 @@ pub(crate) mod tests {
             let moved = setup.root.join("moved");
             fs::rename(&folder, &moved).unwrap();
             std::os::unix::fs::symlink(&moved, &folder).unwrap();
-            refused().await;
+            refused(&setup).await;
             fs::remove_file(&folder).unwrap();
             fs::rename(&moved, &folder).unwrap();
         }
@@ -2299,10 +2316,7 @@ pub(crate) mod tests {
         assert!(!setup.folder.join("Halb").exists());
 
         let third = setup.root.join("third");
-        setup
-            .games
-            .choose_folder(third.clone(), Some(&setup.folder))
-            .unwrap();
+        setup.replace(&setup.folder.clone(), &third);
         assert_eq!(setup.games.folder().as_ref(), Some(&third));
         setup.games.uninstall(ID).await.unwrap();
         assert!(!second.join("Fertig").exists());
@@ -2362,6 +2376,49 @@ pub(crate) mod tests {
             .unwrap();
         assert_eq!(folders(&setup)[1].0, refused);
         assert_eq!(setup.games.folder().as_ref(), Some(&setup.folder));
+    }
+
+    #[tokio::test]
+    async fn a_folder_is_only_replaced_on_its_own_drive() {
+        let mut setup = Setup::new().await;
+        Arc::get_mut(&mut setup.games).unwrap().same_drive = |a, b| a.parent() == b.parent();
+        let other = setup.root.join("d/games");
+        let error = setup
+            .games
+            .choose_folder(other.clone(), Some(&setup.folder))
+            .unwrap_err();
+        assert!(error.contains("anderen Laufwerk"), "{error}");
+        assert!(!setup.root.join("d").exists());
+        assert_eq!(folders(&setup), [(setup.folder.clone(), 0)]);
+        assert_eq!(setup.games.folder().as_ref(), Some(&setup.folder));
+    }
+
+    #[tokio::test]
+    async fn only_drives_without_a_games_folder_are_offered() {
+        let mut setup = Setup::new().await;
+        let games = Arc::get_mut(&mut setup.games).unwrap();
+        // Here, a drive holds the folders whose parent is named like its root.
+        games.same_drive = |root, folder| root.file_name() == folder.parent().unwrap().file_name();
+        games.drives = || {
+            let drive = |root: &str| Drive {
+                root: root.into(),
+                name: None,
+                folder: Path::new(root).join("Archieve"),
+                free: 1,
+                total: 2,
+            };
+            vec![drive("/a"), drive("/b")]
+        };
+        let free = |setup: &Setup| -> Vec<PathBuf> {
+            let drives = setup.games.free_drives().into_iter();
+            drives.map(|d| d.root).collect()
+        };
+        assert_eq!(free(&setup), [Path::new("/a"), Path::new("/b")]);
+        let folder = setup.root.join("a/games");
+        setup.games.choose_folder(folder.clone(), None).unwrap();
+        assert_eq!(free(&setup), [Path::new("/b")]);
+        setup.games.remove_folder(&folder).unwrap();
+        assert_eq!(free(&setup), [Path::new("/a"), Path::new("/b")]);
     }
 
     #[tokio::test]

@@ -1190,6 +1190,36 @@ form.toolbar {
   outline: none;
 }
 
+/* Drives without a games folder (DrivePicker.vue). */
+.drive-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  justify-items: start;
+  width: 100%;
+  font-weight: 400;
+}
+.drive-picker strong {
+  display: inline;
+  margin-right: 0.25rem;
+  font-weight: 800;
+}
+.drive-picker .done {
+  height: 0.5rem;
+  margin-top: 0.35rem;
+  background: var(--surface);
+}
+.drive-picker .pick:has(:checked) .done {
+  background: color-mix(in srgb, var(--on-fold) 20%, transparent);
+  border-color: var(--on-fold);
+}
+.drive-picker .pick:has(:checked) .done > div {
+  background: var(--on-fold);
+}
+.drive-picker .target {
+  margin: 0;
+}
+
 /* Installations: one row per PC and game. */
 .remote-page {
   grid-template-columns: minmax(0, 1fr);

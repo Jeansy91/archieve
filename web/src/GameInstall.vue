@@ -100,10 +100,7 @@ const act = (work: () => Promise<unknown>) =>
   );
 
 const install = (wanted: string | null, target: string | null = null) =>
-  act(async () => {
-    if (!installed.folder && !(await client.chooseGamesFolder(null))) return;
-    await client.install(props.id, props.title, wanted, target);
-  });
+  act(() => client.install(props.id, props.title, wanted, target));
 
 const asking = ref(false);
 function ask() {

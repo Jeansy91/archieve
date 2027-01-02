@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from "vue";
+import AddDrive from "../AddDrive.vue";
 import { useAction } from "../lib/action";
 import { told } from "../lib/api";
 import { client, type GamesFolder } from "../lib/client";
@@ -44,18 +45,18 @@ async function act(work: () => Promise<unknown>, next: () => void) {
   if (held && document.activeElement === document.body) next();
 }
 
-const add = () =>
-  act(
-    () => client.chooseGamesFolder(null),
-    () => focusRow(null),
-  );
+const adding = ref(false);
+function add() {
+  pending.value = kept.value = error.value = "";
+  adding.value = true;
+}
 
 function change({ path, games }: GamesFolder) {
   let chosen: string | null = null;
   pending.value = "";
   void act(
     async () => {
-      chosen = await client.chooseGamesFolder(path);
+      chosen = await client.changeGamesFolder(path);
       if (chosen === null || chosen === path || !games) return;
       kept.value =
         games === 1
@@ -101,7 +102,7 @@ async function keep(path: string) {
 
     <section ref="section" class="card">
       <h2>Installationspfade</h2>
-      <p>Hier landen deine Spiele, jedes in einem eigenen Ordner. Pro Laufwerk kannst du einen Ordner eintragen.</p>
+      <p>Hier landen deine Spiele, jedes in einem eigenen Ordner. Jedes Laufwerk kann einen Ordner haben.</p>
       <ul v-if="installed.folders.length" class="rows folders">
         <li v-for="folder in installed.folders" :key="folder.path" :data-path="folder.path">
           <div>
@@ -146,11 +147,12 @@ async function keep(path: string) {
         </li>
       </ul>
       <StatusNote v-else-if="installed.loaded" kind="empty" icon="folder">
-        Du hast noch keinen Ordner gewählt. Ohne einen kannst du nichts installieren.
+        Du hast noch kein Laufwerk hinzugefügt. Ohne eines kannst du nichts installieren.
       </StatusNote>
       <StatusNote v-if="kept && !error" kind="success">{{ kept }}</StatusNote>
       <StatusNote v-if="error" kind="error">{{ error }}</StatusNote>
-      <button data-add :disabled="busy || !installed.loaded" @click="add">Ordner hinzufügen</button>
+      <button data-add :disabled="busy || !installed.loaded" @click="add">Laufwerk hinzufügen</button>
+      <AddDrive v-if="adding" @close="adding = false" />
     </section>
 
     <RemoteAccess />

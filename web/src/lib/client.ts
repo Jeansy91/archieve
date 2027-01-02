@@ -64,6 +64,17 @@ export interface Overview {
   games: InstalledGame[];
 }
 
+/** A drive without a games folder. */
+export interface Drive {
+  root: string;
+  name: string | null;
+  /** The folder suggested on it. */
+  folder: string;
+  /** In bytes, like `total`. */
+  free: number;
+  total: number;
+}
+
 /** Whether this PC accepts installations from the web. */
 export interface Remote {
   enabled: boolean;
@@ -109,11 +120,17 @@ export const client = {
   remote: () => invoke<Remote>("remote"),
   /** Fails with a text for the user. */
   setRemote: (enabled: boolean) => invoke<void>("set_remote", { enabled }),
+  /** Can take some seconds. */
+  freeDrives: () => invoke<Drive[]>("free_drives"),
+  /** Fails with a text for the user. */
+  addGamesFolder: (folder: string) => invoke<void>("add_games_folder", { folder }),
   /**
-   * Opens a dialog, then adds the chosen folder or puts it in place of `replacing`. Null if the user cancelled, or
-   * fails with a text for the user.
+   * Opens a dialog at `start`. Saves nothing. Null if the user cancelled, or fails with a text for the user, as for a
+   * folder on another drive.
    */
-  chooseGamesFolder: (replacing: string | null) => invoke<string | null>("choose_games_folder", { replacing }),
+  pickFolder: (start: string) => invoke<string | null>("pick_folder", { start }),
+  /** Opens a dialog and puts the chosen folder, on the same drive, in place of this one. Otherwise like `pickFolder`. */
+  changeGamesFolder: (folder: string) => invoke<string | null>("change_games_folder", { folder }),
   /** Fails with a text for the user. */
   setDefaultFolder: (folder: string) => invoke<void>("set_default_folder", { folder }),
   /** Never touches files. Fails with a text for the user. */

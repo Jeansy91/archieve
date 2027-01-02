@@ -890,6 +890,7 @@ pub(super) fn restore(saved: &mut Saved) {
                 version: None,
                 folder: parent.to_path_buf(),
                 update: true,
+                shortcuts: Default::default(),
             });
         }
     }
@@ -930,6 +931,7 @@ impl Games {
                 version,
                 folder: folder.to_path_buf(),
                 update: true,
+                shortcuts: Default::default(),
             });
         });
         if noted.is_err() {

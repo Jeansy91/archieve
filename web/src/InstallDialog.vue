@@ -3,12 +3,13 @@ import { computed, ref } from "vue";
 import DrivePicker from "./DrivePicker.vue";
 import ModalDialog from "./ModalDialog.vue";
 import SelectBox from "./SelectBox.vue";
+import ShortcutPicker from "./ShortcutPicker.vue";
 import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersion } from "./lib/api";
-import { client } from "./lib/client";
+import { client, type Places } from "./lib/client";
 import { space, spaceText, watchSpace } from "./lib/folders";
-import { installed, refresh } from "./lib/installed";
+import { installed, refresh, system } from "./lib/installed";
 
 const props = defineProps<{
   title: string;
@@ -17,7 +18,26 @@ const props = defineProps<{
   busy: boolean;
   error: string;
 }>();
-const emit = defineEmits<{ close: []; install: [version: string | null, folder: string | null] }>();
+const emit = defineEmits<{ close: []; install: [version: string | null, folder: string | null, shortcuts: Places | null] }>();
+
+const lastKey = "archieve-shortcuts";
+/** What was chosen the last time, both if that is unknown. */
+function lastShortcuts(): Places {
+  try {
+    const last = JSON.parse(localStorage.getItem(lastKey) ?? "null");
+    return { desktop: last?.desktop !== false, menu: last?.menu !== false };
+  } catch {
+    return { desktop: true, menu: true };
+  }
+}
+const shortcuts = ref(lastShortcuts());
+function rememberShortcuts() {
+  try {
+    localStorage.setItem(lastKey, JSON.stringify(shortcuts.value));
+  } catch {
+    // Only the next preselection is lost.
+  }
+}
 
 const picked = ref<string | null>(null);
 const version = computed(() => (props.versions.find((v) => v.version === picked.value) ?? props.versions[0]!).version);
@@ -68,7 +88,9 @@ async function install() {
     });
     if (adding.error.value) return;
   }
-  emit("install", version.value, installed.folders.length > 1 ? folder.value : null);
+  const wanted = system === "mac" ? null : shortcuts.value;
+  if (wanted) rememberShortcuts();
+  emit("install", version.value, installed.folders.length > 1 ? folder.value : null, wanted);
 }
 </script>
 
@@ -99,6 +121,8 @@ async function install() {
       <span>Installieren in</span>
       <DrivePicker v-model="added" v-model:picking="picking" :disabled="waiting" @confirm="install" />
     </div>
+
+    <ShortcutPicker v-if="system !== 'mac'" v-model="shortcuts" :disabled="waiting" />
 
     <StatusNote v-if="error || adding.error.value" kind="error">{{ error || adding.error.value }}</StatusNote>
 

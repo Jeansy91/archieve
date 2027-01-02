@@ -2,8 +2,10 @@
 
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
+
+use serde::Serialize;
 
 use tauri::{
     AppHandle, Emitter, Manager, Window, WindowEvent,
@@ -13,7 +15,7 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_notification::NotificationExt;
 
-use crate::{games::Games, orders::Host, renewal};
+use crate::{games::Games, orders::Host, renewal, shortcuts};
 
 /// The argument of the start together with the computer.
 pub const HIDDEN: &str = "--hidden";
@@ -71,6 +73,39 @@ impl renewal::Host for App {
     }
 }
 
+/// Why a link did not start its game.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartProblem {
+    id: String,
+    /// None if the game is not installed.
+    title: Option<String>,
+    text: String,
+}
+
+/// Waits here until the window asks, which may only be about to load.
+#[derive(Default)]
+pub struct StartProblems(Mutex<Option<StartProblem>>);
+
+impl StartProblems {
+    pub fn take(&self) -> Option<StartProblem> {
+        self.0.lock().unwrap().take()
+    }
+}
+
+/// Starts the game a link names. The window only shows if that fails. This can take a while.
+pub fn start_linked(app: &AppHandle, id: String) {
+    let games = app.state::<Arc<Games>>();
+    let Err(text) = games.start(&id, None) else {
+        return;
+    };
+    let title = games.title_of(&id);
+    let problem = StartProblem { id, title, text };
+    *app.state::<StartProblems>().0.lock().unwrap() = Some(problem);
+    show(app);
+    let _ = app.emit("start-problem", ());
+}
+
 pub fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -80,11 +115,12 @@ pub fn show(app: &AppHandle) {
 }
 
 /// Puts the icon next to the clock, and shows the window unless Archieve came up together with
-/// the computer. Runs on the main thread.
+/// the computer or to start a game. Runs on the main thread.
 pub fn open(app: &AppHandle) {
     // Without its library, Linux panics instead of failing.
     let _ = catch_unwind(AssertUnwindSafe(|| add_tray(app)));
-    let hidden = std::env::args().any(|a| a == HIDDEN);
+    let hidden =
+        std::env::args().any(|a| a == HIDDEN) || shortcuts::link_in(std::env::args()).is_some();
     if !hidden || app.tray_by_id(TRAY).is_none() {
         show(app);
         return;

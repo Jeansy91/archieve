@@ -2796,6 +2796,22 @@ button.text:hover:not(:disabled) {
   transform: rotate(45deg);
 }
 
+/* Where an installed game gets its shortcuts (ShortcutPicker.vue). */
+.shortcuts {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* A legend takes no part in the gap of the field. */
+.shortcuts legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+}
+.shortcuts input:disabled {
+  opacity: 0.5;
+}
+
 /* Admin: the entries of a game, and what to take from them. */
 .match-page {
   gap: 2.5rem;

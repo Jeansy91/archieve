@@ -3,11 +3,12 @@ import { computed, nextTick, ref, watch } from "vue";
 import InstallDialog from "./InstallDialog.vue";
 import MediaIcon from "./MediaIcon.vue";
 import SelectBox from "./SelectBox.vue";
+import ShortcutPicker from "./ShortcutPicker.vue";
 import StartMenu from "./StartMenu.vue";
 import StatusNote from "./StatusNote.vue";
 import { useAction } from "./lib/action";
 import { told, type GameVersions } from "./lib/api";
-import { client } from "./lib/client";
+import { client, type Places } from "./lib/client";
 import { formatSize, startLabel } from "./lib/games";
 import { blocked, installed, isInstalled, percentOf, progressOf, refresh, system, working } from "./lib/installed";
 import { noteVersions, updateOf } from "./lib/updates";
@@ -102,8 +103,8 @@ const act = (work: () => Promise<unknown>) =>
     }),
   );
 
-const install = (wanted: string | null, target: string | null = null) =>
-  act(() => client.install(props.id, props.title, wanted, target));
+const install = (wanted: string | null, target: string | null = null, shortcuts: Places | null = null) =>
+  act(() => client.install(props.id, props.title, wanted, target, shortcuts));
 
 const asking = ref(false);
 function ask() {
@@ -114,8 +115,8 @@ function dismiss() {
   asking.value = false;
   error.value = "";
 }
-async function installChosen(wanted: string | null, target: string | null) {
-  await install(wanted, target);
+async function installChosen(wanted: string | null, target: string | null, shortcuts: Places | null) {
+  await install(wanted, target, shortcuts);
   if (!error.value) asking.value = false;
 }
 // Another game, or this one is on its way already: nothing left to ask.
@@ -154,6 +155,22 @@ watch(
   { immediate: true },
 );
 
+/** The shortcuts as chosen in the panel, and as they are. Null until read. */
+const places = ref<Places | null>(null);
+let savedPlaces: Places | null = null;
+const reading = useAction();
+const changeLabel = system === "mac" ? "Startdatei ändern" : "Startdatei und Verknüpfungen";
+watch(changing, (now) => {
+  places.value = null;
+  reading.error.value = "";
+  if (!now || system === "mac") return;
+  reading.run(async () => {
+    const found = await told(client.shortcutsOf(props.id));
+    savedPlaces = found;
+    places.value = { ...found };
+  });
+});
+
 /** Replaces the row of buttons, and the focus goes to the way back. */
 function open(what: "confirming" | "changing") {
   (what === "confirming" ? confirming : changing).value = true;
@@ -164,9 +181,15 @@ function close(what: "confirming" | "changing") {
   void focus(what === "confirming" ? "[data-uninstall]" : "[data-program]");
 }
 
-const takeProgram = () =>
+/** There is something to save once the search is over: a file to start with, or the shortcuts. */
+const savable = computed(() => !!programs.value?.length || (!search.busy.value && !!places.value));
+
+const takeChoice = () =>
   act(async () => {
-    await client.chooseProgram(props.id, program.value);
+    if (programs.value?.length && program.value !== game.value!.program) await client.chooseProgram(props.id, program.value);
+    const wanted = places.value;
+    if (wanted && (wanted.desktop !== savedPlaces!.desktop || wanted.menu !== savedPlaces!.menu))
+      await client.setShortcuts(props.id, wanted);
     changing.value = false;
   });
 </script>
@@ -231,6 +254,8 @@ const takeProgram = () =>
           Archieve findet in diesem Spiel keine Datei zum Starten.
         </StatusNote>
         <StatusNote v-if="search.error.value" kind="error">{{ search.error.value }}</StatusNote>
+        <ShortcutPicker v-if="places" v-model="places" :disabled="busy" />
+        <StatusNote v-if="reading.error.value" kind="error">{{ reading.error.value }}</StatusNote>
       </template>
       <div class="actions row">
         <template v-if="confirming">
@@ -238,7 +263,7 @@ const takeProgram = () =>
           <button class="quiet" data-back :disabled="busy" @click="close('confirming')">Abbrechen</button>
         </template>
         <template v-else>
-          <button v-if="choosing && programs?.length" :disabled="busy" @click="takeProgram">Übernehmen</button>
+          <button v-if="choosing && savable" :disabled="busy" @click="takeChoice">Übernehmen</button>
           <button v-if="changing" class="quiet" data-back @click="close('changing')">Abbrechen</button>
           <template v-else>
             <span v-if="playable && game!.program" :class="{ split: others.length }">
@@ -251,7 +276,7 @@ const takeProgram = () =>
               <button v-if="!update.begun" class="quiet" :disabled="busy" @click="cancel">Verwerfen</button>
             </template>
             <button v-if="updating && update!.status !== 'applying'" class="quiet" :disabled="busy" @click="cancel">Update abbrechen</button>
-            <button v-if="playable && game!.program && !updating" class="quiet symbol" data-program aria-label="Startdatei ändern" title="Startdatei ändern" @click="open('changing')">
+            <button v-if="playable && game!.program && !updating" class="quiet symbol" data-program :aria-label="changeLabel" :title="changeLabel" @click="open('changing')">
               <MediaIcon name="settings" />
             </button>
             <button v-if="game!.status === 'ready' && !updating" class="danger symbol" data-uninstall aria-label="Deinstallieren" title="Deinstallieren" @click="open('confirming')">

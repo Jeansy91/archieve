@@ -21,6 +21,7 @@ use crate::{
     downloads::Downloads,
     drives::{self, Drive, DriveSpace},
     programs,
+    shortcuts::{Places, Shortcuts},
     unpack::{STOPPED, inside},
 };
 
@@ -111,6 +112,9 @@ struct Wanted {
     /// An update of an installed game.
     #[serde(default)]
     update: bool,
+    /// To be created when the installation is done.
+    #[serde(default)]
+    shortcuts: Places,
 }
 
 impl Wanted {
@@ -237,6 +241,7 @@ pub struct Games {
     jobs: Mutex<HashMap<String, Job>>,
     busy: Mutex<Busy>,
     downloads: Arc<Downloads>,
+    shortcuts: Option<Arc<Shortcuts>>,
     /// Games are installed one after the other.
     turn: tokio::sync::Mutex<()>,
     /// Held while a games folder is chosen, so that no two get onto one drive.
@@ -301,6 +306,7 @@ impl Games {
             saved: Mutex::new(saved),
             busy: Mutex::default(),
             downloads,
+            shortcuts: None,
             turn: tokio::sync::Mutex::default(),
             choosing: Mutex::default(),
             changed: Box::new(changed),
@@ -311,6 +317,11 @@ impl Games {
             #[cfg(test)]
             crash_after: None,
         }
+    }
+
+    pub fn with_shortcuts(mut self, shortcuts: Shortcuts) -> Self {
+        self.shortcuts = Some(Arc::new(shortcuts));
+        self
     }
 
     pub fn overview(&self) -> Overview {
@@ -576,12 +587,27 @@ impl Games {
         version: Option<String>,
         folder: Option<PathBuf>,
     ) -> Result<(), String> {
+        self.prepare_with(id, title, version, folder, None)
+    }
+
+    /// Like `prepare`. Without a word about shortcuts, an earlier attempt's wish still counts.
+    pub fn prepare_with(
+        &self,
+        id: &str,
+        title: &str,
+        version: Option<String>,
+        folder: Option<PathBuf>,
+        shortcuts: Option<Places>,
+    ) -> Result<(), String> {
         if !valid_id(id) {
             return Err("Dieses Spiel gibt es nicht.".into());
         }
         let saved = self.current();
         // A retry goes on where the download already is, even if that folder is not listed anymore.
         let earlier = saved.pending.iter().find(|w| w.id == id);
+        let shortcuts = shortcuts
+            .or(earlier.map(|w| w.shortcuts))
+            .unwrap_or_default();
         let target = match (earlier, folder) {
             (Some(earlier), _) => earlier.folder.clone(),
             (None, Some(folder)) if saved.folders.contains(&folder) => folder,
@@ -608,6 +634,7 @@ impl Games {
                 version,
                 folder: target,
                 update: false,
+                shortcuts,
             });
         });
         if noted.is_err() {
@@ -819,6 +846,7 @@ impl Games {
         })
         .await
         .map_err(|e| not_written(&e))?;
+        let (title, shortcuts) = (wanted.title.clone(), wanted.shortcuts);
         self.change(|saved| {
             saved.pending.retain(|w| w.id != id);
             saved.games.retain(|g| g.id != id);
@@ -838,7 +866,54 @@ impl Games {
         // Only now, so that nothing is loaded again if saving failed.
         let _ = blocking(move || remove(&workshop)).await;
         self.take_icon(id, &folder, program.as_deref());
+        self.create_shortcuts(id, title, shortcuts).await;
         Ok(())
+    }
+
+    /// A failure does not make the installation fail.
+    async fn create_shortcuts(&self, id: &str, title: String, wanted: Places) {
+        let Some(shortcuts) = self.shortcuts.clone() else {
+            return;
+        };
+        if wanted == Places::default() {
+            return;
+        }
+        let picture = self.picture(id).map(|(_, bytes)| bytes);
+        let id = id.to_owned();
+        let _ = tokio::task::spawn_blocking(move || {
+            let _alone = shortcuts.alone();
+            let there = shortcuts.places(&id);
+            let places = Places {
+                desktop: there.desktop || wanted.desktop,
+                menu: there.menu || wanted.menu,
+            };
+            let _ = shortcuts.set(&id, &title, places, picture.as_deref());
+        })
+        .await;
+    }
+
+    /// Where an installed game has shortcuts.
+    pub fn shortcuts_of(&self, id: &str) -> Result<Places, String> {
+        self.game(id)?;
+        let shortcuts = self.shortcuts.as_ref();
+        Ok(shortcuts.map(|s| s.places(id)).unwrap_or_default())
+    }
+
+    pub fn set_shortcuts(&self, id: &str, places: Places) -> Result<(), String> {
+        let shortcuts = self
+            .shortcuts
+            .as_ref()
+            .ok_or("Die Verknüpfung lässt sich nicht anlegen. Bitte versuche es noch einmal.")?;
+        // Looked at under the lock, so that nothing is created for a game that is just removed.
+        let _alone = shortcuts.alone();
+        let game = self.game(id)?;
+        let picture = self.picture(id).map(|(_, bytes)| bytes);
+        shortcuts.set(id, &game.title, places, picture.as_deref())
+    }
+
+    /// None if the game is not installed.
+    pub fn title_of(&self, id: &str) -> Option<String> {
+        self.game(id).ok().map(|game| game.title)
     }
 
     pub async fn uninstall(&self, id: &str) -> Result<(), String> {
@@ -855,6 +930,14 @@ impl Games {
         })?;
         // A failed update goes with the game.
         self.jobs.lock().unwrap().remove(id);
+        if let Some(shortcuts) = self.shortcuts.clone() {
+            let id = id.to_owned();
+            let _ = tokio::task::spawn_blocking(move || {
+                let _alone = shortcuts.alone();
+                shortcuts.remove(&id);
+            })
+            .await;
+        }
         if let Some(workshop) = leftover {
             let _ = tokio::task::spawn_blocking(move || remove(&workshop)).await;
         }
@@ -1106,6 +1189,9 @@ impl Games {
         let program = program.and_then(|p| inside(folder, p));
         if let Some(icon) = program.and_then(|p| programs::icon(&p)) {
             self.keep_picture(id, &icon);
+            if let Some(shortcuts) = &self.shortcuts {
+                shortcuts.refresh_icon(id, Some(&icon));
+            }
         }
     }
 
@@ -2200,6 +2286,7 @@ pub(crate) mod tests {
                     version: None,
                     folder: inner.clone(),
                     update: false,
+                    shortcuts: Default::default(),
                 });
             })
             .unwrap();
